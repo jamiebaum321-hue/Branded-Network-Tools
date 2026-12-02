@@ -1,5 +1,5 @@
 import { sections } from './intake-fields.mjs';
-import { artwork, badge, brand, btn, emptyState, field, formatDate, h, heading, hidden, icon, initials, link,
+import { badge, brand, btn, emptyState, field, formatDate, h, heading, hidden, icon, initials, link, orbitArt,
   localInput, outboundLink, pathId, pipelineTabs, select, stageBadge, stageDuration, stageOptions, stages, timeLabel } from './ui.mjs';
 
 const names = rows => rows.map(row => ({ id: row.id, name: row.name }));
@@ -15,8 +15,8 @@ const statusName = status => ({ pending: 'Pending review', approved: 'Approved',
 const subjectForm = (type, id, inner) => `<form class="stack" data-form="${type}" ${id ? `data-id="${h(id)}"` : ''}>${inner}</form>`;
 
 function illustratedState(art, title, detail, action = '') {
-  return `<div class="illustrated-state"><div class="state-art">
-    <img src="/assets/artwork/${artwork(art)}.png" width="184" height="114" loading="lazy" decoding="async" alt=""></div>
+  return `<div class="illustrated-state"><div class="state-art" aria-hidden="true">
+    ${icon(/client|onboard/.test(art)?'intake':/connect|lead/.test(art)?'network':'board')}</div>
     <div class="state-copy"><strong>${h(title)}</strong><p>${h(detail)}</p>${action}</div></div>`;
 }
 
@@ -27,7 +27,7 @@ export function signInPage(demo) {
     ${btn('Sign in', { kind: 'primary', type: 'submit', endGlyph: 'arrow' })}`)}
     ${link('/forgot-password', 'Forgot password?', '', 'text-link')}
     ${demo ? '<p class="demo-note muted small">Local demo · Fictional client records.</p>' : ''}</div>
-    <div class="auth-art" aria-hidden="true"><img src="/assets/artwork/desk-bell.png" width="540" height="540" alt="" decoding="async"></div></div>`;
+    <div class="auth-art" aria-hidden="true">${orbitArt()}</div></div>`;
 }
 
 export function forgotPasswordPage(sent = false) {
@@ -275,7 +275,7 @@ export function clientPage(data, context, zone) {
   const { client, submissions, link: active } = data;
   return `${link('/clients', 'Back to clients', 'back', 'back-link')}${heading(client.name, `Owner · ${client.owner_name}`, '', { art: 'signal-clients', compact: true })}
     <div class="grid-two"><section class="panel stack"><div class="onboarding-entry"><div>${sectionLabel('Solutions Partner Onboarding', 'link')}<p class="muted section-copy">Share a form link so the client can enter their answers.</p></div>
-    <img src="/assets/artwork/field-notes.png" width="96" height="64" loading="lazy" decoding="async" alt=""></div>
+    <span class="onboarding-symbol">${icon('intake')}</span></div>
     <div class="actions">${btn('Copy form link', { action: 'form-link', glyph: 'link', kind: 'primary', data: `data-id="${h(client.id)}"` })}</div>
     ${active ? `<div class="muted">Active link expires ${h(formatDate(active.expires_at, zone))}.</div><details>${disclosure('Link settings', 'settings')}
       ${btn('Revoke active link', { action: 'revoke-form', kind: 'danger', data: `data-id="${h(client.id)}"` })}</details>` : ''}</section>

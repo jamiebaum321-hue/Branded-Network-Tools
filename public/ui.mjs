@@ -10,6 +10,11 @@ export const stages = {
 };
 
 const icons = {
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  folder: '<path d="M3 7V4h6l2 2h10v13H3V7Zm0 2h18"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/>',
+  diagonal: '<path d="M6 18 18 6M7 6h11v11"/>',
+  ring: '<circle cx="12" cy="12" r="8"/>',
   today: '<rect x="3" y="5" width="18" height="16" rx="3" fill="currentColor" fill-opacity=".07"/><path d="M8 3v4m8-4v4M3 10h18m-13 6 2.5 2 5-4"/>',
   draft: '<path d="M6 22h12a2 2 0 0 0 2-2V8l-6-6H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2Z"/><path d="M14 2v6h6m-12 5h8m-8 4h5"/>',
   reply: '<path d="m9 10-5 5 5 5m-5-5h10a6 6 0 0 0 0-12h-2"/>',
@@ -99,20 +104,24 @@ export const btn = (label, { kind = '', action, data = '', glyph, endGlyph, type
   `<button type="${type}" class="button ${h(kind)}"${action ? ` data-action="${h(action)}"` : ''}${data ? ` ${data}` : ''}>${glyph ? icon(glyph) : ''}${h(label)}${endGlyph ? `<span class="button-end">${icon(endGlyph)}</span>` : ''}</button>`;
 export const link = (href, label, glyph, extra = '') => `<a href="${h(href)}" class="text-link ${h(extra)}">${glyph ? icon(glyph) : ''}${h(label)}</a>`;
 export const emptyState = (title, detail = '') => `<div class="empty"><strong>${h(title)}</strong>${detail ? `<p>${h(detail)}</p>` : ''}</div>`;
-export const artwork = key => {
-  if (/intake|onboard|planner|control|insight/.test(key)) return 'field-notes';
-  if (/client|profile|lead|connect/.test(key)) return 'room-key';
-  if (/today|welcome/.test(key)) return 'desk-bell';
-  return 'correspondence';
-};
-export function heading(title, detail = '', action = '', { art, date, compact = false, signature = false } = {}) {
-  const copy = `${date ? `<span class="date-label">${h(date)}</span>` : ''}<h1>${h(title)}</h1>${detail ? `<p>${h(detail)}</p>` : ''}`;
-  if (!art) return `<div class="heading"><div>${copy}</div>${action}</div>`;
-  return `<div class="heading page-hero${compact ? ' compact' : ''}${signature ? ' signature' : ''}" data-art="${h(art)}">
-    <div class="hero-copy">${copy}${action ? `<div class="hero-actions">${action}</div>` : ''}</div>
-    <div class="hero-visual" aria-hidden="true"><img src="/assets/artwork/${artwork(art)}.png" width="240" height="136" alt="" decoding="async"></div></div>`;
+export const orbitArt = () => `<div class="orbitart" aria-hidden="true"><i class="crossh"></i><i class="crossv"></i>
+  <i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i><i class="axis a1"></i><i class="axis a2"></i><i class="axis a3"></i>
+  <img src="/assets/brand/monogram.png" width="111" height="112" alt=""></div>`;
+export function hero(title, detail = '', { eyebrow = 'Solutions workspace', parent, actions = '', identity = '', extra = '' } = {}) {
+  const label=parent?`<a class="eyebrow" href="${h(parent)}">${h(eyebrow)}</a>`:`<span class="eyebrow">${h(eyebrow)}</span>`;
+  return `<header class="bluehero ${h(extra)}"><div class="heroText">${label}
+    <div class="hero-title">${identity}<h1>${h(title)}<span aria-hidden="true" class="hero-period">.</span></h1></div>${detail ? `<p>${h(detail)}</p>` : ''}
+    ${actions ? `<div class="hero-actions">${actions}</div>` : ''}</div>${orbitArt()}</header>`;
 }
-export const brand = () => '<a class="brand" href="/work"><img width="39" height="39" src="/assets/brand/network-mark.svg" alt=""><span>Branded Network<small>Business workspace</small></span></a>';
+export function heading(title, detail = '', action = '', { art, date } = {}) {
+  if (art) return hero(title, detail, { eyebrow: date || (title === 'Settings' ? 'Workspace administration' : 'Branded Network'), actions: action });
+  return `<div class="heading"><div><h1>${h(title)}</h1>${detail ? `<p>${h(detail)}</p>` : ''}</div>${action}</div>`;
+}
+export function metricStrip(items, label, extra = '') {
+  return `<dl class="metric-strip ${h(extra)}" aria-label="${h(label)}">${items.map(([key,value,help]) =>
+    `<div${help ? ` title="${h(help)}"` : ''}><dt>${h(key)}</dt><dd>${h(value)}</dd></div>`).join('')}</dl>`;
+}
+export const brand = () => '<a class="brand" href="/work" aria-label="Branded Network"><img width="141" height="40" src="/assets/brand/wordmark.png" alt="Branded"></a>';
 
 export function outboundLink(value) {
   try {
@@ -122,28 +131,31 @@ export function outboundLink(value) {
   } catch { return h(value); }
 }
 
-export function shell(user, location) {
+export function shell(user, location, zone) {
   if (!user) return '';
   const allowed=user.workspaces || [];
   const routeLine=/^\/work\/(solutions|media|capital)(?:\/|$)/.exec(location)?.[1];
   const line=routeLine || (location.startsWith('/clients') || location.startsWith('/projects') || location.startsWith('/pipeline') ? 'solutions' : sessionStorage.getItem('branded-line-'+user.id)) || allowed[0] || 'solutions';
   sessionStorage.setItem('branded-line-'+user.id,line);
   const names={solutions:'Solutions',media:'Media',capital:'Capital'};
-  const switcher=`<details class="workspace-switch"><summary aria-label="Switch workspace, ${h(names[line])}"><span class="workspace-monogram">${icon('network')}</span><strong>${h(names[line])}</strong>${icon('down')}</summary>
+  const switcher=`<details class="workspace-switch"><summary aria-label="Switch workspace, ${h(names[line])}"><span class="workspace-monogram">${icon('grid')}</span><strong>${h(names[line])}</strong>${icon('down')}</summary>
     <div class="workspace-menu">${Object.entries(names).filter(([id])=>id!=='solutions' || allowed.includes(id) || user.role==='admin').map(([id,name])=>`<a href="/work/${id}" ${line===id?'aria-current="true"':''}><span class="ws-dot dot-${id}"></span>${name}${line===id?icon('check'):''}</a>`).join('')}</div></details>`;
   const sections = line==='solutions' && (allowed.includes('solutions') || user.role==='admin') ? [
     ['/work/solutions','Pipelines','board',location==='/' || location.startsWith('/work')],
-    ['/projects','Project management','stack',location==='/projects'],
-    ['/clients','Clients','clients',location.startsWith('/clients') || location.startsWith('/pipeline')],
+    ['/projects','Project management','folder',location==='/projects'],
+    ['/clients','Clients','team',location.startsWith('/clients') || location.startsWith('/pipeline')],
   ] : [];
   if (user.role==='admin') sections.push(['/admin','Settings','settings',location==='/admin'||location==='/operations']);
   const current = sections.find(section => section[3]);
   const nav = sections.map(([url, label, glyph, active]) => `<a href="${url}"${active ? ' aria-current="page"' : ''}><span class="nav-icon">${icon(glyph)}</span><span>${label}</span></a>`).join('');
-  return `<header class="app-header"><div class="bar"><div class="bar-brand">${brand()}${switcher}</div>
-    <div class="workspace-context" aria-hidden="true">${icon('network')}<span>${h(names[line])}</span>${icon('chevron')}<strong>${h(current?.[1] || (location==='/profile'?'My profile':names[line]))}</strong></div>
-    <div class="app-rail"><div class="rail-brand">${brand()}</div><div class="rail-switch">${switcher}</div><nav class="main-nav" aria-label="Main">${nav}</nav></div>
-    <div class="account-actions"><button class="icon-button" data-action="alerts" aria-label="Alerts" title="Alerts">${icon('bell')}<span id="alert-dot" class="alert-dot" hidden></span></button>
-    <button class="account-button" data-action="account" aria-label="Account menu for ${h(user.name)}" title="${h(user.name)}"><span class="avatar" aria-hidden="true">${h(initials(user.name))}</span><span class="account-name" aria-hidden="true">${h(user.name)}${icon('down')}</span></button></div></div></header>`;
+  const date = formatDate(new Date(), zone, { weekday:'short', year:'numeric' });
+  return `<header class="bp-shell"><div class="bp-rail"><div class="railhead">${brand()}</div>${switcher}
+    <span class="navlabel">Workspace</span><nav class="main-nav" aria-label="Main">${nav}</nav>
+    <button class="account-button" data-action="account" aria-label="Account menu for ${h(user.name)}"><span class="avatar">${h(initials(user.name))}</span>
+    <span class="account-label"><b>${h(user.name)}</b><small>${user.role==='admin'?'Workspace admin':'Team member'}</small></span></button></div>
+    <div class="bp-top"><div class="crumb" aria-label="Breadcrumb"><span>Workspace</span>${icon('chevron')}<span>${h(names[line])}</span>${icon('chevron')}
+    <strong>${h(current?.[1] || (location==='/profile'?'My profile':names[line]))}</strong></div>
+    <div class="toptools"><span class="top-date">${icon('calendar')}${h(date)}</span><button class="icon-button" data-action="alerts" aria-label="Alerts" title="Alerts">${icon('bell')}<span id="alert-dot" class="alert-dot" hidden></span></button></div></div></header>`;
 }
 
 export function pipelineTabs(selected) {

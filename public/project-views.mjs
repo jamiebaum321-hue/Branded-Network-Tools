@@ -1,4 +1,4 @@
-import { btn, emptyState, field, h, hidden, icon, link, select } from './ui.mjs';
+import { btn, emptyState, field, h, hero, hidden, icon, initials, link, metricStrip, select } from './ui.mjs';
 import { lines } from './business-lines.mjs';
 import { milestoneStates, projectIcons } from './solution-model.mjs';
 
@@ -10,10 +10,9 @@ const submit=label=>btn(label,{type:'submit',kind:'primary'});
 const boardUrl=(id,date,client)=>'/projects?'+new URLSearchParams({board:id,...date&&{date},...client&&{client}});
 const percent=(value,label)=>`<span class="progress-value"><progress max="100" value="${value}" aria-label="${h(label)}"></progress><b>${value}%</b></span>`;
 const exportLink=(key,date)=>`<a class="button" href="/api/project-library${key?'/'+h(key):''}/export?date=${h(date)}" download>${icon('download')}Export CSV</a>`;
-const art=['desk-bell','field-notes','room-key','correspondence'];
 function projectArt(key) {
-  return art.includes(key)?`<img src="/assets/artwork/${h(key)}.png" alt="" width="210" height="142">`:
-    `<span class="project-glyph">${icon(Object.hasOwn(projectIcons,key)?key:'board')}</span>`;
+  const illustrations={'desk-bell':'bell','field-notes':'intake','room-key':'lock',correspondence:'mail'};
+  return `<span class="project-glyph">${icon(illustrations[key] || (Object.hasOwn(projectIcons,key)?key:'board'))}</span>`;
 }
 function projectMenu(p) {
   if(!p.manage) return '';
@@ -24,8 +23,9 @@ function projectMenu(p) {
 function libraryView(result,sales) {
   const total=result.projects.reduce((v,p)=>v+p.total,0),done=result.projects.reduce((v,p)=>v+p.done,0);
   const open=sales.deals.filter(d=>!d.signed_at && !lines.solutions.delivery.includes(d.stage)),paused=open.filter(d=>['cold','dead'].includes(d.stage));
-  return `<header class="studio-heading"><h1>Project management</h1>${percent(total?Math.round(100*done/total):0,'Overall project completion')}
-    <div class="actions">${exportLink('',result.date)}${button('New project','project-new','plus','primary')}</div></header>
+  return `${hero('Project management','Track client delivery, milestones and recurring work.')}
+    <div class="board-heading library-heading"><div><h2>Projects</h2>${percent(total?Math.round(100*done/total):0,'Overall project completion')}</div>
+    <div class="actions">${exportLink('',result.date)}${button('New project','project-new','plus','primary')}</div></div>
     <div class="project-library">${result.projects.map(p=>`<article class="project-wrap"><a class="project-tile tile-${Math.max(0,Object.keys(projectIcons).indexOf(p.icon))%4}" href="${boardUrl(p.id)}">
       <div class="tile-cover">${projectArt(p.icon)}</div>
       <div class="tile-body"><div class="tile-title"><h2>${h(p.name)}</h2>${icon('arrow')}</div>${p.description?`<p>${h(p.description)}</p>`:''}
@@ -41,19 +41,29 @@ function shift(result,p,cadence,delta) {
 function boardView(result,query) {
   const p=result.projects[0],active=p.rows.find(c=>c.id===query.get('client'));
   const cadence=p.stages.some(t=>t.cadence==='week')?'week':p.stages.some(t=>t.cadence==='month')?'month':p.cadence;
+  const counts={done:0,working:0,waiting:0};
+  for (const client of p.rows) for (const stage of p.stages) {
+    const state=client.steps[stage.id]?.status;
+    if (Object.hasOwn(counts,state)) counts[state]++;
+  }
+  const onboarding=p.id==='onboarding' && p.name==='Onboarding';
+  const description=onboarding && p.description==='From signed agreement to an approved delivery plan.'?'Track each client from intake through kickoff.':p.description;
   const cell=(c,t)=>{
     const v=c.steps[t.id]||{},state=v.status||'pending';
     return `<button class="step-cell state-${h(state)}" data-action="project-step" data-client="${h(c.id)}" data-step="${h(t.id)}" aria-label="${h([c.name,t.name,milestoneStates[state],v.notes].filter(Boolean).join(', '))}">
-      <span class="status-pill"><i></i>${milestoneStates[state]}</span>${v.notes?`<span class="cell-note" title="${h(v.notes)}">${h(v.notes)}</span>`:''}${v.due?`<small>Due ${h(v.due)}</small>`:''}</button>`;
+      <span class="status-pill">${icon(state==='done'?'check':state==='pending'?'ring':'clock')}${milestoneStates[state]}</span>${v.notes?`<span class="cell-note" title="${h(v.notes)}">${h(v.notes)}</span>`:''}${v.due?`<small>Due ${h(v.due)}</small>`:''}</button>`;
   };
-  return `${link('/projects','Project management','back','back-link')}<header class="studio-heading"><h1>${h(p.name)}</h1>${percent(p.percent,p.name+' completion')}
-    <div class="actions">${p.manage&&!p.all_clients?button('Add clients','project-enroll','team'):''}${p.manage?button('Add stage','project-stage','plus'):''}${exportLink(p.id,result.date)}${projectMenu(p)}</div></header>
+  return `${hero(onboarding?'Client onboarding':p.name,description,{eyebrow:'Project management',parent:'/projects'})}
+    ${metricStrip([['Clients',p.rows.length],['Milestones done',counts.done+' / '+p.rows.length*p.stages.length],['In progress',counts.working],['Waiting',counts.waiting]],'Project totals')}
+    <div class="board-heading"><div><h2>Client milestones</h2><small>${p.stages.length} stages</small></div>
+    <div class="actions">${p.manage&&!p.all_clients?button('Add clients','project-enroll','team'):''}${exportLink(p.id,result.date)}${p.manage?button('Add stage','project-stage','plus','primary'):''}${projectMenu(p)}</div></div>
+    <div class="project-lead"><div><strong>Overall completion</strong>${percent(p.percent,p.name+' completion')}</div><span>${frequencies[cadence]} project</span></div>
     ${cadence!=='once'?`<nav class="period-nav" aria-label="Project period"><a href="${shift(result,p,cadence,-1)}" aria-label="Previous period">${icon('back')}</a>
       <span>${cadence==='week'?'Week of '+h(result.week):h(new Intl.DateTimeFormat('en',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(result.month+'-01T12:00:00Z')))}</span>
       <a href="${shift(result,p,cadence,1)}" aria-label="Next period">${icon('arrow')}</a></nav>`:''}
     <div class="project-layout${active?' with-sheet':''}"><section class="project-grid-wrap" tabindex="0" aria-label="Project milestones"><table class="project-grid">
     <thead><tr><th class="pinned">Client</th>${p.stages.map(t=>`<th class="phase-label" scope="col"><small>${h(t.phase)}</small>${h(t.name)}</th>`).join('')}</tr></thead><tbody>
-    ${p.rows.map(c=>`<tr><th scope="row" class="pinned">${link(boardUrl(p.id,result.date,c.id),c.name)}<small>${h(c.owner)}</small>${percent(c.percent,c.name+' progress')}</th>
+    ${p.rows.map(c=>`<tr><th scope="row" class="pinned"><div class="project-client"><span aria-hidden="true" class="bp-initials">${h(initials(c.name))}</span><div>${link(boardUrl(p.id,result.date,c.id),c.name)}<small>${h(c.owner)}</small>${percent(c.percent,c.name+' progress')}</div></div></th>
       ${p.stages.map(t=>`<td>${cell(c,t)}</td>`).join('')}</tr>`).join('')}</tbody></table>${p.rows.length?'':emptyState('No clients in this project yet.')}</section>
     ${active?`<aside class="project-sheet panel stack"><div class="section-toolbar"><h2>${h(active.name)}</h2>${link(boardUrl(p.id,result.date),'Close','close')}</div>${percent(active.percent,'Client completion')}
       <h3>Growth goals</h3><p class="multiline">${h(active.goals||'Awaiting goals')}</p><h3>Agreed deliverables</h3><p class="multiline">${h(active.deliverables||'Awaiting deliverables')}</p>

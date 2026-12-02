@@ -1,3 +1,4 @@
+import { brandedEmail } from '../public/email-brand.mjs';
 import { AppError, audit, digest, id, iso, requireAdmin, system } from './store.mjs';
 import { addItem } from './engagements.mjs';
 import { accountingFileUrl } from './files.mjs';
@@ -195,16 +196,7 @@ export async function pollFolder(s, config, token, stream, box, folder, request)
     : watermark;
   s.run('UPDATE mailbox_state SET cursor=?,watermark=? WHERE stream=?', next, resume, key);
 }
-function accountEmailHtml(delivery, url) {
-  const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-  const label = delivery.kind === 'team_invite' ? 'Accept invitation' : 'Reset password';
-  return '<div style="font:16px/1.6 Arial,sans-serif;color:#173b32;max-width:480px;margin:auto;padding:24px">' +
-    '<p><strong>Branded Tools</strong></p><h1 style="font-size:24px">' + escape(delivery.subject) + '</h1><p>' + escape(delivery.body) +
-    '</p><p><a style="display:inline-block;background:#164c3e;color:white;padding:10px 20px;border-radius:8px" href="' + escape(url) + '">' + label +
-    '</a></p><p style="font-size:13px;overflow-wrap:anywhere">You can also paste this link into your browser.<br>' + escape(url) + '</p></div>';
-}
-
-function sendResend(mail, delivery, to, body, files, request, accountUrl) {
+function sendResend(mail, delivery, to, message, files, request) {
   return request('https://api.resend.com/emails', {
     method: 'POST',
     redirect: 'error',
@@ -214,18 +206,18 @@ function sendResend(mail, delivery, to, body, files, request, accountUrl) {
       'Idempotency-Key': 'branded-tools/' + delivery.id,
     },
     body: JSON.stringify({
-      from: mail.resendFrom, to: [to], subject: delivery.subject, text: body,
-      ...(accountUrl ? { html: accountEmailHtml(delivery, accountUrl) } : {}),
+      from: mail.resendFrom, to: [to], subject: delivery.subject, text: message.text, html: message.html,
       attachments: files.map(file => ({ filename: file.name, content: file.contentBytes })),
     }),
     signal: AbortSignal.timeout(20000),
   });
 }
 
-function sendGraph(token, mailbox, messageId, subject, to, body, attachments, request) {
+function sendGraph(token, mailbox, messageId, subject, to, html, attachments, request) {
   const path = messageId ? '/messages/' + encodeURIComponent(messageId) + '/reply' : '/sendMail';
-  const packet = messageId ? { comment: body } : {
-    message: { subject, body: { contentType: 'Text', content: body },
+  const body={contentType:'HTML',content:html};
+  const packet = messageId ? { message: { body } } : {
+    message: { subject, body,
       toRecipients: [{ emailAddress: { address: to } }], attachments },
     saveToSentItems: true,
   };
@@ -252,7 +244,7 @@ export async function drainMail(s, config, token, request = fetch, limit = 30, d
       d.recipient || (['agreement_signed', 'billing_completed'].includes(d.kind) ? config.accountingEmail : '');
     if (!to) continue;
     let body = d.body;
-    let accountUrl;
+    let actionUrl;
     if (d.kind==='team_invite' || d.kind==='password_reset') {
       const value=invitationToken(config.linkSecret,d.id);
       const valid=s.get('SELECT 1 FROM setup_tokens t JOIN users u ON u.id=t.user_id WHERE t.token_hash=? AND t.expires_at>? AND u.enabled=1 AND u.email=?',digest(value),Date.now(),to);
@@ -260,8 +252,7 @@ export async function drainMail(s, config, token, request = fetch, limit = 30, d
         s.run("UPDATE dispatches SET status='cancelled',detail='Invitation expired or replaced.' WHERE id=? AND status='queued'",d.id);
         continue;
       }
-      accountUrl = new URL('/setup/'+value,config.origin).href;
-      body += '\n\n' + accountUrl;
+      actionUrl = new URL('/setup/'+value,config.origin).href;
     }
     if(d.kind==='client_intake') {
       const publicId=d.dedupe_key.split(':')[1],value=formToken(publicId,config.linkSecret);
@@ -269,7 +260,7 @@ export async function drainMail(s, config, token, request = fetch, limit = 30, d
         s.run("UPDATE dispatches SET status='cancelled',detail='Intake link expired, revoked or completed.' WHERE id=? AND status='queued'",d.id);
         continue;
       }
-      body+='\n\n'+new URL('/onboard/'+value,config.origin).href;
+      actionUrl=new URL('/onboard/'+value,config.origin).href;
     }
     const attachments = [];
     let remaining = 2 * 1024 * 1024;
@@ -308,8 +299,9 @@ export async function drainMail(s, config, token, request = fetch, limit = 30, d
         d.kind === 'guest_ack'
           ? s.get('SELECT message_id FROM guest_pitches WHERE id=?', d.pitch_id)?.message_id
           : null;
-      const r = useResend ? await sendResend(mode, d, to, body, attachments, request, accountUrl)
-        : await sendGraph(token, d.kind === 'guest_ack' ? mode.podcast : mode.sender, messageId, d.subject, to, body, attachments, request);
+      const message=brandedEmail({kind:d.kind,subject:d.subject,body},config.origin,actionUrl);
+      const r = useResend ? await sendResend(mode, d, to, message, attachments, request)
+        : await sendGraph(token, d.kind === 'guest_ack' ? mode.podcast : mode.sender, messageId, d.subject, to, message.html, attachments, request);
       const receipt = useResend && r.ok ? (await r.json()).id : null;
       if (useResend ? typeof receipt === 'string' && receipt.length > 0 : r.status === 202) {
         status = 'accepted';
@@ -328,7 +320,7 @@ export async function drainMail(s, config, token, request = fetch, limit = 30, d
     } catch {
       // A network failure after handoff may have delivered the message.
     }
-    if (useResend && accountUrl && status === 'check_delivery') {
+    if (useResend && ['team_invite','password_reset'].includes(d.kind) && status === 'check_delivery') {
       // Resend deduplicates the same delivery ID for the lifetime of these links.
       status = 'queued';
       detail = 'Awaiting a retry from Resend.';

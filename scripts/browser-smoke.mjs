@@ -75,8 +75,13 @@ try {
   await button(tutorial,'Done').click();
   assert.equal(await tutorial.count(),0);
   assert.deepEqual(await page.locator('.sales-board h2').allTextContents(),['Outreach','Discovery','First engagement','Second engagement','Agreement sent','Signed']);
-  assert(await page.locator('.deal-card').evaluateAll(cards=>cards.every(card=>card.getBoundingClientRect().height<=75)));
+  assert(await page.locator('.card-top').first().isVisible());
+  await page.evaluate(()=>document.fonts.ready);
+  assert(await page.evaluate(()=>document.fonts.check('40px Anton')));
+  await capture(page, 'pipelines-expanded');
   await page.getByRole('switch',{name:'Compact cards'}).click(); await page.locator('.compact-cards').waitFor();
+  assert(!await page.locator('.card-top').first().isVisible());
+  assert(await page.locator('.deal-card').evaluateAll(cards=>cards.every(card=>card.getBoundingClientRect().height<=75)));
   await page.getByText('Cinder Hospitality', { exact: true }).first().waitFor();
   await capture(page, 'solutions-desktop');
   await checkWidth(page);
@@ -262,7 +267,9 @@ await button(page,'Add connection').click(); await dialog.getByLabel('Company',{
   await button(dialog,'Save connection').click(); await node('Pilot Prospect').waitFor();
   await page.getByRole('link',{name:'Project management',exact:true}).click(); await heading(page,'Project management');
   await capture(page,'project-library');
-  await page.locator('.project-tile').filter({hasText:'Onboarding'}).click(); await heading(page,'Onboarding');
+  await page.locator('.project-tile').filter({hasText:'Onboarding'}).click(); await heading(page,'Client onboarding');
+  assert.deepEqual(await page.locator('.metric-strip dt').allTextContents(),['Clients','Milestones done','In progress','Waiting']);
+  await capture(page,'onboarding-board');
   await page.locator('.project-grid').getByRole('link',{name:'Browser Pilot'}).click();
   const grid=page.locator('.project-grid');
   await button(grid,'Browser Pilot, Intake received, Done').waitFor();

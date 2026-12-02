@@ -1,4 +1,4 @@
-import { btn, emptyState, field, formatDate, h, hidden, icon, link, outboundLink, select } from './ui.mjs';
+import { brand, btn, emptyState, field, formatDate, h, hero, hidden, icon, initials, link, metricStrip, outboundLink, select } from './ui.mjs';
 import { billingStates, kinds, labels, lines, money, stages, statuses } from './business-lines.mjs';
 import { pipelineEditor } from './pipeline-editor.mjs';
 import { salesSummary } from './sales-summary.mjs';
@@ -110,6 +110,7 @@ function detailValue(key, value) {
 function boardCard(row) {
   const d=row.details, contact=d.contact || row.intake_contact || '', note=d.pipeline_note || row.card_note || d.next_action || '';
   return `<a class="deal-card" draggable="true" data-deal="${h(row.id)}" data-version="${row.version}" data-stage="${h(row.stage)}" href="${base(row.line,row.id)}" title="${h([row.title,contact,note].filter(Boolean).join(' · '))}">
+    <span class="card-top" aria-hidden="true"><span class="bp-initials">${h(initials(row.company))}</span>${icon('diagonal')}</span>
     <strong>${h(row.company)}</strong>${contact?`<span class="lead-contact">${h(contact)}</span>`:''}${note?`<span class="lead-note">${h(note)}</span>`:''}</a>`;
 }
 const mailStatus = (k) =>
@@ -127,10 +128,13 @@ function boardView(data, query, admin) {
   const totals=salesSummary(data.deals), compact=localStorage.getItem('branded-card-density')==='compact';
   const definitions={won:'Total contract value of signed engagements',lost:'Total contract value of closed-lost opportunities',
     mrr:'Monthly recurring revenue from active signed retainers',arr:'Annual recurring revenue equals monthly recurring revenue multiplied by 12'};
-  return `<section class="sales-screen"><header class="studio-heading pipeline-heading"><h1>Pipelines</h1>
-    <dl class="sales-metrics">${['won','lost','arr','mrr'].map(key=>`<div title="${definitions[key]}"><dt>${{won:'Won',lost:'Lost',arr:'ARR',mrr:'MRR'}[key]}</dt><dd>${h(money(totals[key]).replace(/\.00$/,''))}</dd></div>`).join('')}</dl><img class="pipeline-illustration" src="/assets/artwork/correspondence.png" width="114" height="76" alt=""></header>
+  const liveStages=new Set(data.stages.filter(stage=>stage.id!=='signed').map(stage=>stage.id));
+  const open=visible.filter(row=>!row.signed_at && liveStages.has(row.stage)).length;
+  return `<section class="sales-screen">${hero('Pipelines','Manage advisory opportunities from outreach to agreement.')}
+    ${metricStrip(Object.entries({won:'Won',lost:'Lost',arr:'ARR',mrr:'MRR'}).map(([key,label])=>[label,money(totals[key]).replace(/\.00$/,''),definitions[key]]),'Sales totals','sales-metrics')}
+    <div class="board-heading"><div><h2>Engagement board</h2><small>${open} open engagement${open===1?'':'s'}</small></div>${action('New engagement','ws-new','solutions','plus','primary')}</div>
     <div class="sales-toolbar"><form class="compact-filter" data-form="filter">${field('Search pipeline','q',query.get('q')||'',{type:'search',placeholder:'Company or contact',glyph:'search'})}${select('Owner','owner',data.owners,owner,'All owners')}${btn('Apply',{type:'submit'})}${search||owner?link(base('solutions'),'Clear'):''}</form>
-    <div class="actions">${admin?action('Edit stages','ws-columns','','settings'):''}<button type="button" class="density-switch" role="switch" aria-checked="${compact}" aria-label="Compact cards" data-action="ws-density"><i aria-hidden="true"></i>Compact cards</button>${action('New engagement','ws-new','solutions','plus','primary')}</div></div>
+    <div class="actions"><button type="button" class="density-switch" role="switch" aria-checked="${compact}" aria-label="Compact cards" data-action="ws-density"><i aria-hidden="true"></i>Compact cards</button>${admin?action('Edit stages','ws-columns','','settings'):''}</div></div>
     <div class="board-scrollbar" hidden tabindex="0" role="region" aria-label="Scroll pipeline stages horizontally"><div></div></div>
     <div class="deal-board sales-board${compact?' compact-cards':''}" aria-label="Solutions sales stages">${data.stages.map(({id,name,color})=>{
       const rows=visible.filter(row=>(row.signed_at?'signed':row.stage)===id);
@@ -140,7 +144,7 @@ function boardView(data, query, admin) {
 }
 
 function unavailable(line) {
-  return `<section class="construction-panel"><span class="construction-icon">${icon('building')}</span><h1>${h(lines[line].name)}</h1><p>Under construction</p></section>`;
+  return hero(lines[line].name,'Under construction',{eyebrow:lines[line].name+' workspace',extra:'construction-panel'});
 }
 const listTypes={priority_targets:'Priority target list',partnerships:'Strategic partner list',team:'Key team list'};
 function fileList(files, download = true) {
@@ -335,7 +339,8 @@ function detailView(columns, data, owners, user, query, zone) {
   const board = history.state?.workBoard;
   const destination = typeof board === 'string' && board.split('?')[0] === base(e.line) ? board : base(e.line);
   return `${link(destination, 'Back to pipelines', 'back', 'back-link')}
-    <header class="ws-head"><div><p>${h(e.title === e.company ? lines[e.line].noun : e.title)} · ${h(columns.find(c=>c.id===e.stage)?.name || stages[e.stage])}</p><h1>${h(e.company)}</h1></div><div class="actions">${e.client_id?link('/clients/'+e.client_id,'Client profile','user'):''}${action('Move stage', 'ws-stage', e.id, 'board')}${action('Edit engagement', 'ws-edit', e.id, 'edit', 'primary')}</div></header>
+    ${hero(e.company,(e.title===e.company?lines[e.line].noun:e.title)+' · '+(columns.find(c=>c.id===e.stage)?.name || stages[e.stage]),{
+      eyebrow:'Engagement',actions:(e.client_id?link('/clients/'+e.client_id,'Client profile','user'):'')+action('Move stage','ws-stage',e.id,'board')+action('Edit engagement','ws-edit',e.id,'edit','primary')})}
     ${tabs(
       Object.entries(names).map(([key, name]) => [key, name, urlWith(path, query, { tab: key })]),
       selected,
@@ -540,7 +545,7 @@ async function uploadFiles(f,values,external) {
         info = await api('/api/inquire/' + encodeURIComponent(key));
       const request = history.state?.inquiryKey || crypto.randomUUID();
       history.replaceState({ ...history.state, inquiryKey: request }, '');
-      return `<div class="form-page narrow"><header class="ws-head"><div><p>Branded ${h(lines[info.line].name)}</p><h1>${h(info.label)}</h1></div></header>${history.state?.inquirySent ? panel('Inquiry received', '<p>The team will follow up using the email you provided.</p>') : panel('Contact the team', form('ws-inquiry', hidden('request_id', request) + field('Company', 'company', '', { required: true, max: 180 }) + field('Your name', 'name', '', { required: true, max: 150 }) + field('Email', 'email', '', { type: 'email', required: true, max: 254 }) + field('What would you like to discuss?', 'message', '', { type: 'textarea', required: true, max: 2500 }) + submit('Send inquiry'), key))}</div>`;
+      return `<div class="form-page narrow">${brand()}${hero(info.label,"",{eyebrow:"Branded "+lines[info.line].name})}${history.state?.inquirySent ? panel('Inquiry received', '<p>The team will follow up using the email you provided.</p>') : panel('Contact the team', form('ws-inquiry', hidden('request_id', request) + field('Company', 'company', '', { required: true, max: 180 }) + field('Your name', 'name', '', { required: true, max: 150 }) + field('Email', 'email', '', { type: 'email', required: true, max: 254 }) + field('What would you like to discuss?', 'message', '', { type: 'textarea', required: true, max: 2500 }) + submit('Send inquiry'), key))}</div>`;
     }
     const allowed = (await api('/api/workspaces')).lines;
     const [, , line, key] = path.split('/');

@@ -32,6 +32,8 @@ const assets = new Map(Object.entries({
   '/sales-summary.mjs': ['sales-summary.mjs','text/javascript; charset=utf-8'],
   '/project-views.mjs': ['project-views.mjs','text/javascript; charset=utf-8'],
   '/studio.css': ['studio.css','text/css; charset=utf-8'],
+  '/blueprint.css': ['blueprint.css','text/css; charset=utf-8'],
+  '/email-brand.mjs': ['email-brand.mjs','text/javascript; charset=utf-8'],
   '/solution-ui.mjs': ['solution-ui.mjs', 'text/javascript; charset=utf-8'],
   '/solution-model.mjs': ['solution-model.mjs', 'text/javascript; charset=utf-8'],
   '/solutions.css': ['solutions.css', 'text/css; charset=utf-8'],
@@ -49,6 +51,9 @@ const assets = new Map(Object.entries({
   '/assets/type/plus-jakarta-sans-latin.woff2': ['assets/type/plus-jakarta-sans-latin.woff2', 'font/woff2'],
 }));
 const imageAssets = [
+  ...['wordmark','monogram','blueprint-orbit'].map(name => ['brand/'+name+'.png','image/png']),
+  ...['anton-400-normal','ibm-plex-mono-400-normal','inter-400-normal','inter-500-normal','inter-600-normal','inter-700-normal']
+    .map(name => ['type/'+name+'.woff2','font/woff2']),
   ...['desk-bell','room-key','field-notes','correspondence'].flatMap(name=>[['artwork/'+name+'.svg','image/svg+xml'],['artwork/'+name+'.png','image/png']]),
   ...['favicon-32', 'favicon-48', 'apple-touch-icon', 'social-share', 'network-touch'].map(name => [`brand/${name}.png`, 'image/png']),
   ...['focus-rings', 'iris-dot-grid', 'connection-ribbon'].map(name => [`accents/${name}.png`, 'image/png']),
