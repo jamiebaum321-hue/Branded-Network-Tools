@@ -13,10 +13,10 @@ export function today(store, actor) {
       (SELECT reply_cursor FROM today_visits WHERE user_id=owner.id) AS previous FROM owner),
     first_visit AS (SELECT min(seq)-1 AS cursor FROM (
       SELECT a.seq FROM activity a JOIN cards p ON p.id=a.card_id JOIN accessible c ON c.id=a.client_id, owner
-      WHERE p.owner_id=owner.id AND a.kind='reply' AND json_extract(a.detail,'$.imported') IS NOT 1 ORDER BY a.seq DESC LIMIT 40)),
+      WHERE p.owner_id=owner.id AND a.kind='reply' AND coalesce(CAST(json_extract(a.detail,'$.imported') AS TEXT),'') NOT IN ('1','true') ORDER BY a.seq DESC LIMIT 40)),
     replies AS (SELECT a.seq,a.id,a.card_id,p.person,p.company,a.subject,a.logged_at
       FROM activity a JOIN cards p ON p.id=a.card_id JOIN accessible c ON c.id=a.client_id, owner, bounds, first_visit
-      WHERE p.owner_id=owner.id AND a.kind='reply' AND json_extract(a.detail,'$.imported') IS NOT 1
+      WHERE p.owner_id=owner.id AND a.kind='reply' AND coalesce(CAST(json_extract(a.detail,'$.imported') AS TEXT),'') NOT IN ('1','true')
         AND a.seq>coalesce(bounds.previous,first_visit.cursor,bounds.cutoff)
         AND a.seq<=bounds.cutoff ORDER BY a.seq LIMIT 41),
     shown_replies AS (SELECT * FROM replies ORDER BY seq LIMIT 40),
@@ -56,7 +56,7 @@ export function acknowledgeToday(store, actor, cursor) {
   const max = store.get('SELECT coalesce(max(seq),0) AS max FROM activity').max;
   if (!Number.isSafeInteger(cursor) || cursor < 0 || cursor > max) throw new AppError(400, 'Invalid reply cursor.');
   store.run(`INSERT INTO today_visits VALUES(?,?) ON CONFLICT(user_id)
-    DO UPDATE SET reply_cursor=max(reply_cursor,excluded.reply_cursor)`, actor.id, cursor);
+    DO UPDATE SET reply_cursor=CASE WHEN today_visits.reply_cursor>excluded.reply_cursor THEN today_visits.reply_cursor ELSE excluded.reply_cursor END`, actor.id, cursor);
   return { ok: true };
 }
 
@@ -104,13 +104,13 @@ export function metrics(store, actor, input, zone, now = new Date()) {
   const rows = store.all(`WITH snapshot AS (
     SELECT h.*,row_number() OVER(PARTITION BY h.card_id ORDER BY h.recorded_at DESC,h.seq DESC) AS rn
     FROM card_states h JOIN cards p ON p.id=h.card_id
-    WHERE h.recorded_at<=? AND (${scope}) AND (? IS NULL OR p.client_id=?))
-    SELECT stage,entered_at,due_at FROM snapshot WHERE rn=1 AND (? IS NULL OR owner_id=?)`,
+    WHERE h.recorded_at<=? AND (${scope}) AND (CAST(? AS TEXT) IS NULL OR p.client_id=?))
+    SELECT stage,entered_at,due_at FROM snapshot WHERE rn=1 AND (CAST(? AS TEXT) IS NULL OR owner_id=?)`,
   snapshotAt, ...params, input.client_id ?? null, input.client_id ?? null, input.owner_id ?? null, input.owner_id ?? null);
   const [activityScope, activityParams] = clientScope(actor, 'a.client_id');
   const counts = store.all(`SELECT kind,count(*) AS n FROM activity a
     WHERE (${activityScope}) AND a.kind IN ('sent','reply') AND occurred_at>=? AND occurred_at<=?
-      AND (? IS NULL OR client_id=?) AND (? IS NULL OR owner_id=?) GROUP BY kind`, ...activityParams,
+      AND (CAST(? AS TEXT) IS NULL OR client_id=?) AND (CAST(? AS TEXT) IS NULL OR owner_id=?) GROUP BY kind`, ...activityParams,
   new Date(start).toISOString(), snapshotAt, input.client_id ?? null, input.client_id ?? null, input.owner_id ?? null, input.owner_id ?? null);
   return {
     from, to, snapshot_at: snapshotAt, contacts: rows.length,

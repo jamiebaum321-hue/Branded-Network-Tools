@@ -31,7 +31,7 @@ export function projectGrid(s, a, month, clientId, week = '', includeProspects =
     (SELECT count(*) FROM report_versions r JOIN engagements re ON re.id=r.engagement_id WHERE re.client_id=c.id AND r.status='sent') has_report,
     (SELECT min(r.sent_at) FROM report_versions r JOIN engagements re ON re.id=r.engagement_id WHERE re.client_id=c.id AND r.status='sent') report_at
     FROM clients c JOIN users u ON u.id=c.owner_id LEFT JOIN engagements e ON e.id=(${primaryEngagement})
-    LEFT JOIN project_briefs b ON b.client_id=c.id WHERE ${where} ORDER BY c.name COLLATE NOCASE,c.id`,...args);
+    LEFT JOIN project_briefs b ON b.client_id=c.id WHERE ${where} ORDER BY lower(c.name),c.id`,...args);
   const stored=s.all(`SELECT m.* FROM project_steps m JOIN clients c ON c.id=m.client_id WHERE ${where} AND m.period IN ('',?,?)`,...args,month,week);
   const byClient=new Map(rows.map((row)=>[row.id,{}]));
   for (const step of stored) byClient.get(step.client_id)[step.step]=step;
@@ -60,7 +60,7 @@ export function clientProjectCatalog(s,actor,input,config) {
   const week=projectWeek(input.week || (today.startsWith(month)?today:month+'-01'));
   const project=projectGrid(s,actor,month,input.client_id,week)[0];
   const stages=s.all(`SELECT p.id project_id,p.name project_name,t.id,t.name,t.cadence,t.phase
-    FROM delivery_projects p JOIN delivery_stages t ON t.project_id=p.id WHERE p.deleted_at IS NULL AND t.archived=0 AND ((p.all_clients AND (p.creator IS NOT NULL OR ?))
+    FROM delivery_projects p JOIN delivery_stages t ON t.project_id=p.id WHERE p.deleted_at IS NULL AND t.archived=0 AND ((p.all_clients=1 AND (p.creator IS NOT NULL OR ?=1))
     OR EXISTS (SELECT 1 FROM delivery_project_clients c WHERE c.project_id=p.id AND c.client_id=?))
     ORDER BY p.position,t.position,t.id`,Number(project.delivery_ready),input.client_id);
   const boards=new Map();
@@ -91,7 +91,7 @@ export function saveStep(s,a,input) {
     const old=s.get('SELECT * FROM project_steps WHERE client_id=? AND step=? AND period=?',d.client_id,d.step,period);
     if ((old?.version || 0)!==d.version) throw new AppError(409,'This milestone changed. Reopen it before saving.');
     const evidence=d.step==='intake' ? s.get('SELECT 1 FROM submissions WHERE client_id=?',d.client_id)
-      : d.step==='weekly_sent' ? s.get("SELECT 1 FROM report_versions r JOIN engagements e ON e.id=r.engagement_id WHERE e.client_id=? AND r.status='sent' AND r.end_day BETWEEN ? AND date(?,'+6 days')",d.client_id,period,period)
+      : d.step==='weekly_sent' ? s.get("SELECT 1 FROM report_versions r JOIN engagements e ON e.id=r.engagement_id WHERE e.client_id=? AND r.status='sent' AND r.end_day BETWEEN ? AND ?",d.client_id,period,new Date(Date.parse(period+'T12:00:00Z')+6*86400000).toISOString().slice(0,10))
       : d.step==='report' && s.get("SELECT 1 FROM report_versions r JOIN engagements e ON e.id=r.engagement_id WHERE e.client_id=? AND r.status='sent'",d.client_id);
     if (evidence && d.status!=='done') throw new AppError(409,'The recorded delivery has completed this milestone.');
     s.run(`INSERT INTO project_steps VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(client_id,step,period) DO UPDATE SET

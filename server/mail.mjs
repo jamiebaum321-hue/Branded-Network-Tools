@@ -1,4 +1,4 @@
-import { AppError, audit, digest, iso, requireAdmin, system } from './store.mjs';
+import { AppError, audit, digest, id, iso, requireAdmin, system } from './store.mjs';
 import { addItem } from './engagements.mjs';
 import { accountingFileUrl } from './files.mjs';
 import { ingestPitch } from './inquiries.mjs';
@@ -15,6 +15,8 @@ export function mailSettings(env, demo) {
     app: env.GRAPH_CLIENT_ID,
     secret: env.GRAPH_CLIENT_SECRET,
     sender: email(env.MAIL_SENDER, true),
+    resendKey: env.RESEND_API_KEY,
+    resendFrom: email(env.RESEND_FROM_EMAIL, true),
     media: email(env.MEDIA_MAILBOX, true),
     podcast: email(env.PODCAST_MAILBOX, true),
   };
@@ -24,11 +26,15 @@ export function mailSettings(env, demo) {
   ) {
     throw new Error('Configure the three Graph credentials and MAIL_SENDER together.');
   }
+  if (settings.resendKey && !settings.resendFrom) throw new Error('Set RESEND_FROM_EMAIL to a verified sender.');
   return settings;
+}
+function graphConfigured(mail) {
+  return Boolean(mail?.tenant && mail.app && mail.secret && mail.sender);
 }
 export function ready(config) {
   const m = config.mail;
-  return Boolean(!config.demo && m?.tenant && m.app && m.secret && m.sender);
+  return Boolean(!config.demo && ((m?.resendKey && m.resendFrom) || graphConfigured(m)));
 }
 const userPath = (address) => graphRoot + '/users/' + encodeURIComponent(address);
 async function tokenFor(mail, request) {
@@ -189,12 +195,47 @@ export async function pollFolder(s, config, token, stream, box, folder, request)
     : watermark;
   s.run('UPDATE mailbox_state SET cursor=?,watermark=? WHERE stream=?', next, resume, key);
 }
-export async function drainMail(s, config, token, request = fetch) {
+function sendResend(mail, delivery, to, body, files, request) {
+  return request('https://api.resend.com/emails', {
+    method: 'POST',
+    redirect: 'error',
+    headers: {
+      Authorization: 'Bearer ' + mail.resendKey,
+      'Content-Type': 'application/json',
+      'Idempotency-Key': 'branded-tools/' + delivery.id,
+    },
+    body: JSON.stringify({
+      from: mail.resendFrom, to: [to], subject: delivery.subject, text: body,
+      attachments: files.map(file => ({ filename: file.name, content: file.contentBytes })),
+    }),
+    signal: AbortSignal.timeout(20000),
+  });
+}
+
+function sendGraph(token, mailbox, messageId, subject, to, body, attachments, request) {
+  const path = messageId ? '/messages/' + encodeURIComponent(messageId) + '/reply' : '/sendMail';
+  const packet = messageId ? { comment: body } : {
+    message: { subject, body: { contentType: 'Text', content: body },
+      toRecipients: [{ emailAddress: { address: to } }], attachments },
+    saveToSentItems: true,
+  };
+  return request(userPath(mailbox) + path, {
+    method: 'POST', redirect: 'error',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' },
+    body: JSON.stringify(packet), signal: AbortSignal.timeout(20000),
+  });
+}
+
+export async function drainMail(s, config, token, request = fetch, limit = 30) {
   const mode = config.mail;
+  const resend = Boolean(mode.resendKey && mode.resendFrom);
   for (const d of s.all(
-    "SELECT * FROM dispatches WHERE status='queued' AND try_after<=? AND (recipient<>'' OR ?<>'') ORDER BY created_at LIMIT 30",
+    `SELECT * FROM dispatches WHERE status='queued' AND try_after<=? AND (recipient<>'' OR ?<>'')
+      AND ((kind='guest_ack' AND ?=1) OR (kind<>'guest_ack' AND ?=1)) ORDER BY created_at LIMIT ?`,
     Date.now(),
-    config.accountingEmail || ''
+    config.accountingEmail || '',
+    Number(Boolean(token && mode.podcast)),
+    Number(Boolean(resend || (token && mode.sender))), limit
   )) {
     const to =
       d.recipient || (['agreement_signed', 'billing_completed'].includes(d.kind) ? config.accountingEmail : '');
@@ -236,8 +277,8 @@ export async function drainMail(s, config, token, request = fetch) {
           remaining -= f.size;
         } else body += '\n\n' + f.name + '\n' + accountingFileUrl(config, f.id);
       }
-    const mailbox = d.kind === 'guest_ack' ? mode.podcast : mode.sender;
-    if (!mailbox) continue;
+    const useResend = resend && d.kind !== 'guest_ack';
+    const provider = useResend ? 'Resend' : 'Microsoft 365';
     if (
       !s.run(
         "UPDATE dispatches SET status='sending',attempted_at=? WHERE id=? AND status='queued'",
@@ -247,49 +288,29 @@ export async function drainMail(s, config, token, request = fetch) {
     )
       continue;
     let status = 'check_delivery',
-      detail = 'Check Sent Items before retrying.',
+      detail = useResend ? 'Check the Resend email log before retrying.' : 'Check Sent Items before retrying.',
       retryAt = 0;
     try {
       const messageId =
         d.kind === 'guest_ack'
           ? s.get('SELECT message_id FROM guest_pitches WHERE id=?', d.pitch_id)?.message_id
           : null;
-      const path = messageId ? '/messages/' + encodeURIComponent(messageId) + '/reply' : '/sendMail';
-      const packet = messageId
-        ? { comment: body }
-        : {
-            message: {
-              subject: d.subject,
-              body: { contentType: 'Text', content: body },
-              toRecipients: [{ emailAddress: { address: to } }],
-              attachments,
-            },
-            saveToSentItems: true,
-          };
-      const r = await request(userPath(mailbox) + path, {
-        method: 'POST',
-        headers: {
-          Authorization: 'Bearer ' + token,
-          'Content-Type': 'application/json',
-          Prefer: 'IdType="ImmutableId"',
-        },
-        redirect: 'error',
-        body: JSON.stringify(packet),
-        signal: AbortSignal.timeout(20000),
-      });
-      if (r.status === 202) {
+      const r = useResend ? await sendResend(mode, d, to, body, attachments, request)
+        : await sendGraph(token, d.kind === 'guest_ack' ? mode.podcast : mode.sender, messageId, d.subject, to, body, attachments, request);
+      const receipt = useResend && r.ok ? (await r.json()).id : null;
+      if (useResend ? typeof receipt === 'string' && receipt.length > 0 : r.status === 202) {
         status = 'accepted';
-        detail = 'Accepted by Microsoft 365.';
+        detail = useResend ? 'Accepted by Resend. Email ID ' + receipt : 'Accepted by Microsoft 365.';
       } else if (r.status === 429) {
         status = 'queued';
-        detail = 'Microsoft 365 rate limit.';
+        detail = provider + ' rate limit.';
         const delay = r.headers.get('Retry-After') || '60';
         retryAt = /^\d+$/.test(delay)
           ? Date.now() + Math.min(86400, Number(delay)) * 1000
           : Date.parse(delay) || Date.now() + 60000;
       } else if (r.status >= 400 && r.status < 500) {
         status = 'failed';
-        detail = 'Microsoft 365 returned HTTP ' + r.status;
+        detail = provider + ' returned HTTP ' + r.status;
       }
     } catch {
       // A network failure after handoff may have delivered the message.
@@ -326,10 +347,42 @@ export function resolveMail(s, key, decision) {
     return { ok: true };
   });
 }
+async function syncMail(s, config, request, stopped) {
+  let t;
+  if (graphConfigured(config.mail)) {
+    try { t = await tokenFor(config.mail, request); }
+    catch (error) { console.error('Microsoft 365 mailbox sync:', error.message); }
+  }
+  for (const [type, box, folder] of [
+    ['podcast', config.mail.podcast, 'inbox'],
+    ['media', config.mail.media, 'inbox'],
+    ['media', config.mail.media, 'sentitems'],
+  ]) {
+    if (!t || !box || stopped()) continue;
+    try { await pollFolder(s, config, t, type, box, folder, request); }
+    catch (error) { console.error('Mailbox sync:', error.message); }
+  }
+  if (!stopped()) await drainMail(s, config, t, request);
+}
+
+export async function scheduledMail(s, config, cleanup, request = fetch) {
+  const token = id(), now = Date.now();
+  const lease = s.get(`INSERT INTO branded_worker_leases(name,token,expires_at) VALUES ('mail',?,?)
+    ON CONFLICT (name) DO UPDATE SET token=excluded.token,expires_at=excluded.expires_at
+    WHERE branded_worker_leases.expires_at<=? RETURNING token`, token, now + 15*60000, now);
+  if (!lease) return;
+  try {
+    cleanup(s);
+    s.run("UPDATE dispatches SET status='check_delivery',detail='Check your email provider before retrying.' WHERE status='sending' AND attempted_at<?",
+      new Date(now-15*60000).toISOString());
+    if (ready(config)) await syncMail(s, config, request, () => false);
+  } finally { s.run('DELETE FROM branded_worker_leases WHERE name=? AND token=?','mail',token); }
+}
+
 export function startMail(s, config, request = fetch) {
   if (!ready(config)) return () => {};
   s.run(
-    "UPDATE dispatches SET status='check_delivery',detail='Interrupted delivery. Check Sent Items.' WHERE status='sending'"
+    "UPDATE dispatches SET status='check_delivery',detail='Delivery interrupted. Check your email provider before retrying.' WHERE status='sending'"
   );
   let busy = false,
     closed = false;
@@ -337,20 +390,7 @@ export function startMail(s, config, request = fetch) {
     if (busy || closed) return;
     busy = true;
     try {
-      const t = await tokenFor(config.mail, request);
-      for (const [type, box, folder] of [
-        ['podcast', config.mail.podcast, 'inbox'],
-        ['media', config.mail.media, 'inbox'],
-        ['media', config.mail.media, 'sentitems'],
-      ]) {
-        if (!box || closed) continue;
-        try {
-          await pollFolder(s, config, t, type, box, folder, request);
-        } catch (error) {
-          console.error('Mailbox sync:', error.message);
-        }
-      }
-      if (!closed) await drainMail(s, config, t, request);
+      await syncMail(s, config, request, () => closed);
     } catch (error) {
       console.error('Mail sync:', error.message);
     } finally {

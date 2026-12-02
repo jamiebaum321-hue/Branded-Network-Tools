@@ -1,6 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { Readable } from 'node:stream';
 import { extname } from 'node:path';
-import { AppError, audit, clientFor, id, iso, requireHuman } from './store.mjs';
+import { AppError, audit, clientFor, digest, id, iso, requireHuman } from './store.mjs';
+import { receivePart } from './upload-parts.mjs';
 import { getFormLink } from './clients.mjs';
 import { engagement } from './engagements.mjs';
 import { choice, object, str, validate } from './validation.mjs';
@@ -90,6 +92,7 @@ export async function intakeUpload(s, token, data, config) {
   const initial=getFormLink(s,token,config.linkSecret);
   if (initial.submission_id) throw new AppError(409,'This intake has already been submitted.');
   if (!['logo','asset',...listPurposes].includes(data?.purpose)) throw new AppError(400,'Choose an intake file purpose.');
+  if (data.upload_id) return receivePart(s,'intake:'+digest(token),data,file=>intakeUpload(s,token,file,config));
   const file=decodeFile(data), list=await readContactList(file,config);
   return s.tx(() => {
     const f = getFormLink(s, token, config.linkSecret);
@@ -100,6 +103,7 @@ export async function intakeUpload(s, token, data, config) {
 export async function dealUpload(s, a, key, data,config) {
   requireHuman(a);
   engagement(s,a,key);
+  if (data?.upload_id) return receivePart(s,'deal:'+key+':'+a.id,data,file=>dealUpload(s,a,key,file,config));
   const decoded=decodeFile(data), list=await readContactList(decoded,config);
   return s.tx(() => {
     const e=engagement(s,a,key);
@@ -126,6 +130,7 @@ export function authorizedFile(s, a, key) {
   return { ...file, bytes: Buffer.from(s.get('SELECT bytes FROM attachments WHERE id=?', key).bytes) };
 }
 export function sendFile(res, f, preview = false) {
+  const stream = f.bytes.length > 2*1024*1024;
   res.writeHead(200, {
     'Content-Type': f.mime,
     'Content-Disposition':
@@ -135,9 +140,14 @@ export function sendFile(res, f, preview = false) {
     'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'",
     'Cache-Control': 'private, no-store',
     'X-Content-Type-Options': 'nosniff',
-    'Content-Length': f.bytes.length,
+    ...(stream ? {} : { 'Content-Length': f.bytes.length }),
   });
-  res.end(f.bytes);
+  if (!stream) return res.end(f.bytes);
+  const chunks = Readable.from((function* () {
+    for (let i=0; i<f.bytes.length; i+=65536) yield f.bytes.subarray(i,i+65536);
+  })());
+  res.once('close', () => chunks.destroy());
+  chunks.pipe(res);
 }
 const signature = (secret, key, until) =>
   createHmac('sha256', secret)

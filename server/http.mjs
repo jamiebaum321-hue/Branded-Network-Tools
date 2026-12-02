@@ -48,7 +48,9 @@ export function protect(res, config) {
 }
 
 export function assertWebOrigin(req, config) {
-  if (req.headers.origin !== config.origin.origin) {
+  const host = req.headers.host?.toLowerCase();
+  const expected = config.appHosts?.has(host) ? config.origin.protocol + '//' + host : config.origin.origin;
+  if (req.headers.origin !== expected) {
     req.resume();
     throw new AppError(403, 'This request must come from the app.');
   }

@@ -198,7 +198,7 @@ const presentActivity = row => ({ ...row, detail: decode(row.detail) });
 
 export function listActivity(store, actor, cardId, { before, limit = 35 }) {
   cardFor(store, actor, cardId);
-  const rows = store.all(`SELECT * FROM activity WHERE card_id=? AND (? IS NULL OR seq<?)
+  const rows = store.all(`SELECT * FROM activity WHERE card_id=? AND (CAST(? AS TEXT) IS NULL OR seq<?)
     ORDER BY seq DESC LIMIT ?`, cardId, before ?? null, before ?? null, limit + 1);
   const items = rows.slice(0, limit).map(presentActivity);
   return { items, next_cursor: rows.length > limit ? items.at(-1).seq : null };

@@ -25,6 +25,12 @@ Open the loopback address shown in the terminal. The sign-in form is prefilled f
 
 ## Configure production
 
+The hosted Branded Tools workspace runs on Vercel with a dedicated Neon Postgres database in the same region. Connect the database to Production and set `APP_ORIGIN=https://brandedprojecttools.store`, a stable random `LINK_SECRET` and a separate `CRON_SECRET`. The container includes Node, Python and the export fonts. Workspace updates trigger Resend delivery. A scheduled request retries queued mail and runs cleanup every 30 minutes. Local development can still use SQLite.
+
+For transactional email, verify the sending domain in Resend and set `RESEND_API_KEY` and `RESEND_FROM_EMAIL` in Vercel Production. A domain-scoped sending key is sufficient. Microsoft 365 can continue to synchronize mailboxes and reply in existing podcast threads.
+
+### Self-hosted SQLite
+
 1. Choose a host for one Node process and provision a private, persistent filesystem volume. The app initializes its SQLite database at `DATABASE_PATH`. The database and its WAL files must share the volume. Use a service account with access to that directory.
 2. Install Node and Python as above. Install the Python requirements into the runtime that `PDF_PYTHON` points to. Set `PDF_FONT_PATH` to a TrueType font covering the languages used in intake responses and weekly updates if your host lacks a suitable default font.
 3. Use [.env.example](.env.example) as the configuration template. Set `NODE_ENV=production`, the real HTTPS `APP_ORIGIN`, the absolute `DATABASE_PATH`, and a persistent, random `LINK_SECRET`. A command to generate the secret is shown below. Keep these settings in the service environment or an untracked `.env` with restricted access.

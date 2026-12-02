@@ -4,11 +4,11 @@ import { registerSolutionRoutes } from './solution-routes.mjs';
 import { registerWorkspaceRoutes } from './workspace-routes.mjs';
 import { workspaceLines } from './engagements.mjs';
 import { readFileSync } from 'node:fs';
-import { randomUUID } from 'node:crypto';
-import { AppError, audit, clientScope } from './store.mjs';
-import { auditPage, changeAccount, createJobToken, finishSetup, inviteAccount, listAccounts, listJobTokens, rateLimit,
+import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { AppError, audit, clientScope, digest } from './store.mjs';
+import { auditPage, changeAccount, cleanExpired, createJobToken, finishSetup, inviteAccount, listAccounts, listJobTokens, rateLimit,
   resetAccount, revokeJobToken, sessionUser, setupInfo, signIn, signOut } from './accounts.mjs';
-import { ready as mailReady } from './mail.mjs';
+import { drainMail, ready as mailReady, scheduledMail } from './mail.mjs';
 import { clientDetail, queueIntakeEmail, copyFormLink, createClient, getSubmission, listClients, listSubmissions, publicForm,
   revokeFormLinks, saveIntake, submitIntake, updateClient } from './clients.mjs';
 import { acknowledgeToday, metrics, today } from './dashboard.mjs';
@@ -222,13 +222,20 @@ export function createApp(store, config) {
   const server = createServer({ requestTimeout: 30000, headersTimeout: 10000, maxHeaderSize: 16384 }, async (req, res) => {
     protect(res, config);
     try {
-      if (req.headers.host?.toLowerCase() !== config.origin.host.toLowerCase()) {
+      const host = req.headers.host?.toLowerCase();
+      if (!host || (host !== config.origin.host.toLowerCase() && !config.appHosts?.has(host))) {
         req.resume();
         throw new AppError(421, 'Use the configured app address.');
       }
       if (!req.url?.startsWith('/') || req.url.startsWith('//')) throw new AppError(400, 'Invalid request URL.');
       const url = new URL(req.url, config.origin);
       const path = url.pathname;
+      if (path === '/api/cron/mail' && config.serverless && req.method === 'GET') {
+        if (!config.cronSecret || !timingSafeEqual(Buffer.from(digest(req.headers.authorization || '')), Buffer.from(digest('Bearer '+config.cronSecret))))
+          throw new AppError(401, 'Authorization required.');
+        await scheduledMail(store, config, cleanExpired);
+        return json(res, 200, { ok: true });
+      }
       if (path === '/mcp') return await mcpHttp(req, res, store, config);
       if (config.oauth && ['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(path)
         && req.method === 'GET') return json(res, 200, metadata(config));
@@ -252,7 +259,11 @@ export function createApp(store, config) {
         if (!current && !found.policy.public) throw new AppError(401, 'Sign in to continue.');
         const response = await found.handle({ res, actor: current, data, session, url,
           ids: found.regex.exec(path).slice(1), ip: req.socket.remoteAddress ?? 'unknown' });
-        if (!res.writableEnded) json(res, 200, response);
+        if (isWrite && config.serverless && config.mail?.resendKey && mailReady(config)) {
+          try { await drainMail(store, config, undefined, fetch, 2); }
+          catch (error) { console.error('Email queue:', error.code || error.name); }
+        }
+        if (!res.headersSent && !res.writableEnded) json(res, 200, response);
         return;
       }
       if (!['GET', 'HEAD'].includes(req.method)) { req.resume(); return empty(res, 405, { Allow: 'GET, HEAD' }); }

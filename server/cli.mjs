@@ -16,6 +16,7 @@ try {
       const setup = bootstrap(store, ...args);
       console.log(`One-time setup link (expires in 24 hours): ${new URL(setup.path, config.origin).href}`);
     } else {
+      if (store.dialect === 'postgres') throw new Error('Use Neon point-in-time restore or pg_dump to back up the hosted Postgres database.');
       if (args.length !== 1) throw new Error('Usage: npm run db:backup -- /path/to/new-backup.sqlite');
       const destination = resolve(args[0]);
       if (existsSync(destination)) throw new Error('Choose a new backup filename.');

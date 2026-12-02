@@ -3,6 +3,7 @@ import { billingStates, kinds, labels, lines, money, stages, statuses } from './
 import { pipelineEditor } from './pipeline-editor.mjs';
 import { salesSummary } from './sales-summary.mjs';
 import { sections } from './intake-fields.mjs';
+import { fileLimitMiB, uploadPartBytes } from './solution-model.mjs';
 
 const choices = (values) => Object.entries(values).map(([id, name]) => ({ id, name }));
 const options = (keys) => keys.map((id) => ({ id, name: stages[id] }));
@@ -115,7 +116,7 @@ const mailStatus = (k) =>
   ({
     queued: 'Queued',
     sending: 'Sending',
-    accepted: 'Accepted by Microsoft 365',
+    accepted: 'Accepted',
     check_delivery: 'Verify delivery',
     failed: 'Failed',
   })[k] || '';
@@ -369,17 +370,17 @@ export function operations(data) {
   const dispatches = data.mail
     .map(
       (m) =>
-        `<article class="ws-entry"><strong>${h(m.subject)}</strong><small>${h(m.recipient || 'Waiting for accounting address')} · ${h(mailStatus(m.status))}</small>${m.detail ? `<p>${h(m.detail)}</p>` : ''}${['failed', 'check_delivery'].includes(m.status) ? form('ws-reconcile', select('After checking Sent Items', 'decision', choices({ confirmed_sent: 'Confirm sent', retry: 'Retry delivery' })) + submit('Record decision'), m.id) : ''}</article>`
+        `<article class="ws-entry"><strong>${h(m.subject)}</strong><small>${h(m.recipient || 'Waiting for accounting address')} · ${h(mailStatus(m.status))}</small>${m.detail ? `<p>${h(m.detail)}</p>` : ''}${['failed', 'check_delivery'].includes(m.status) ? form('ws-reconcile', select('After checking delivery', 'decision', choices({ confirmed_sent: 'Confirm sent', retry: 'Retry delivery' })) + submit('Record decision'), m.id) : ''}</article>`
     )
     .join('');
   return `<div class="ws-detail-grid">
     ${panel('Team access', userAccess)}${panel('Inbound inquiry links', action('Create inquiry link', 'ws-source', '', 'plus', 'primary') + (sources || emptyState('No active inquiry links.')))}
     ${panel(
-      'Microsoft 365',
+      'Workspace email',
       fields([
         [
           'Delivery configuration',
-          h(data.demo ? 'Local demo' : data.connected ? 'Configured' : 'Awaiting configuration'),
+          h(data.demo ? 'Local demo' : data.delivery_provider || 'Awaiting configuration'),
         ],
         ['Accounting', h(data.accounting || 'Unassigned')],
 
@@ -470,7 +471,17 @@ async function uploadFiles(f,values,external) {
     for(let index=0;index<files.length;index++) {
       const file=files[index];
       try {
-        const result=await api(endpoint,'POST',{purpose:values.get('purpose'),name:file.name,data:await fileData(file)});
+        if (!file.size || file.size>fileLimitMiB*1024*1024) throw new Error('Choose a file up to '+fileLimitMiB+' MiB.');
+        const meta={purpose:values.get('purpose'),name:file.name};
+        let result;
+        if (file.size<=uploadPartBytes) result=await api(endpoint,'POST',{...meta,data:await fileData(file)});
+        else {
+          const upload_id=crypto.randomUUID();
+          for (let offset=0; offset<file.size; offset+=uploadPartBytes) {
+            result=await api(endpoint,'POST',{...meta,upload_id,part:offset/uploadPartBytes,size:file.size,
+              data:await fileData(file.slice(offset,offset+uploadPartBytes))});
+          }
+        }
         if(external) {
           const list=onIntakeUpload(key,result);
           const container=document.getElementById('intake-files');

@@ -21,3 +21,5 @@ export const projectIcons={
   'target':'Target','team':'Team','network':'Connections','flag':'Flag','clock':'Clock','board':'Board','draft':'Document','building':'Building',
 };
 export const fileLimitMiB = 25;
+// Divisible by three so complete base64 parts concatenate without padding.
+export const uploadPartBytes = 1536 * 1024;

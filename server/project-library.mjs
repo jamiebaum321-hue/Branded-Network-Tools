@@ -31,7 +31,7 @@ function addStage(s,project,name,phase,frequency) {
 function enroll(s,actor,project,ids) {
   for(const client of new Set(ids)) {
     clientFor(s,actor,client);
-    s.run('INSERT OR IGNORE INTO delivery_project_clients VALUES(?,?)',project,client);
+    s.run('INSERT INTO delivery_project_clients VALUES(?,?) ON CONFLICT DO NOTHING',project,client);
   }
 }
 function createProject(s,actor,input) {

@@ -4,7 +4,7 @@
 
 Use one persistent SQLite volume and a single writable Node process. Back up an existing installation before upgrading. Version 2 maps every existing Solutions client to an active advisory engagement, retains client and contact IDs, and preserves dates, permissions, introduction records and form links. Pre-existing client records have no inferred signature date or recognized monthly revenue. New opportunities can share a company across lines. Terms and ownership belong to each engagement.
 
-Invite staff in **Settings → Team** and choose workspace access and invitation delivery. The email option requires a configured Microsoft 365 sender. Copy-link invitations also work locally. Use **Settings → Workspace settings** for subsequent access changes. Administrators have access to all three. A member sees the deals they own or have been assigned. Solutions sales and delivery share the client’s access list. A client can have multiple engagements, each with its own terms, sales stage and agreement. Set the named administrators, accounting recipient, podcast owner and public inquiry owners using Branded's confirmed roster.
+Invite staff in **Settings → Team** and choose workspace access and invitation delivery. The email option requires a configured Resend or Microsoft 365 sender. Copy-link invitations also work locally. Use **Settings → Workspace settings** for subsequent access changes. Administrators have access to all three. A member sees the deals they own or have been assigned. Solutions sales and delivery share the client’s access list. A client can have multiple engagements, each with its own terms, sales stage and agreement. Set the named administrators, accounting recipient, podcast owner and public inquiry owners using Branded's confirmed roster.
 
 For a migrated client with an executed contract, use **Record existing agreement** to confirm its original signature date and attach or link the document. The record keeps its delivery stage and client history. Staff choose whether accounting needs a notice for that historical agreement.
 
@@ -27,6 +27,8 @@ The version 3 upgrade preserves old Solutions discussion and first-meeting entri
 Each client's weekly update captures completed work in the chosen period and open work at its cutoff. Owners choose which engagement activity can appear in a client draft. Introduction-card emails contribute the existence of a send or reply. Save edits before downloading the reviewed update as a PDF or Excel workbook. Exports use the saved revision and can also be downloaded after delivery. Use **Send by email** for the reviewed message or **Record sent separately** after delivering the files yourself. Money is recorded in USD.
 
 ## Microsoft 365 delivery
+
+When a Resend sender is configured, invitations, client intake and other transactional messages use Resend. Microsoft 365 still handles mailbox synchronization and replies in the original podcast thread. For an uncertain Resend delivery, check the email in the Resend dashboard before retrying. Its receipt ID appears in Workspace settings when Resend acknowledges the message.
 
 Set `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET` and `MAIL_SENDER` in the service environment. Set `ACCOUNTING_EMAIL` to Adrian's confirmed address, `MEDIA_MAILBOX` to the designated campaign mailbox, `PODCAST_MAILBOX` to the monitored podcast mailbox, and `PODCAST_OWNER_EMAIL` to Julie's enabled Media account. The demo uses synthetic recipients and never starts the mail worker.
 
