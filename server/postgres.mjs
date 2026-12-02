@@ -60,6 +60,10 @@ export function openPostgres(connectionString) {
         store.db.exec(readFileSync(new URL('./upload-parts.sql', import.meta.url), 'utf8'));
         store.run('INSERT INTO branded_schema_versions VALUES (1)');
       }
+      if (!store.get('SELECT 1 FROM branded_schema_versions WHERE version=2')) {
+        store.db.exec(readFileSync(new URL('./tutorial-visits.sql', import.meta.url), 'utf8'));
+        store.run('INSERT INTO branded_schema_versions VALUES (2)');
+      }
     });
   } catch (error) { store.db.close(); throw error; }
   return store;

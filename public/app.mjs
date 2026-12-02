@@ -1,16 +1,19 @@
 import { sections } from './intake-fields.mjs';
+import { guideFor } from './tutorial-content.mjs';
+import { createTutorials } from './tutorials.mjs';
 import { solutionController } from './solution-ui.mjs';
 import { workspaceController, intakeAssets, operations } from './workspace.mjs';
 import { connectBoardScrollbar } from './pipeline-editor.mjs';
 import { btn, emptyState, h, heading, icon, link, pathId, shell, stages } from './ui.mjs';
 import { activityItems, adminPage, alertRows, auditRows, boardCard, cardPage, clientForm,
-  clientRows, clientsPage, createCardForm, intakePage, inviteForm, jobTokenForm, setupPage, signInPage,
+  clientRows, clientsPage, createCardForm, forgotPasswordPage, intakePage, inviteForm, jobTokenForm, setupPage, signInPage,
   submissionPage, submissionRows, suggestionPage, suggestionRows, suggestionsPage } from './views.mjs';
 
 const main = document.querySelector('#main');
 const chrome = document.querySelector('#shell');
 const dialog = document.querySelector('#dialog');
 const status = document.querySelector('#toast');
+const tutorials = createTutorials(api);
 let user = null;
 let demo = false;
 let zone = 'America/New_York';
@@ -78,6 +81,17 @@ function revealValue(title, value, detail) {
     <div>${btn('Copy', { kind: 'primary', action: 'copy-dialog-value', glyph: 'copy' })}</div></div>`, { glyph: 'copy' });
 }
 
+function showAccountDelivery(result, label, email) {
+  if (result.delivery === 'link') {
+    revealValue('One-time setup link', new URL(result.setup.path, location.origin).href, 'Share this link with ' + email + '. It expires in 24 hours.');
+    return;
+  }
+  if (dialog.open) dialog.close();
+  if (result.delivery === 'accepted') notify(label + ' sent to ' + email + '.');
+  else if (['queued', 'sending'].includes(result.delivery)) notify(label + ' queued for ' + email + '.');
+  else showDialog('Check email delivery', '<p>Open Settings → Workspace settings → Email delivery for the status of the message to ' + h(email) + '.</p>', { glyph: 'mail' });
+}
+
 const queryPath = (path, query) => `${path}${query.size ? `?${query}` : ''}`;
 const queryHere = () => new URLSearchParams(location.search);
 const getContext = async () => ({ ...await api('/api/context'), user });
@@ -104,13 +118,17 @@ function navigate(path, { replace = false } = {}) {
   void render({ focus: true });
 }
 
-function show(html, focus, hash) {
+function show(html, focus, hash, tutorial) {
   const boardScroll=main.querySelector('.sales-board')?.scrollLeft || 0;
   main.innerHTML = html;
   connectBoardScrollbar(boardScroll);
   const selectedStage = main.querySelector('.deal-board > .chosen');
   if (selectedStage) selectedStage.parentElement.scrollLeft = selectedStage.offsetLeft;
   main.setAttribute('aria-busy', 'false');
+  const guide = tutorial || main.querySelector('[data-tutorial-page]')?.dataset.tutorialPage
+    || guideFor(location.pathname, queryHere(), Boolean(user));
+  const publicPage = /^\/(?:setup|onboard|inquire)\//.test(location.pathname) || location.pathname === '/forgot-password';
+  tutorials.visit(guide, publicPage ? null : user);
   if (hash) {
     let target;
     try { target = document.getElementById(decodeURIComponent(hash.slice(1))); } catch { /* invalid anchor */ }
@@ -141,11 +159,14 @@ function showError(error, focus = false) {
     user = null;
     if (dialog.open) dialog.close();
     chrome.replaceChildren();
-    show(signInPage(demo), true);
+    show(signInPage(demo), true, '', 'signin');
     return;
   }
-  const title = error.code === 404 ? 'Page not found' : error.code === 403 ? 'Access required' : 'Couldn’t open this page';
-  show(`<div class="form-page">${heading(title, error.message || 'Please try again.')}<div class="actions">${user ? link('/work', 'Back to pipelines', 'back') : btn('Try again', { action: 'reload' })}</div></div>`, focus);
+  const expiredSetup = error.code === 410 && location.pathname.startsWith('/setup/');
+  const title = expiredSetup ? 'This link is no longer active' : error.code === 404 ? 'Page not found' : error.code === 403 ? 'Access required' : 'Couldn’t open this page';
+  const recovery = expiredSetup ? link('/forgot-password','Request a password reset','lock') + link('/signin','Back to sign in','back')
+    : user ? link('/work', 'Back to pipelines', 'back') : btn('Try again', { action: 'reload' });
+  show(`<div class="form-page">${heading(title, error.message || 'Please try again.')}<div class="actions">${recovery}</div></div>`, focus, '', 'unavailable');
 }
 
 async function render({ focus = false } = {}) {
@@ -153,13 +174,14 @@ async function render({ focus = false } = {}) {
   const path = location.pathname;
   const query = queryHere();
   const hash = location.hash;
-  const publicRoute = path.startsWith('/setup/') || path.startsWith('/onboard/') || path.startsWith('/inquire/');
+  const publicRoute = path === '/forgot-password' || path.startsWith('/setup/') || path.startsWith('/onboard/') || path.startsWith('/inquire/');
   chrome.innerHTML = publicRoute ? '' : shell(user, path);
   main.setAttribute('aria-busy', 'true');
   if (focus) main.innerHTML = '<p class="loading" role="status">Loading…</p>';
   try {
     let html;
-    if (path.startsWith('/setup/')) {
+    if (path === '/forgot-password') html = forgotPasswordPage();
+    else if (path.startsWith('/setup/')) {
       const key = path.split('/').at(-1);
       html = setupPage(await api(`/api/setup/${pathId(key)}`), key);
     } else if (path.startsWith('/onboard/')) {
@@ -222,7 +244,7 @@ async function render({ focus = false } = {}) {
       html = adminPage(tab, data, ctx, query, zone, imported, tab==='operations'?operations(data):'');
     } else throw new RequestError(404, { error: 'This page doesn’t exist.' });
     if (current !== revision) return;
-    show(html, focus, hash);
+    show(html, focus, hash, path.startsWith('/inquire/') && history.state?.inquirySent ? 'received' : undefined);
     if (user && !publicRoute) refreshAlertDot();
   } catch (error) {
     if (current === revision) showError(error, focus);
@@ -283,6 +305,10 @@ const forms = {
     user = (await api('/api/session', 'POST', Object.fromEntries(data))).user;
     if (['/', '/signin'].includes(location.pathname)) navigate('/work', { replace: true });
     else await render({ focus: true });
+  },
+  async 'forgot-password'(form, data) {
+    await api('/api/password-reset', 'POST', { email: data.get('email') });
+    if (location.pathname === '/forgot-password') show(forgotPasswordPage(true), true, '', 'reset-sent');
   },
   async setup(form, data) {
     if (data.get('password') !== data.get('confirmation')) throw new Error('The passwords do not match.');
@@ -349,7 +375,7 @@ const forms = {
   async 'invite-account'(form, data) {
     const result = await api('/api/admin/accounts', 'POST', {...Object.fromEntries(data),workspaces:data.getAll('workspaces')});
     await render();
-    revealValue('One-time setup link', new URL(result.setup.path, location.origin).href, result.delivery==='queued' ? 'The invitation is queued for email. This link expires in 24 hours.' : 'Share this link with the invited person. It expires in 24 hours.');
+    showAccountDelivery(result, 'Invitation', result.user.email);
   },
   async 'edit-account'(form, data) {
     const value = Object.fromEntries(data);
@@ -510,7 +536,11 @@ const actions = {
   'pick-stage': button => pickStage(button.dataset.stage),
   'add-card': () => showDialog('Add contact', createCardForm(context), { glyph: 'leads' }),
   'add-client': async () => { const board=await api('/api/workspaces/solutions');showDialog('Add client',clientForm(context,null,board.stages),{glyph:'building'}); },
-  'invite-account': () => showDialog('Invite user', inviteForm(), { glyph: 'team' }),
+  'invite-account': button => showDialog('Invite user', inviteForm(button.dataset.emailReady === '1'), { glyph: 'team' }),
+  'email-account': async button => {
+    const result = await api('/api/admin/accounts/' + pathId(button.dataset.id) + '/setup', 'POST', { delivery: 'email' });
+    showAccountDelivery(result, button.dataset.kind, button.dataset.email);
+  },
   'new-job': () => showDialog('Create Claude job credential', jobTokenForm(context), { glyph: 'lock' }),
   'copy-dialog-value': () => clipboard(dialog.querySelector('textarea').value, 'Copied.'),
   'copy-draft': button => {

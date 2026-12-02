@@ -18,12 +18,27 @@
   <script src="/app.mjs" type="module"></script>
 <link rel="stylesheet" href="/solutions.css">
   <link rel="stylesheet" href="/studio.css">
+  <link rel="stylesheet" href="/tutorials.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <div id="shell"></div>
   <main id="main" tabindex="-1" aria-busy="true"><p class="initial-loading">Opening Branded Network…</p></main>
   <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="tutorial-help" class="tutorial-help" hidden>
+    <aside id="tutorial-panel" class="tutorial-panel" aria-label="Page tutorial" hidden>
+      <div class="tutorial-top"><span id="tutorial-name"></span><button type="button" data-tour="skip">Skip</button></div>
+      <div aria-live="polite" aria-atomic="true">
+        <span id="tutorial-count" class="tutorial-count"></span>
+        <h2 id="tutorial-title"></h2>
+        <p id="tutorial-text"></p>
+      </div>
+      <div class="tutorial-footer"><div id="tutorial-steps" aria-hidden="true"></div>
+        <div><button type="button" data-tour="back">Back</button><button type="button" data-tour="next">Next</button></div>
+      </div>
+    </aside>
+    <button type="button" class="tutorial-launch" data-tour="replay" aria-label="Replay page tutorial" aria-controls="tutorial-panel" aria-expanded="false" title="Replay page tutorial">?</button>
+  </div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <noscript><p class="initial-loading">Enable JavaScript to use Branded Network.</p></noscript>
 </body>

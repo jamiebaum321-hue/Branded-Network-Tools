@@ -195,7 +195,16 @@ export async function pollFolder(s, config, token, stream, box, folder, request)
     : watermark;
   s.run('UPDATE mailbox_state SET cursor=?,watermark=? WHERE stream=?', next, resume, key);
 }
-function sendResend(mail, delivery, to, body, files, request) {
+function accountEmailHtml(delivery, url) {
+  const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+  const label = delivery.kind === 'team_invite' ? 'Accept invitation' : 'Reset password';
+  return '<div style="font:16px/1.6 Arial,sans-serif;color:#173b32;max-width:480px;margin:auto;padding:24px">' +
+    '<p><strong>Branded Tools</strong></p><h1 style="font-size:24px">' + escape(delivery.subject) + '</h1><p>' + escape(delivery.body) +
+    '</p><p><a style="display:inline-block;background:#164c3e;color:white;padding:10px 20px;border-radius:8px" href="' + escape(url) + '">' + label +
+    '</a></p><p style="font-size:13px;overflow-wrap:anywhere">You can also paste this link into your browser.<br>' + escape(url) + '</p></div>';
+}
+
+function sendResend(mail, delivery, to, body, files, request, accountUrl) {
   return request('https://api.resend.com/emails', {
     method: 'POST',
     redirect: 'error',
@@ -206,6 +215,7 @@ function sendResend(mail, delivery, to, body, files, request) {
     },
     body: JSON.stringify({
       from: mail.resendFrom, to: [to], subject: delivery.subject, text: body,
+      ...(accountUrl ? { html: accountEmailHtml(delivery, accountUrl) } : {}),
       attachments: files.map(file => ({ filename: file.name, content: file.contentBytes })),
     }),
     signal: AbortSignal.timeout(20000),
@@ -226,29 +236,32 @@ function sendGraph(token, mailbox, messageId, subject, to, body, attachments, re
   });
 }
 
-export async function drainMail(s, config, token, request = fetch, limit = 30) {
+export async function drainMail(s, config, token, request = fetch, limit = 30, dispatchId = null) {
   const mode = config.mail;
   const resend = Boolean(mode.resendKey && mode.resendFrom);
   for (const d of s.all(
     `SELECT * FROM dispatches WHERE status='queued' AND try_after<=? AND (recipient<>'' OR ?<>'')
-      AND ((kind='guest_ack' AND ?=1) OR (kind<>'guest_ack' AND ?=1)) ORDER BY created_at LIMIT ?`,
+      AND ((kind='guest_ack' AND ?=1) OR (kind<>'guest_ack' AND ?=1))
+      ${dispatchId ? 'AND id=?' : ''} ORDER BY created_at LIMIT ?`,
     Date.now(),
     config.accountingEmail || '',
     Number(Boolean(token && mode.podcast)),
-    Number(Boolean(resend || (token && mode.sender))), limit
+    Number(Boolean(resend || (token && mode.sender))), ...(dispatchId ? [dispatchId] : []), limit
   )) {
     const to =
       d.recipient || (['agreement_signed', 'billing_completed'].includes(d.kind) ? config.accountingEmail : '');
     if (!to) continue;
     let body = d.body;
-    if (d.kind==='team_invite') {
+    let accountUrl;
+    if (d.kind==='team_invite' || d.kind==='password_reset') {
       const value=invitationToken(config.linkSecret,d.id);
       const valid=s.get('SELECT 1 FROM setup_tokens t JOIN users u ON u.id=t.user_id WHERE t.token_hash=? AND t.expires_at>? AND u.enabled=1 AND u.email=?',digest(value),Date.now(),to);
       if (!valid) {
         s.run("UPDATE dispatches SET status='cancelled',detail='Invitation expired or replaced.' WHERE id=? AND status='queued'",d.id);
         continue;
       }
-      body+='\n\n'+new URL('/setup/'+value,config.origin).href;
+      accountUrl = new URL('/setup/'+value,config.origin).href;
+      body += '\n\n' + accountUrl;
     }
     if(d.kind==='client_intake') {
       const publicId=d.dedupe_key.split(':')[1],value=formToken(publicId,config.linkSecret);
@@ -281,8 +294,8 @@ export async function drainMail(s, config, token, request = fetch, limit = 30) {
     const provider = useResend ? 'Resend' : 'Microsoft 365';
     if (
       !s.run(
-        "UPDATE dispatches SET status='sending',attempted_at=? WHERE id=? AND status='queued'",
-        iso(),
+        "UPDATE dispatches SET status='sending',attempted_at=?,detail=? WHERE id=? AND status='queued'",
+        iso(), 'Sending with ' + provider + '.',
         d.id
       ).changes
     )
@@ -295,7 +308,7 @@ export async function drainMail(s, config, token, request = fetch, limit = 30) {
         d.kind === 'guest_ack'
           ? s.get('SELECT message_id FROM guest_pitches WHERE id=?', d.pitch_id)?.message_id
           : null;
-      const r = useResend ? await sendResend(mode, d, to, body, attachments, request)
+      const r = useResend ? await sendResend(mode, d, to, body, attachments, request, accountUrl)
         : await sendGraph(token, d.kind === 'guest_ack' ? mode.podcast : mode.sender, messageId, d.subject, to, body, attachments, request);
       const receipt = useResend && r.ok ? (await r.json()).id : null;
       if (useResend ? typeof receipt === 'string' && receipt.length > 0 : r.status === 202) {
@@ -314,6 +327,12 @@ export async function drainMail(s, config, token, request = fetch, limit = 30) {
       }
     } catch {
       // A network failure after handoff may have delivered the message.
+    }
+    if (useResend && accountUrl && status === 'check_delivery') {
+      // Resend deduplicates the same delivery ID for the lifetime of these links.
+      status = 'queued';
+      detail = 'Awaiting a retry from Resend.';
+      retryAt = Date.now() + 60000;
     }
     s.tx(() => {
       s.run(
@@ -365,6 +384,14 @@ async function syncMail(s, config, request, stopped) {
   if (!stopped()) await drainMail(s, config, t, request);
 }
 
+function recoverInterrupted(s, before) {
+  s.tx(() => {
+    s.run(`UPDATE dispatches SET status='queued',detail='Retrying with the original Resend message key.'
+      WHERE status='sending' AND attempted_at<? AND kind IN ('team_invite','password_reset') AND detail='Sending with Resend.'`, before);
+    s.run("UPDATE dispatches SET status='check_delivery',detail='Check your email provider before retrying.' WHERE status='sending' AND (attempted_at IS NULL OR attempted_at<?)", before);
+  });
+}
+
 export async function scheduledMail(s, config, cleanup, request = fetch) {
   const token = id(), now = Date.now();
   const lease = s.get(`INSERT INTO branded_worker_leases(name,token,expires_at) VALUES ('mail',?,?)
@@ -373,17 +400,14 @@ export async function scheduledMail(s, config, cleanup, request = fetch) {
   if (!lease) return;
   try {
     cleanup(s);
-    s.run("UPDATE dispatches SET status='check_delivery',detail='Check your email provider before retrying.' WHERE status='sending' AND attempted_at<?",
-      new Date(now-15*60000).toISOString());
+    recoverInterrupted(s, new Date(now-15*60000).toISOString());
     if (ready(config)) await syncMail(s, config, request, () => false);
   } finally { s.run('DELETE FROM branded_worker_leases WHERE name=? AND token=?','mail',token); }
 }
 
 export function startMail(s, config, request = fetch) {
   if (!ready(config)) return () => {};
-  s.run(
-    "UPDATE dispatches SET status='check_delivery',detail='Delivery interrupted. Check your email provider before retrying.' WHERE status='sending'"
-  );
+  recoverInterrupted(s, iso());
   let busy = false,
     closed = false;
   async function tick() {

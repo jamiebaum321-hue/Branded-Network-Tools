@@ -1,4 +1,5 @@
 import { salesSummary } from '../public/sales-summary.mjs';
+import { guides, guideFor } from '../public/tutorial-content.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -692,6 +693,87 @@ test('staff invitations honor assigned lines, delivery readiness and replaced li
   await f.check('/api/session',{method:'POST',body:{email:invite.email,password}},401);
 });
 
+test('emailed invitations, resends and password recovery work through single-use links', async t => {
+  const f = await fixture(t);
+  f.config.mail = mailSettings({ RESEND_FROM_EMAIL:'team@example.test', RESEND_API_KEY:'test-key' }, false);
+  const packets = [];
+  const send = async (url, options) => {
+    packets.push(JSON.parse(options.body));
+    return Response.json({ id: randomUUID() });
+  };
+  const deliver = () => drainMail(f.store, f.config, null, send);
+  const address = 'teammate@example.test';
+  const invite = await f.admin('/api/admin/accounts', { name:'Teammate', email:address, role:'member' });
+  assert.equal(invite.delivery, 'queued');
+  const action = '/api/admin/accounts/' + invite.user.id + '/setup';
+  const resent = await f.admin(action, { delivery:'email' });
+  await deliver();
+  assert.equal(packets.length, 1);
+  assert.deepEqual(packets[0].to, [address]);
+  assert(packets[0].html.includes(new URL(resent.setup.path, f.config.origin).href));
+  await f.check('/api' + invite.setup.path, {}, 410);
+  const forgot = email => f.check('/api/password-reset', { method:'POST', body:{email} });
+  const generic = { ok:true };
+  assert.deepEqual((await forgot(address)).result, generic);
+  const first = await f.activate(resent.setup.path);
+  await f.check('/api' + resent.setup.path, {}, 410);
+  assert.deepEqual((await forgot('unknown@example.test')).result, generic);
+  assert.deepEqual((await forgot(address)).result, generic);
+  await forgot(address);
+  await deliver();
+  assert.equal(packets.length, 2);
+  const reset = packets[1];
+  assert.equal(reset.subject, 'Reset your Branded Tools password');
+  const resetPath = new URL(reset.text.trim().split('\n').at(-1)).pathname;
+  assert.equal((await f.check('/api' + resetPath)).result.reset, true);
+  assert(reset.html.includes(resetPath));
+  const expiry = f.store.get('SELECT expires_at FROM setup_tokens WHERE user_id=?', invite.user.id).expires_at;
+  assert(expiry > Date.now() + 59 * 60000 && expiry <= Date.now() + 60 * 60000);
+  const replacement = 'My-Changed-Password-79';
+  await f.check('/api' + resetPath, { method:'POST', body:{password:replacement} });
+  await f.check('/api' + resetPath, {}, 410);
+  await f.as(first.cookie)('/api/profile', undefined, 'GET', 401);
+  await f.check('/api/session', { method:'POST', body:{email:address,password} }, 401);
+  await f.check('/api/session', { method:'POST', body:{email:address,password:replacement} });
+  const adminReset = await f.admin(action, {delivery:'email'});
+  await deliver();
+  assert(packets[2].text.includes(adminReset.setup.path));
+  f.store.run('UPDATE setup_tokens SET expires_at=? WHERE user_id=?', Date.now()-1, invite.user.id);
+  await f.check('/api' + adminReset.setup.path, {}, 410);
+  await f.admin('/api/admin/accounts/' + invite.user.id, { enabled:false }, 'PATCH');
+  assert.deepEqual((await forgot(address)).result, generic);
+  await deliver();
+  assert.equal(packets.length, 3);
+});
+
+test('tutorial visits are per account and each tab has a short actionable tutorial', async t => {
+  const f = await fixture(t);
+  for (const guide of Object.values(guides)) {
+    assert(guide.steps.length >= 3 && guide.steps.length <= 5, guide.name);
+    assert(guide.steps.every(step => step.target && step.title && step.body), guide.name);
+  }
+  const resolve = href => {
+    const url = new URL(href,'https://example.test');
+    return guideFor(url.pathname,url.searchParams,true);
+  };
+  for (const tab of ['intake','map','people','notes','reports','account']) assert.equal(resolve('/clients/id?tab='+tab),'client-'+tab);
+  for (const tab of ['operations','audit','import','mcp']) assert.equal(resolve('/admin?tab='+tab),'settings-'+tab);
+  assert.equal(resolve('/admin?tab=accounts'),'settings-team');
+  assert.equal(resolve('/projects?board=sales'),'project-board');
+  assert.equal(resolve('/work/solutions/id?tab=activity'),'deal-activity');
+  const visit = '/api/profile/tutorials/pipelines';
+  await f.admin(visit, {});
+  await f.admin(visit, {});
+  assert.deepEqual((await f.admin('/api/session')).user.tutorials_seen, ['pipelines']);
+  const teammate = await f.admin('/api/admin/accounts',{name:'Another teammate',email:'other@example.test',role:'member'});
+  const member = await f.activate(teammate.setup.path);
+  assert.deepEqual(member.user.tutorials_seen, []);
+  await f.as(member.cookie)('/api/profile/tutorials/clients', {});
+  assert.deepEqual((await f.admin('/api/session')).user.tutorials_seen, ['pipelines']);
+  await f.check(visit,{method:'POST',body:{}},401);
+  await f.admin('/api/profile/tutorials/unknown',{},'POST',404);
+});
+
 test('persistent store keeps accounts across restarts and only runs migrations once', () => {
   const temp = mkdtempSync(join(tmpdir(), 'branded-network-test-'));
   const file = join(temp, 'test.sqlite');
@@ -702,7 +784,7 @@ test('persistent store keeps accounts across restarts and only runs migrations o
     const reopened = openStore(file);
     try {
       assert.equal(reopened.get('SELECT email FROM users').email, adminEmail);
-      assert.equal(reopened.get('PRAGMA user_version').user_version, 6);
+      assert.equal(reopened.get('PRAGMA user_version').user_version, 7);
     } finally { reopened.db.close(); }
   } finally {
     for (const suffix of ['', '-wal', '-shm']) rmSync(`${file}${suffix}`, { force: true });
