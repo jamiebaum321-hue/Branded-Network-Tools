@@ -1,5 +1,6 @@
 import io
 import textwrap
+from pathlib import Path
 
 
 report_headings = {'Goals and deliverables', 'Completed and outcomes', 'Outstanding work', 'Introductions and next steps',
@@ -21,17 +22,23 @@ def workbook(report):
         sheet = book.add_worksheet('Weekly update')
         sheet.hide_gridlines(2)
         sheet.set_column(0, 0, 94)
+        sheet.set_column(1, 1, 24)
         sheet.set_landscape()
         sheet.fit_to_pages(1, 0)
-        sheet.set_header('&LBranded Network')
+        sheet.set_header('&LBRANDED NETWORK&RCLIENT DELIVERY')
         sheet.set_footer('&RPage &P of &N')
-        title = book.add_format({'bold': True, 'font_size': 18, 'font_color': '#142540', 'text_wrap': True})
-        period = book.add_format({'font_color': '#465772', 'italic': True})
-        heading = book.add_format({'bold': True, 'font_color': '#2753C7', 'bg_color': '#EEF2FA'})
+        title = book.add_format({'bold': True, 'font_size': 18, 'font_color': '#FFFFFF', 'bg_color': '#10253D',
+                                 'indent': 1, 'valign': 'vcenter', 'text_wrap': True})
+        period = book.add_format({'font_color': '#495C70', 'bg_color': '#EDF2F5', 'indent': 1})
+        heading = book.add_format({'bold': True, 'font_color': '#204E80', 'bg_color': '#E3EDF6'})
         item = book.add_format({'text_wrap': True, 'valign': 'top'})
         client_title = report['client'] + ' · Weekly update'
         sheet.write_string(0, 0, client_title, title)
-        sheet.set_row(0, max(32, 25 * len(textwrap.wrap(client_title, width=53))))
+        sheet.write_blank(0, 1, None, title)
+        wordmark = Path(__file__).resolve().parents[1] / 'public/assets/brand/wordmark.png'
+        sheet.insert_image(0, 1, str(wordmark), {'x_scale': .24, 'y_scale': .24, 'x_offset': 10,
+                                                'y_offset': 9, 'description': 'Branded Network'})
+        sheet.set_row(0, max(42, 25 * len(textwrap.wrap(client_title, width=53))))
         sheet.write_string(1, 0, f"{report['start_day']} to {report['end_day']}", period)
         sheet.freeze_panes(2, 0)
         row = 3

@@ -1,5 +1,5 @@
 import { projectController } from './project-views.mjs';
-import { btn, emptyState, field, formatDate, h, hidden, icon, initials, link, outboundLink, select } from './ui.mjs';
+import { btn, emptyState, field, formatDate, h, hero, hidden, icon, initials, link, outboundLink, select } from './ui.mjs';
 import { lines, stages } from './business-lines.mjs';
 import { clientForm } from './views.mjs';
 import { overview, profileView, reportsView, workView } from './workspace.mjs';
@@ -66,7 +66,7 @@ function notesView(feed,client,zone,detail,owners) {
 }
 
 function profilePage(p,user) {
-  return `<header class="section-title"><div><h1>My profile</h1><p>${h(p.email)} · ${p.role==='admin'?'Administrator':'Team member'}</p></div></header>
+  return `${hero('My profile',p.email+' · '+(p.role==='admin'?'Administrator':'Team member'),{eyebrow:'Your account'})}
     <div class="profile-layout">${panel('Profile',form('sol-profile',hidden('version',p.profile_version)+field('Full name','name',p.name,{required:true,max:100})+
     field('Job title','job_title',p.job_title,{max:150})+field('Phone number','phone',p.phone,{type:'tel',max:70})+field('About','bio',p.bio,{type:'textarea',max:1500})+
     '<label class="check"><input type="checkbox" name="onboarding_alerts" '+(p.onboarding_alerts?'checked':'')+'> Receive onboarding alerts</label>'+primary('Save profile')))}
@@ -125,8 +125,9 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
         ${getUser().role==='admin'?panel('Client access',clientForm(ctx,info)):''}`,
     };
     return `<section data-engagement-context="${h(selected||'')}">${link('/clients','All clients','back','back-link')}
-      <header class="section-title client-head"><div class="client-identity">${logo?`<img src="/api/files/${h(logo.id)}?preview=1" alt="${h(c.name)} logo">`:`<span class="client-monogram">${h(initials(c.name))}</span>`}<div><h1>${h(c.name)}</h1><p>Solutions client · ${h(c.owner_name)}</p></div></div>
-      <div class="actions">${btn('New engagement',{action:'ws-new',glyph:'plus',kind:'primary',data:`data-client="${h(c.id)}"`})}</div></header>
+      ${hero(c.name,'Solutions client · '+c.owner_name,{extra:'client-head',eyebrow:'Client profile',
+        identity:logo?`<img class="client-logo" src="/api/files/${h(logo.id)}?preview=1" alt="${h(c.name)} logo">`: '',
+        actions:btn('New engagement',{action:'ws-new',glyph:'plus',kind:'primary',data:`data-client="${h(c.id)}"`})})}
       <nav class="client-tabs" aria-label="Client sections">${Object.entries(tabs).map(([id,label])=>`<a href="${clientUrl(c.id,id)}"${id===tab?' aria-current="page"':''}>${label}</a>`).join('')}</nav>${views[tab]()}</section>`;
   }
 
@@ -188,7 +189,7 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
       const {path:intake}=await api(path,'POST');
       const url=new URL(intake,location.origin).href;
       const subject='Branded Hospitality Solutions | '+v.get('company')+' client intake';
-      const body='Hi,\n\nPlease complete the Branded Hospitality Solutions intake for '+v.get('company')+'. You can include existing files and shared links.\n\n'+url+'\n\nThank you!';
+      const body='Hi,\n\nPlease complete the Branded Hospitality Solutions intake for '+v.get('company')+'. You can include existing files and shared links.\n\n'+url+'\n\nThank you,\nBranded Hospitality Solutions';
       location.href='mailto:'+encodeURIComponent(v.get('email'))+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
       close();
     },

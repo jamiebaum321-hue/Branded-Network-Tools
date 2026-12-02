@@ -1110,7 +1110,15 @@ test('campaign imports, public inquiries and podcast mailbox routing keep indepe
   classifyMessage(f.store,f.config,{stream:'podcast',box,folder:'inbox'},{...m,id:'unclear',conversationId:'other',subject:'Hello',bodyPreview:'Hello there'});
   const queue=(await f.admin('/api/podcast')).items;assert.equal(queue.length,2);assert.equal(queue.filter(p=>p.ack_status==='queued').length,1);
   const unclear=queue.find(p=>p.status==='review');await f.admin('/api/podcast/'+unclear.id,{status:'dismissed'},'PATCH');
-  const paths=[];await drainMail(f.store,f.config,'test',async(path)=>{paths.push(path);return new Response(null,{status:202});});
+  const paths=[];await drainMail(f.store,f.config,'test',async(path,options)=>{
+    paths.push(path);
+    const packet=JSON.parse(options.body);
+    assert.equal(packet.message.body.contentType,'HTML');
+    assert.match(packet.message.body.content,/wordmark\.png/);
+    assert.match(packet.message.body.content,/Hospitality Hangout team/);
+    assert.equal(packet.comment,undefined);
+    return new Response(null,{status:202});
+  });
   assert.equal(paths.length,1);assert.match(paths[0],/immutable-1\/reply$/);
   await f.admin('/api/admin/inquiry-sources/'+source.id+'/disable',{});await f.check('/api'+source.path,{},404);
 });

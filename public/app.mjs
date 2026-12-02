@@ -5,6 +5,7 @@ import { solutionController } from './solution-ui.mjs';
 import { workspaceController, intakeAssets, operations } from './workspace.mjs';
 import { connectBoardScrollbar } from './pipeline-editor.mjs';
 import { btn, emptyState, h, heading, icon, link, pathId, shell, stages } from './ui.mjs';
+import { brandedEmail, brandedText } from './email-brand.mjs';
 import { activityItems, adminPage, alertRows, auditRows, boardCard, cardPage, clientForm,
   clientRows, clientsPage, createCardForm, forgotPasswordPage, intakePage, inviteForm, jobTokenForm, setupPage, signInPage,
   submissionPage, submissionRows, suggestionPage, suggestionRows, suggestionsPage } from './views.mjs';
@@ -175,7 +176,7 @@ async function render({ focus = false } = {}) {
   const query = queryHere();
   const hash = location.hash;
   const publicRoute = path === '/forgot-password' || path.startsWith('/setup/') || path.startsWith('/onboard/') || path.startsWith('/inquire/');
-  chrome.innerHTML = publicRoute ? '' : shell(user, path);
+  chrome.innerHTML = publicRoute ? '' : shell(user, path, zone);
   main.setAttribute('aria-busy', 'true');
   if (focus) main.innerHTML = '<p class="loading" role="status">Loading…</p>';
   try {
@@ -449,10 +450,10 @@ function mailDraft(form) {
   const data = new FormData(form);
   const recipient = String(data.get('recipient') || '').trim();
   const subject = String(data.get('subject') || '').replace(/[\r\n]+/g, ' ').trim();
-  const body = String(data.get('body') || '').replace(/\r?\n/g, '\r\n');
+  const body = String(data.get('body') || '').trim();
   if (!subject || !body.trim()) throw new Error('Enter a subject and email body first.');
   if (recipient && !form.elements.recipient.checkValidity()) throw new Error('Check the recipient email.');
-  const uri = `mailto:${encodeURIComponent(recipient).replaceAll('%40', '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const uri = `mailto:${encodeURIComponent(recipient).replaceAll('%40', '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(brandedText(body).replace(/\r?\n/g,'\r\n'))}`;
   if (uri.length > 2000) { notify('This draft is too long for the email app link. Use Copy draft.'); return; }
   location.href = uri;
 }
@@ -543,12 +544,23 @@ const actions = {
   },
   'new-job': () => showDialog('Create Claude job credential', jobTokenForm(context), { glyph: 'lock' }),
   'copy-dialog-value': () => clipboard(dialog.querySelector('textarea').value, 'Copied.'),
-  'copy-draft': button => {
+  'copy-draft': async button => {
     const data = new FormData(button.closest('form'));
     const subject = String(data.get('subject') || '').trim();
     const body = String(data.get('body') || '').trim();
     if (!subject && !body) throw new Error('Add draft content first.');
-    return clipboard(`${subject ? `Subject: ${subject}\n\n` : ''}${body}`, 'Draft copied.');
+    const message=brandedEmail({kind:'outreach_draft',subject,body},location.origin);
+    const plain=(subject ? 'Subject: '+subject+'\n\n' : '')+message.text;
+    if (typeof ClipboardItem==='function' && navigator.clipboard?.write) {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({
+          'text/plain':new Blob([plain],{type:'text/plain'}),'text/html':new Blob([message.html],{type:'text/html'})
+        })]);
+        notify('Draft copied.');
+        return;
+      } catch { /* Some email apps and browsers only accept plain text. */ }
+    }
+    return clipboard(plain,'Draft copied.');
   },
   'mail-draft': button => mailDraft(button.closest('form')),
   'complete-followup': async button => {
