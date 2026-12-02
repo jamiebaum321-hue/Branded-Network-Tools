@@ -25,15 +25,25 @@ export function signInPage(demo) {
     ${subjectForm('signin', '', `${field('Email', 'email', demo ? 'demo@branded.example' : '', { type: 'email', autocomplete: 'username', required: true })}
     ${field('Password', 'password', demo ? 'Local-Demo-Pipeline-24' : '', { type: 'password', autocomplete: 'current-password', required: true, max: 256 })}
     ${btn('Sign in', { kind: 'primary', type: 'submit', endGlyph: 'arrow' })}`)}
+    ${link('/forgot-password', 'Forgot password?', '', 'text-link')}
     ${demo ? '<p class="demo-note muted small">Local demo · Fictional client records.</p>' : ''}</div>
     <div class="auth-art" aria-hidden="true"><img src="/assets/artwork/desk-bell.png" width="540" height="540" alt="" decoding="async"></div></div>`;
 }
 
+export function forgotPasswordPage(sent = false) {
+  return `<div class="form-page narrow">${brand()}${heading(sent ? 'Check your email' : 'Reset your password',
+    sent ? 'If there is an active account for that email, a reset link is on its way. The link works for one hour.' : 'Enter the email address you use for Branded Tools.')}
+    ${sent ? '' : `<div class="panel">${subjectForm('forgot-password', '', field('Email', 'email', '', {
+      type: 'email', autocomplete: 'email', required: true, max: 254
+    }) + btn('Send reset email', { type: 'submit', kind: 'primary', glyph: 'mail' }))}</div>`}
+    ${link('/signin', 'Back to sign in', 'back', 'back-link')}</div>`;
+}
+
 export function setupPage(info, key) {
-  return `<div class="form-page narrow">${brand()}${heading('Set your password', `${info.name} · ${info.email}`, '', { art: 'workspace-controls', compact: true })}
+  return `<div class="form-page narrow">${brand()}${heading(info.reset ? 'Choose a new password' : 'Set your password', `${info.name} · ${info.email}`, '', { art: 'workspace-controls', compact: true })}
     <div class="panel">${subjectForm('setup', key, `${field('Password', 'password', '', { type: 'password', autocomplete: 'new-password', required: true, max: 256, hint: 'Use at least 12 characters.' })}
     ${field('Confirm password', 'confirmation', '', { type: 'password', autocomplete: 'new-password', required: true, max: 256 })}
-    ${btn('Activate account', { kind: 'primary', type: 'submit', glyph: 'lock' })}`)}</div></div>`;
+    ${btn(info.reset ? 'Save new password' : 'Activate account', { kind: 'primary', type: 'submit', glyph: 'lock' })}`)}</div></div>`;
 }
 
 function filters(kind, query, context, expanded = Boolean(query.size)) {
@@ -320,7 +330,7 @@ function repeatField(definition, rows) {
 }
 
 export function intakePage(info, key, step, answers) {
-  if (info.submitted) return `<div class="form-page">${brand()}${heading('Response submitted', info.client_name)}
+  if (info.submitted) return `<div class="form-page" data-tutorial-page="received">${brand()}${heading('Response submitted', info.client_name)}
     <section class="panel flush">${illustratedState('client-onboarding', 'Thank you', 'Your responses have been saved and shared with the Solutions team.')}</section></div>`;
   const section = sections[step];
   const stepGlyph = ['target','building','leads','board','network','stack','upload','metrics','team'][step];
@@ -344,18 +354,24 @@ export function alertRows(data, zone) {
 const adminSections = [['accounts', 'Team', 'team'], ['operations','Workspace settings','settings'], ['audit', 'Audit log', 'history'], ['import', 'Import JSON', 'upload'], ['mcp', 'MCP access', 'lock']];
 const roleOptions = [{ id: 'member', name: 'Team member' }, { id: 'admin', name: 'Admin' }];
 
-function accountList(rows) {
+function accountList(rows, emailReady) {
   return `<div class="panel flush admin-list">${rows.map(user => `<details><summary><strong>${h(user.name)}</strong><small>${h(user.role === 'admin' ? 'Admin' : 'Member')} · ${user.enabled ? user.has_password ? 'Active' : 'Invited' : 'Disabled'}</small></summary>
     <p class="muted wrap">${h(user.email)}</p>${subjectForm('edit-account', user.id, `${fieldset(`${field('Name', 'name', user.name, { max: 100, required: true })}
     ${select('Role', 'role', roleOptions, user.role)}${select('Status', 'enabled', [{ id: 'true', name: 'Enabled' }, { id: 'false', name: 'Disabled' }], user.enabled ? 'true' : 'false')}
     ${field('Claude identity subject', 'oauth_subject', user.oauth_subject, { max: 300 })}`)}
     <label class="check"><input type="checkbox" name="onboarding_alerts" ${user.onboarding_alerts ? 'checked' : ''}>Receive onboarding alerts</label>
-    <div class="actions">${btn('Save account', { type: 'submit', kind: 'primary' })}${user.enabled ? btn('Copy setup link', { action: 'setup-link', data: `data-id="${h(user.id)}"` }) : ''}</div>`)}</details>`).join('')}</div>`;
+    <div class="actions">${btn('Save account', { type: 'submit', kind: 'primary' })}
+    ${user.enabled && emailReady ? btn(user.has_password ? 'Email password reset' : 'Resend invitation', { action: 'email-account', glyph: 'mail',
+      data: `data-id="${h(user.id)}" data-email="${h(user.email)}" data-kind="${user.has_password ? 'Password reset' : 'Invitation'}"` }) : ''}
+    ${user.enabled ? btn('Copy setup link', { action: 'setup-link', data: `data-id="${h(user.id)}"` }) : ''}</div>`)}</details>`).join('')}</div>`;
 }
 
-export function inviteForm() {
+export function inviteForm(emailReady) {
   return subjectForm('invite-account', '', `${field('Name', 'name', '', { required: true, max: 100 })}${field('Email', 'email', '', { type: 'email', required: true, max: 254 })}
-    ${select('Role', 'role', roleOptions, 'member')}${checkboxes('Workspace access','workspaces',[{id:'solutions',name:'Solutions'},{id:'media',name:'Media'},{id:'capital',name:'Capital'}],['solutions'])}${select('Invitation delivery','delivery',[{id:'link',name:'Create shareable link'},{id:'email',name:'Send invitation by email'}],'link')}<div>${btn('Invite person', { type: 'submit', kind: 'primary' })}</div>`);
+    ${select('Role', 'role', roleOptions, 'member')}${checkboxes('Workspace access','workspaces',[{id:'solutions',name:'Solutions'},{id:'media',name:'Media'},{id:'capital',name:'Capital'}],['solutions'])}
+    ${emailReady ? select('Invitation delivery','delivery',[{id:'email',name:'Send invitation by email'},{id:'link',name:'Create shareable link'}],'email')
+      : hidden('delivery','link') + '<p class="muted">Create a private link to share with this person.</p>'}
+    <div>${btn('Invite person', { type: 'submit', kind: 'primary' })}</div>`);
 }
 
 export function auditRows(rows, zone) {
@@ -401,6 +417,6 @@ export function adminPage(tab, data, context, query, zone, preview, workspaceSet
     ${subjectForm('preview-import', '', `<label class="field"><span>JSON export</span><input type="file" name="file" accept=".json,application/json" required></label><div>${btn('Preview import', { kind: 'primary', type: 'submit', glyph: 'upload' })}</div>`)}</section>${importPreview(preview)}</div>`;
   else if (tab === 'mcp') content = `<div class="stack"><section class="panel stack"><div class="section-head">${sectionLabel('Claude job credentials', 'lock')}${btn('Create credential', { action: 'new-job', kind: 'primary', glyph: 'plus' })}</div>
     <p class="muted wrap">Endpoint · <code>${h(location.origin)}/mcp</code></p></section><div class="panel flush">${tokenList(data.items, context, zone)}</div></div>`;
-  else content = `<div class="stack"><div class="section-head">${sectionLabel('Team accounts', 'team')}${btn('Invite people', { action: 'invite-account', glyph: 'plus', kind: 'primary' })}</div>${accountList(data.items)}</div>`;
+  else content = `<div class="stack"><div class="section-head">${sectionLabel('Team accounts', 'team')}${btn('Invite people', { action: 'invite-account', glyph: 'plus', kind: 'primary', data: `data-email-ready="${data.email_ready ? 1 : 0}"` })}</div>${accountList(data.items, data.email_ready)}</div>`;
   return `${heading('Settings', 'Manage your team, workspace access and email delivery.', '', { art: 'workspace-controls' })}${nav}${content}`;
 }

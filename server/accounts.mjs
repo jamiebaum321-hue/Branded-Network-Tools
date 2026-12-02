@@ -38,9 +38,9 @@ export function rateLimit(store, key, limit, windowMs) {
   if (row.attempts > limit) throw new AppError(429, 'Too many attempts. Try again shortly.');
 }
 
-function issueSetup(store, userId, value = token()) {
-  const expiresAt = Date.now() + setupMs;
-  store.run('DELETE FROM setup_tokens WHERE user_id=?', userId);
+function issueSetup(store, userId, value = token(), { reset = false, replace = true } = {}) {
+  const expiresAt = Date.now() + (reset ? 60 * 60 * 1000 : setupMs);
+  if (replace) store.run('DELETE FROM setup_tokens WHERE user_id=?', userId);
   store.run('INSERT INTO setup_tokens VALUES(?,?,?)', digest(value), userId, expiresAt);
   return { path: `/setup/${value}`, expires_at: new Date(expiresAt).toISOString() };
 }
@@ -67,11 +67,26 @@ export function listAccounts(store, actor) {
   return store.all(`SELECT ${fields} FROM users ORDER BY lower(name), id`);
 }
 
+function queueAccountEmail(store, config, user, invitedBy, replace = true) {
+  const reset = Boolean(user.has_password);
+  const kind = reset ? 'password_reset' : 'team_invite';
+  const messageId = id();
+  const setup = issueSetup(store, user.id, invitationToken(config.linkSecret, messageId), { reset, replace });
+  const subject = reset ? 'Reset your Branded Tools password' : 'Your invitation to Branded Tools';
+  const body = reset
+    ? 'Use the link below within one hour to choose a new Branded Tools password. If you did not request this, you can ignore this email.'
+    : invitedBy + ' invited you to Branded Tools. Use the link below within 24 hours to choose your password and join the team.';
+  store.run(`INSERT INTO dispatches(id,dedupe_key,kind,recipient,subject,body,created_at)
+    VALUES(?,?,?,?,?,?,?)`, messageId, kind + ':' + messageId, kind, user.email, subject, body, iso());
+  return { setup, delivery: 'queued', dispatch_id: messageId };
+}
+
 export function inviteAccount(store, actor, input, config = {}) {
   requireAdmin(actor);
   const data = validate(object({ name:str(100), email:str(254), role:choice('admin','member'),
     workspaces:list(choice('solutions','media','capital'),3), delivery:choice('link','email') }, ['name','email','role']),input);
-  if (data.delivery==='email' && !mailReady(config)) throw new AppError(409,'Configure a workspace email sender or choose a shareable link.');
+  const delivery = data.delivery ?? (mailReady(config) ? 'email' : 'link');
+  if (delivery === 'email' && !mailReady(config)) throw new AppError(409,'Configure a workspace email sender or choose a shareable link.');
   data.email = email(data.email);
   return store.tx(() => {
     if (store.get('SELECT 1 FROM users WHERE email=?', data.email)) throw new AppError(409, 'An account already uses that email.');
@@ -79,12 +94,9 @@ export function inviteAccount(store, actor, input, config = {}) {
     store.run('INSERT INTO users(id,name,email,role,created_at) VALUES(?,?,?,?,?)', userId, data.name, data.email, data.role, iso());
     audit(store, actor, 'account.invited', 'user', userId, null, { role: data.role });
     for (const line of new Set(data.workspaces ?? ['solutions'])) store.run('INSERT INTO workspace_members VALUES(?,?) ON CONFLICT DO NOTHING',userId,line);
-    const mailId=id();
-    const setup=issueSetup(store,userId,data.delivery==='email'?invitationToken(config.linkSecret,mailId):token());
-    if (data.delivery==='email') store.run(`INSERT INTO dispatches(id,dedupe_key,kind,recipient,subject,body,created_at) VALUES(?,?,'team_invite',?,?,?,?)`,
-      mailId,'invite:'+mailId,data.email,'Your invitation to Branded Network',
-      actor.name+' invited you to Branded Network. Use this link within 24 hours to set your password and sign in.',iso());
-    return {user:userRow(store,userId),setup,delivery:data.delivery==='email'?'queued':'link'};
+    const user = userRow(store, userId);
+    return delivery === 'email' ? { user, ...queueAccountEmail(store, config, user, actor.name) }
+      : { user, setup: issueSetup(store, userId), delivery: 'link' };
   });
 }
 
@@ -118,18 +130,40 @@ export function changeAccount(store, actor, userId, input) {
   });
 }
 
-export function resetAccount(store, actor, userId) {
+export function resetAccount(store, actor, userId, input = {}, config = {}) {
   requireAdmin(actor);
+  const { delivery } = validate(object({ delivery: choice('link', 'email') }, []), input);
+  if (delivery === 'email' && !mailReady(config)) throw new AppError(409, 'The workspace email sender is unavailable.');
   return store.tx(() => {
     const user = userRow(store, userId);
     if (!user?.enabled) throw new AppError(404, 'Active account not found.');
+    if (delivery === 'email') {
+      audit(store, actor, user.has_password ? 'account.reset_emailed' : 'account.invitation_resent', 'user', userId);
+      return queueAccountEmail(store, config, user, actor.name);
+    }
     audit(store, actor, 'account.setup_link_issued', 'user', userId);
-    return issueSetup(store, userId);
+    return { setup: issueSetup(store, userId), delivery: 'link' };
+  });
+}
+
+export function requestPasswordReset(store, config, input, ip) {
+  rateLimit(store, 'forgot:ip:' + ip, 30, 15 * 60 * 1000);
+  const address = email(input?.email);
+  if (!mailReady(config)) throw new AppError(503, 'Email is unavailable. Ask a team administrator for a setup link.');
+  rateLimit(store, 'forgot:address:' + address, 5, 60 * 60 * 1000);
+  return store.tx(() => {
+    const user = store.get('SELECT id,email,1 AS has_password FROM users WHERE email=? AND enabled=1 AND password_hash IS NOT NULL', address);
+    if (!user) return;
+    const recent = store.get(`SELECT 1 FROM dispatches WHERE kind='password_reset' AND recipient=? AND created_at>?
+      AND status IN ('queued','sending','accepted','check_delivery')`, address, new Date(Date.now() - 60000).toISOString());
+    if (recent) return;
+    audit(store, system, 'account.reset_requested', 'user', user.id);
+    return queueAccountEmail(store, config, user, '', false).dispatch_id;
   });
 }
 
 function validSetup(store, value) {
-  const user = store.get(`SELECT u.id,u.name,u.email,u.role FROM setup_tokens t JOIN users u ON u.id=t.user_id
+  const user = store.get(`SELECT u.id,u.name,u.email,u.role,u.password_hash IS NOT NULL AS has_password FROM setup_tokens t JOIN users u ON u.id=t.user_id
     WHERE t.token_hash=? AND t.expires_at>? AND u.enabled=1`, digest(value), Date.now());
   if (!user) throw new AppError(410, 'This setup link has expired or already been used. Ask an admin for a new link.');
   return user;
@@ -137,7 +171,7 @@ function validSetup(store, value) {
 
 export function setupInfo(store, value) {
   const user = validSetup(store, value);
-  return { name: user.name, email: user.email };
+  return { name: user.name, email: user.email, reset: Boolean(user.has_password) };
 }
 
 function issueSession(store, user) {

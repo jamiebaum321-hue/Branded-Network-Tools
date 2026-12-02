@@ -8,7 +8,8 @@ import { readFileSync } from 'node:fs';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { AppError, audit, clientScope, digest } from './store.mjs';
 import { auditPage, changeAccount, cleanExpired, createJobToken, finishSetup, inviteAccount, listAccounts, listJobTokens, rateLimit,
-  resetAccount, revokeJobToken, sessionUser, setupInfo, signIn, signOut } from './accounts.mjs';
+  requestPasswordReset, resetAccount, revokeJobToken, sessionUser, setupInfo, signIn, signOut } from './accounts.mjs';
+import { guides } from '../public/tutorial-content.mjs';
 import { drainMail, ready as mailReady, scheduledMail } from './mail.mjs';
 import { clientDetail, queueIntakeEmail, copyFormLink, createClient, getSubmission, listClients, listSubmissions, publicForm,
   revokeFormLinks, saveIntake, submitIntake, updateClient } from './clients.mjs';
@@ -37,6 +38,9 @@ const assets = new Map(Object.entries({
   '/workspace.css': ['workspace.css', 'text/css; charset=utf-8'],
   '/ui.mjs': ['ui.mjs', 'text/javascript; charset=utf-8'],
   '/views.mjs': ['views.mjs', 'text/javascript; charset=utf-8'],
+  '/tutorial-content.mjs': ['tutorial-content.mjs', 'text/javascript; charset=utf-8'],
+  '/tutorials.mjs': ['tutorials.mjs', 'text/javascript; charset=utf-8'],
+  '/tutorials.css': ['tutorials.css', 'text/css; charset=utf-8'],
   '/intake-fields.mjs': ['intake-fields.mjs', 'text/javascript; charset=utf-8'],
   '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
   '/favicon.ico': ['assets/brand/favicon.ico', 'image/x-icon'],
@@ -58,7 +62,7 @@ const imageAssets = [
     .map(name => [`artwork/${name}.webp`, 'image/webp']),
 ];
 for (const [path, type] of imageAssets) assets.set(`/assets/${path}`, [`assets/${path}`, type]);
-const shellPath = /^(?:\/|\/work(?:\/(?:solutions|media|capital)(?:\/[\w-]+)?)?|\/inquire\/[\w-]+|\/projects|\/profile|\/operations|\/today|\/signin|\/pipeline(?:\/(?:metrics|cards\/[\w-]+|suggestions(?:\/[\w-]+)?))?|\/clients(?:\/[\w-]+(?:\/submissions\/[\w-]+)?)?|\/admin|\/setup\/[\w-]+|\/onboard\/[\w.-]+)$/;
+const shellPath = /^(?:\/|\/work(?:\/(?:solutions|media|capital)(?:\/[\w-]+)?)?|\/inquire\/[\w-]+|\/projects|\/profile|\/operations|\/today|\/signin|\/forgot-password|\/pipeline(?:\/(?:metrics|cards\/[\w-]+|suggestions(?:\/[\w-]+)?))?|\/clients(?:\/[\w-]+(?:\/submissions\/[\w-]+)?)?|\/admin|\/setup\/[\w-]+|\/onboard\/[\w.-]+)$/;
 const ident = '([a-zA-Z0-9_-]{1,80})';
 const options = { public: true };
 
@@ -103,7 +107,23 @@ export function createApp(store, config) {
   route('PATCH','/api/profile',({actor,data})=>saveProfile(store,actor,data));
   route('POST','/api/profile/password',({actor,session,data,ip})=>changePassword(store,actor,session,data,ip));
   route('GET', '/api/health', () => ({ ok: store.get('SELECT 1 AS ok').ok === 1 }), options);
-  const sessionInfo=actor=>actor?{...actor,workspaces:workspaceLines(store,actor)}:null;
+  const sessionInfo=actor=>actor?{...actor,workspaces:workspaceLines(store,actor),
+    tutorials_seen:store.all('SELECT guide FROM tutorial_visits WHERE user_id=?',actor.id).map(row=>row.guide)}:null;
+  route('POST', '/api/profile/tutorials/([a-z-]+)', ({ actor, ids }) => {
+    if (!Object.hasOwn(guides, ids[0])) throw new AppError(404, 'Tutorial not found.');
+    store.run('INSERT INTO tutorial_visits(user_id,guide) VALUES(?,?) ON CONFLICT DO NOTHING', actor.id, ids[0]);
+    return { ok: true };
+  });
+  route('POST', '/api/password-reset', async ({ data, ip }) => {
+    const dispatchId = requestPasswordReset(store, config, data, ip);
+    if (config.serverless && config.mail?.resendKey) {
+      // Keep the request alive through handoff. Both known and unknown addresses get the same acknowledgment.
+      const handoff = dispatchId ? drainMail(store, config, undefined, fetch, 1, dispatchId)
+        .catch(error => console.error('Reset email queue:', error.code || error.name)) : null;
+      await Promise.all([handoff, new Promise(resolve => setTimeout(resolve, 1200))]);
+    }
+    return { ok: true };
+  }, options);
   route('GET', '/api/session', ({ actor }) => ({ user: sessionInfo(actor), demo: config.demo, time_zone: config.timeZone }), options);
   route('POST', '/api/session', async ({ res, data, ip, session }) => {
     const auth = await signIn(store, data, ip, session);
@@ -206,10 +226,10 @@ export function createApp(store, config) {
     return { submission: submitIntake(store, ids[0], data, config.linkSecret,config) };
   }, options);
 
-  route('GET', '/api/admin/accounts', ({ actor }) => ({ items: listAccounts(store, actor) }));
+  route('GET', '/api/admin/accounts', ({ actor }) => ({ items: listAccounts(store, actor), email_ready: mailReady(config) }));
   route('POST', '/api/admin/accounts', ({ actor, data }) => inviteAccount(store, actor, data, config));
   route('PATCH', `/api/admin/accounts/${ident}`, ({ actor, ids, data }) => ({ user: changeAccount(store, actor, ids[0], data) }));
-  route('POST', `/api/admin/accounts/${ident}/setup`, ({ actor, ids }) => ({ setup: resetAccount(store, actor, ids[0]) }));
+  route('POST', `/api/admin/accounts/${ident}/setup`, ({ actor, ids, data }) => resetAccount(store, actor, ids[0], data, config));
   route('GET', '/api/admin/job-tokens', ({ actor }) => ({ items: listJobTokens(store, actor) }));
   route('POST', '/api/admin/job-tokens', ({ actor, data }) => createJobToken(store, actor, data));
   route('POST', `/api/admin/job-tokens/${ident}/revoke`, ({ actor, ids }) => revokeJobToken(store, actor, ids[0]));
@@ -263,8 +283,13 @@ export function createApp(store, config) {
         const edgeIp = config.serverless && req.headers['x-vercel-forwarded-for']?.split(',')[0].trim();
         const response = await found.handle({ res, actor: current, data, session, url,
           ids: found.regex.exec(path).slice(1), ip: edgeIp && isIP(edgeIp) ? edgeIp : req.socket.remoteAddress ?? 'unknown' });
-        if (isWrite && config.serverless && config.mail?.resendKey && mailReady(config)) {
-          try { await drainMail(store, config, undefined, fetch, 2); }
+        if (isWrite && !path.startsWith('/api/profile/tutorials/') && path !== '/api/password-reset'
+          && config.serverless && config.mail?.resendKey && mailReady(config)) {
+          try {
+            await drainMail(store, config, undefined, fetch, 2, response?.dispatch_id);
+            if (response?.delivery === 'queued' && response.dispatch_id)
+              response.delivery = store.get('SELECT status FROM dispatches WHERE id=?', response.dispatch_id).status;
+          }
           catch (error) { console.error('Email queue:', error.code || error.name); }
         }
         if (!res.headersSent && !res.writableEnded) json(res, 200, response);
