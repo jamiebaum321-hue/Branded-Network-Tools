@@ -112,7 +112,8 @@ export function registerWorkspaceRoutes(route, s, config) {
     'POST',
     '/api/onboard/([\\w.-]{80})/files',
     ({ ids, data, ip }) => {
-      rateLimit(s, 'intake-upload:' + ip, 80, 900000);
+      if (data?.upload_id && data.part > 0) rateLimit(s, 'intake-part:' + ip, 600, 900000);
+      else rateLimit(s, 'intake-upload:' + ip, 80, 900000);
       return intakeUpload(s, ids[0], data, config);
     },
     { public: true, bodyLimit: uploadLimit }
@@ -147,7 +148,7 @@ export function registerWorkspaceRoutes(route, s, config) {
       `SELECT s.id,s.label,s.line,s.active,u.name owner,count(i.engagement_id) inquiries,
         sum(CASE WHEN e.stage IN (SELECT value FROM json_each(?)) THEN 1 ELSE 0 END) in_discussion,
         count(e.signed_at) signed FROM inquiry_sources s JOIN users u ON u.id=s.owner_id
-        LEFT JOIN inquiry_entries i ON i.source_id=s.id LEFT JOIN engagements e ON e.id=i.engagement_id GROUP BY s.id ORDER BY s.created_at DESC`,
+        LEFT JOIN inquiry_entries i ON i.source_id=s.id LEFT JOIN engagements e ON e.id=i.engagement_id GROUP BY s.id,u.name ORDER BY s.created_at DESC`,
       JSON.stringify([...new Set([...salesColumns(s).map(c=>c.id), 'first_meeting_scheduled','discussion','pitch','mandate_sent'])].filter(stage=>!['outreach','signed'].includes(stage)))
     ),
     mail: s.all(
@@ -172,6 +173,7 @@ export function registerWorkspaceRoutes(route, s, config) {
         };
       }),
     connected: ready(config),
+    delivery_provider: ready(config) ? (config.mail.resendKey ? 'Resend' : 'Microsoft 365') : null,
     demo: config.demo,
     accounting: config.accountingEmail || '',
     podcast: config.mail?.podcast || '',

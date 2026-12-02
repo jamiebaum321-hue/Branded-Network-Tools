@@ -8,10 +8,10 @@ import { startMail } from './mail.mjs';
 const config = configuration(process.env, { demo: process.argv.includes('--demo') });
 const store = openStore(config.database);
 if (config.demo) await loadDemo(store,config);
-cleanExpired(store);
+if (!config.serverless) cleanExpired(store);
 const server = createApp(store, config);
-const stopMail=startMail(store,config);
-const cleanup = setInterval(() => {
+const stopMail=config.serverless ? () => {} : startMail(store,config);
+const cleanup = !config.serverless && setInterval(() => {
   try { cleanExpired(store); } catch (error) { console.error('Session cleanup failed:', error.code ?? error.name); }
 }, 3600000).unref();
 

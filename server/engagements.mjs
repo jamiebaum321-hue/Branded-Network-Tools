@@ -150,7 +150,7 @@ function unansweredMedia(s, a, config) {
   const [filter, args] = scope(a);
   const rows = s.all(
     `WITH touches AS (${contactTimes})
-      SELECT e.id,c.name company,max(CASE WHEN t.kind='sent' THEN unixepoch(t.at,'subsec') END) last_sent,
+      SELECT * FROM (SELECT e.id,c.name company,max(CASE WHEN t.kind='sent' THEN unixepoch(t.at,'subsec') END) last_sent,
         max(CASE WHEN t.kind<>'sent' THEN unixepoch(t.at,'subsec') END) last_response
       ${from} JOIN touches t ON t.engagement_id=e.id
       WHERE e.line='media' AND e.stage IN (SELECT value FROM json_each(?))
@@ -159,8 +159,8 @@ function unansweredMedia(s, a, config) {
         AND (${filter})
         AND NOT EXISTS (SELECT 1 FROM work_items p WHERE p.engagement_id=e.id AND p.status<>'done'
           AND p.due<>'' AND p.kind IN ('task','sent','reply','meeting'))
-      GROUP BY e.id
-      HAVING last_sent IS NOT NULL AND (last_response IS NULL OR last_response<last_sent)`,
+      GROUP BY e.id,c.name) AS recent_touches
+      WHERE last_sent IS NOT NULL AND (last_response IS NULL OR last_response<last_sent)`,
     JSON.stringify(lines.media.live), todayKey(config.timeZone), ...args
   );
   return rows.map(({id, company, last_sent}) => {
@@ -447,8 +447,8 @@ function applyDealChange(s, a, key, input, config) {
         ) &&
         s.get('SELECT role FROM users WHERE id=?', row.owner_id)?.role !== 'admin'
       ) {
-        s.run('INSERT OR IGNORE INTO client_members VALUES(?,?)', client, row.owner_id);
-        s.run('INSERT OR IGNORE INTO engagement_members VALUES(?,?)', key, row.owner_id);
+        s.run('INSERT INTO client_members VALUES(?,?) ON CONFLICT DO NOTHING', client, row.owner_id);
+        s.run('INSERT INTO engagement_members VALUES(?,?) ON CONFLICT DO NOTHING', key, row.owner_id);
       }
       s.run('UPDATE clients SET owner_id=? WHERE id=?', owner, client);
     }
@@ -591,7 +591,7 @@ export function shareDeal(s, a, key, input) {
     }
     for (const person of new Set(users)) {
       s.run('INSERT INTO engagement_members VALUES(?,?)', key, person);
-      if (row.client_id) s.run('INSERT OR IGNORE INTO client_members VALUES(?,?)', row.client_id, person);
+      if (row.client_id) s.run('INSERT INTO client_members VALUES(?,?) ON CONFLICT DO NOTHING', row.client_id, person);
     }
     audit(s, a, 'engagement.shared', 'engagement', key, row.client_id);
     return { ok: true };

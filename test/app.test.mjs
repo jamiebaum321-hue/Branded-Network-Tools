@@ -2,13 +2,17 @@ import { salesSummary } from '../public/sales-summary.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { request as httpRequest } from 'node:http';
+import { randomUUID } from 'node:crypto';
+import pg from 'pg';
+import { uploadPartBytes } from '../public/solution-model.mjs';
 import { mkdtempSync, rmSync, rmdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { bootstrap } from '../server/accounts.mjs';
 import { createApp } from '../server/app.mjs';
 import { openStore } from '../server/store.mjs';
-import { classifyMessage, drainMail, pollFolder } from '../server/mail.mjs';
+import { classifyMessage, drainMail, mailSettings, pollFolder } from '../server/mail.mjs';
 import { accountingFileUrl } from '../server/files.mjs';
 import { todayKey } from '../server/engagements.mjs';
 import { DatabaseSync } from 'node:sqlite';
@@ -21,7 +25,23 @@ const past = () => new Date(Date.now() - 86400000).toISOString();
 const future = () => new Date(Date.now() + 86400000).toISOString();
 
 async function fixture(t) {
-  const store = openStore(':memory:');
+  let database = ':memory:';
+  let cleanupDatabase;
+  if (process.env.BRANDED_TEST_DATABASE_URL) {
+    const url = new URL(process.env.BRANDED_TEST_DATABASE_URL);
+    if (!['127.0.0.1','localhost','[::1]'].includes(url.hostname)) throw new Error('Use a local disposable Postgres for tests.');
+    const control = new pg.Client({connectionString: url.href});
+    await control.connect();
+    const schema = 'qa_' + randomUUID().replaceAll('-', '');
+    await control.query('CREATE SCHEMA ' + schema);
+    url.searchParams.set('options', '-c search_path=' + schema + ',public');
+    database = url.href;
+    cleanupDatabase = async () => {
+      await control.query('DROP SCHEMA ' + schema + ' CASCADE');
+      await control.end();
+    };
+  }
+  const store = openStore(database);
   const config = { production: false, demo: false, origin: new URL('http://127.0.0.1:1'), timeZone: 'America/New_York', mediaFollowupDays: 3,
     linkSecret: 'disposable-test-link-secret-0123456789', oauth: null, mcpOrigins: new Set(),
     pdfPython: process.env.PDF_PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), pdfFont: process.env.PDF_FONT_PATH };
@@ -35,6 +55,7 @@ async function fixture(t) {
     server.closeAllConnections();
     await closed;
     store.db.close();
+    if (cleanupDatabase) await cleanupDatabase();
   });
   const request = (path, { method = 'GET', body, cookie, headers = {} } = {}) => fetch(new URL(path, config.origin), {
     method, headers: { ...(cookie ? { Cookie: cookie } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json', Origin: config.origin.origin } : {}), ...headers },
@@ -106,7 +127,7 @@ test('intake email queues once through the configured sender and honors link rev
   f.config.mail={tenant:'test',app:'test',secret:'test',sender:'staff@example.test'};
   assert.equal((await f.admin('/api/clients/'+c.id)).intake_email_ready,true);
   for(let i=0;i<2;i++) assert.equal((await f.admin(path+'/email',input)).status,'queued');
-  const d=f.store.get("SELECT count(*) count,body,recipient FROM dispatches WHERE kind='client_intake'");
+  const d=f.store.get("SELECT count(*) count,body,recipient FROM dispatches WHERE kind='client_intake' GROUP BY body,recipient");
   assert.equal(d.count,1);assert.equal(d.recipient,input.recipient);assert(!d.body.includes('/onboard/'));
   const link=(await f.admin(path,{})).path,deliveries=[];
   await drainMail(f.store,f.config,'fixture',async(url,options)=>{
@@ -116,6 +137,76 @@ test('intake email queues once through the configured sender and honors link rev
   await f.admin(path+'/email',{...input,request_id:'send-13'});await f.admin(path+'/revoke',{});
   await drainMail(f.store,f.config,'fixture',async()=>{throw Error('Revoked form reached the mail transport');});
   assert.equal(f.store.get("SELECT count(*) n FROM dispatches WHERE kind='client_intake' AND status='cancelled'").n,1);
+});
+
+test('a registered deployment hostname has its own same-origin session boundary', async t => {
+  const f = await fixture(t);
+  const publicOrigin = f.config.origin.origin;
+  const serviceHost = 'assigned-alias.vercel.app';
+  f.config.appHosts = new Set([serviceHost]);
+  function status(host, origin) {
+    return new Promise((resolve, reject) => {
+      const headers = { Host: host };
+      if (origin) Object.assign(headers, { Origin: origin, 'Content-Type': 'application/json' });
+      const req = httpRequest(new URL('/api/session', publicOrigin), { method: origin ? 'POST' : 'GET', headers }, res => {
+        res.resume();
+        resolve(res.statusCode);
+      });
+      req.on('error', reject);
+      req.end(origin ? JSON.stringify({ email: adminEmail, password }) : undefined);
+    });
+  }
+  assert.equal(await status(serviceHost), 200);
+  assert.equal(await status('unknown.example.test'), 421);
+  assert.equal(await status(serviceHost, publicOrigin), 403);
+  assert.equal(await status(serviceHost, 'http://' + serviceHost), 200);
+});
+
+test('large client files survive separate requests, a replay and a streamed download', async t => {
+  const f = await fixture(t);
+  const deal = await f.addClient('Large-file test');
+  const route = '/api/engagements/'+deal.id+'/files';
+  const input = Buffer.alloc(uploadPartBytes*2+17, 122);
+  const file = { name:'menu.bin',purpose:'asset',upload_id:randomUUID(),size:input.length };
+  const send = part => f.admin(route,{ ...file,part,data:input.subarray(part*uploadPartBytes,(part+1)*uploadPartBytes).toString('base64') });
+  assert.deepEqual(await send(0),{pending:true});
+  assert.deepEqual(await send(0),{pending:true});
+  assert.deepEqual(await send(1),{pending:true});
+  const uploaded=await send(2);
+  assert.equal((await send(2)).id,uploaded.id);
+  assert.equal(f.store.get('SELECT count(*) n FROM staged_upload_parts WHERE upload_id=?',file.upload_id).n,0);
+  const download=await f.request('/api/files/'+uploaded.id,{cookie:f.owner.cookie});
+  assert.equal(download.status,200);
+  assert.deepEqual(Buffer.from(await download.arrayBuffer()), input);
+});
+
+test('Resend delivers workspace mail without Graph and preserves the original invitation on retry', async t => {
+  const f = await fixture(t);
+  const sender = 'notifications@example.test';
+  f.config.mail = mailSettings({ RESEND_FROM_EMAIL: sender, RESEND_API_KEY: 'test-resend-key' }, false);
+  const invite = await f.admin('/api/admin/accounts', {
+    name: 'New advisor', email: 'invitee@example.test', role: 'member', delivery: 'email',
+  });
+  assert.equal((await f.admin('/api/admin/operations')).delivery_provider, 'Resend');
+  const attempts = [];
+  const request = async (url, options) => {
+    assert.equal(url, 'https://api.resend.com/emails');
+    assert.equal(options.headers.Authorization, 'Bearer test-resend-key');
+    attempts.push({ packet: JSON.parse(options.body), key: options.headers['Idempotency-Key'] });
+    return attempts.length === 1 ? new Response(null, { status: 429, headers: { 'Retry-After': '0' } })
+      : Response.json({ id: 'test-receipt' });
+  };
+  for (let i = 0; i < 3; i++) await drainMail(f.store, f.config, undefined, request);
+  assert.equal(attempts.length, 2);
+  assert.deepEqual(attempts[0], attempts[1]);
+  const { packet, key } = attempts[0];
+  assert.deepEqual(packet.to, ['invitee@example.test']);
+  assert.equal(packet.from, sender);
+  assert(packet.text.includes(new URL(invite.setup.path, f.config.origin).href));
+  const delivery = f.store.get("SELECT id,status,detail FROM dispatches WHERE kind='team_invite'");
+  assert.equal(key, 'branded-tools/' + delivery.id);
+  assert.equal(delivery.status, 'accepted');
+  assert.match(delivery.detail, /test-receipt/);
 });
 
 test('stage colors and identifiers survive renaming and reordering every stage',async t=>{
@@ -611,7 +702,7 @@ test('persistent store keeps accounts across restarts and only runs migrations o
     const reopened = openStore(file);
     try {
       assert.equal(reopened.get('SELECT email FROM users').email, adminEmail);
-      assert.equal(reopened.get('PRAGMA user_version').user_version, 5);
+      assert.equal(reopened.get('PRAGMA user_version').user_version, 6);
     } finally { reopened.db.close(); }
   } finally {
     for (const suffix of ['', '-wal', '-shm']) rmSync(`${file}${suffix}`, { force: true });

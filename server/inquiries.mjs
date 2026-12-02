@@ -97,7 +97,7 @@ export function ingestPitch(
     if (old) return { id: old.id, existing: true };
     const owner =
       s.get(
-        `SELECT u.id FROM users u WHERE u.email=? COLLATE NOCASE AND u.enabled=1 AND
+        `SELECT u.id FROM users u WHERE lower(u.email)=lower(?) AND u.enabled=1 AND
       (u.role='admin' OR EXISTS(SELECT 1 FROM workspace_members w WHERE w.user_id=u.id AND w.line='media'))`,
         config.podcastOwner || ''
       )?.id ?? null;

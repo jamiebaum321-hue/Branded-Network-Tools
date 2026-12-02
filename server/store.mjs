@@ -1,4 +1,5 @@
 import { linkLegacySales } from './client-links.mjs';
+import { openPostgres } from './postgres.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -21,12 +22,13 @@ export const decode = (value) => JSON.parse(value);
 
 export function openStore(path) {
   if (!path) throw new Error('Set DATABASE_PATH before starting the app.');
+  if (/^postgres(?:ql)?:\/\//i.test(path)) return openPostgres(path);
   const file = path === ':memory:' ? path : resolve(path);
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(file, { timeout: 5000, enableForeignKeyConstraints: true });
   db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA trusted_schema=OFF;');
   const version = db.prepare('PRAGMA user_version').get().user_version;
-  if (version > 5) {
+  if (version > 6) {
     db.close();
     throw new Error('The database requires a newer app version.');
   }
@@ -77,6 +79,12 @@ export function openStore(path) {
       db.exec(readFileSync(new URL('./client-sales.sql', import.meta.url), 'utf8'));
       linkLegacySales(store,id);
       db.exec('PRAGMA user_version=5');
+    }
+  });
+  if (version < 6) store.tx(() => {
+    if (store.get('PRAGMA user_version').user_version < 6) {
+      db.exec(readFileSync(new URL('./upload-parts.sql', import.meta.url), 'utf8'));
+      db.exec('PRAGMA user_version=6');
     }
   });
   return store;

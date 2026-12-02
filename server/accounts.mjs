@@ -32,8 +32,8 @@ export function rateLimit(store, key, limit, windowMs) {
   const now = Date.now();
   const row = store.get(`INSERT INTO rate_limits(key,expires_at,attempts) VALUES(?,?,1)
     ON CONFLICT(key) DO UPDATE SET
-      attempts=CASE WHEN expires_at<=? THEN 1 ELSE attempts+1 END,
-      expires_at=CASE WHEN expires_at<=? THEN excluded.expires_at ELSE expires_at END
+      attempts=CASE WHEN rate_limits.expires_at<=? THEN 1 ELSE rate_limits.attempts+1 END,
+      expires_at=CASE WHEN rate_limits.expires_at<=? THEN excluded.expires_at ELSE rate_limits.expires_at END
     RETURNING attempts`, digest(key), now + windowMs, now, now);
   if (row.attempts > limit) throw new AppError(429, 'Too many attempts. Try again shortly.');
 }
@@ -64,21 +64,21 @@ export function bootstrap(store, name, address) {
 
 export function listAccounts(store, actor) {
   requireAdmin(actor);
-  return store.all(`SELECT ${fields} FROM users ORDER BY name COLLATE NOCASE, id`);
+  return store.all(`SELECT ${fields} FROM users ORDER BY lower(name), id`);
 }
 
 export function inviteAccount(store, actor, input, config = {}) {
   requireAdmin(actor);
   const data = validate(object({ name:str(100), email:str(254), role:choice('admin','member'),
     workspaces:list(choice('solutions','media','capital'),3), delivery:choice('link','email') }, ['name','email','role']),input);
-  if (data.delivery==='email' && !mailReady(config)) throw new AppError(409,'Connect Microsoft 365 in settings or choose a shareable link.');
+  if (data.delivery==='email' && !mailReady(config)) throw new AppError(409,'Configure a workspace email sender or choose a shareable link.');
   data.email = email(data.email);
   return store.tx(() => {
     if (store.get('SELECT 1 FROM users WHERE email=?', data.email)) throw new AppError(409, 'An account already uses that email.');
     const userId = id();
     store.run('INSERT INTO users(id,name,email,role,created_at) VALUES(?,?,?,?,?)', userId, data.name, data.email, data.role, iso());
     audit(store, actor, 'account.invited', 'user', userId, null, { role: data.role });
-    for (const line of new Set(data.workspaces ?? ['solutions'])) store.run('INSERT OR IGNORE INTO workspace_members VALUES(?,?)',userId,line);
+    for (const line of new Set(data.workspaces ?? ['solutions'])) store.run('INSERT INTO workspace_members VALUES(?,?) ON CONFLICT DO NOTHING',userId,line);
     const mailId=id();
     const setup=issueSetup(store,userId,data.delivery==='email'?invitationToken(config.linkSecret,mailId):token());
     if (data.delivery==='email') store.run(`INSERT INTO dispatches(id,dedupe_key,kind,recipient,subject,body,created_at) VALUES(?,?,'team_invite',?,?,?,?)`,
@@ -221,8 +221,9 @@ export async function changePassword(s,a,session,input,ip) {
 }
 export function listJobTokens(store, actor) {
   requireAdmin(actor);
+  const ids = store.dialect === 'postgres' ? "coalesce(json_agg(client_id),'[]')::text" : 'json_group_array(client_id)';
   return store.all(`SELECT id,label,all_clients,created_at,expires_at,revoked_at,
-    (SELECT json_group_array(client_id) FROM mcp_clients WHERE token_id=t.id) AS client_ids
+    (SELECT ${ids} FROM mcp_clients WHERE token_id=t.id) AS client_ids
     FROM mcp_tokens t ORDER BY created_at DESC`).map(row => ({ ...row, client_ids: JSON.parse(row.client_ids) }));
 }
 
@@ -283,6 +284,7 @@ export function cleanExpired(store) {
   const now = Date.now();
   store.tx(() => {
     store.run('DELETE FROM sessions WHERE expires_at<=?', now);
+    store.run('DELETE FROM staged_uploads WHERE expires_at<=?', new Date(now).toISOString());
     store.run('DELETE FROM setup_tokens WHERE expires_at<=?', now);
     store.run('DELETE FROM rate_limits WHERE expires_at<=?', now);
     store.run("UPDATE form_links SET draft='{}' WHERE expires_at<=? AND draft<>'{}'", now);

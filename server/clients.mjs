@@ -15,8 +15,8 @@ export function listClients(store, actor, { q, limit = 50, offset = 0 } = {}) {
     (${primaryEngagement}) AS engagement_id,
     (SELECT count(*) FROM cards p WHERE p.client_id=c.id AND p.stage<>'closed') AS open_cards,
     (SELECT max(s.submitted_at) FROM submissions s WHERE s.client_id=c.id) AS latest_submission
-    FROM clients c JOIN users u ON u.id=c.owner_id WHERE (${scope}) AND (? IS NULL OR instr(lower(c.name),lower(?))>0)
-    ORDER BY c.name COLLATE NOCASE,c.id LIMIT ? OFFSET ?`, ...params, q ?? null, q ?? null, limit + 1, offset);
+    FROM clients c JOIN users u ON u.id=c.owner_id WHERE (${scope}) AND (CAST(? AS TEXT) IS NULL OR instr(lower(c.name),lower(?))>0)
+    ORDER BY lower(c.name),c.id LIMIT ? OFFSET ?`, ...params, q ?? null, q ?? null, limit + 1, offset);
   return { items: rows.slice(0, limit), next_offset: rows.length > limit ? offset + limit : null };
 }
 
@@ -247,7 +247,7 @@ export function submitIntake(store, value, input, secret, config) {
 
 export function listSubmissions(store, actor, clientId, { before, limit = 30 }) {
   clientFor(store, actor, clientId);
-  const rows = store.all(`SELECT ${submissionFields} FROM submissions s WHERE s.client_id=? AND (? IS NULL OR s.version<?)
+  const rows = store.all(`SELECT ${submissionFields} FROM submissions s WHERE s.client_id=? AND (CAST(? AS TEXT) IS NULL OR s.version<?)
     ORDER BY s.version DESC LIMIT ?`, clientId, before ?? null, before ?? null, limit + 1);
   const items = rows.slice(0, limit);
   return { items, next_cursor: rows.length > limit ? items.at(-1).version : null };
@@ -255,7 +255,7 @@ export function listSubmissions(store, actor, clientId, { before, limit = 30 }) 
 
 export function getSubmission(store, actor, clientId, submissionId) {
   const client = clientFor(store, actor, clientId);
-  const row = store.get(`SELECT ${submissionFields},s.answers FROM submissions s WHERE s.client_id=? AND (? IS NULL OR s.id=?)
+  const row = store.get(`SELECT ${submissionFields},s.answers FROM submissions s WHERE s.client_id=? AND (CAST(? AS TEXT) IS NULL OR s.id=?)
     ORDER BY s.submitted_at DESC,s.version DESC LIMIT 1`, clientId, submissionId ?? null, submissionId ?? null);
   if (!row) throw new AppError(404, 'Submission not found.');
   return { ...row, client_name: client.name, answers: decode(row.answers),

@@ -21,7 +21,7 @@ export function timeline(s,actor,client,cursor) {
     UNION ALL SELECT 'step:'||m.step||':'||m.period,'milestone',m.step,m.updated_at,coalesce(u.name,''),t.name,m.notes,p.name,0,NULL
       FROM project_steps m JOIN delivery_stages t ON t.id=m.step JOIN delivery_projects p ON p.id=t.project_id
       LEFT JOIN users u ON u.id=m.owner_id WHERE m.client_id=? AND m.notes<>''
-    ) SELECT * FROM feed WHERE ? IS NULL OR at<? OR (at=? AND key<?) ORDER BY at DESC,key DESC LIMIT 41`,
+    ) SELECT * FROM feed WHERE CAST(? AS TEXT) IS NULL OR at<? OR (at=? AND key<?) ORDER BY at DESC,key DESC LIMIT 41`,
     client,client,client,client,client,at,at,at,key);
   const more=items.length>40;
   if(more) items.pop();
