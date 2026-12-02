@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { isIP } from 'node:net';
 import { profile, saveProfile, changePassword } from './accounts.mjs';
 import { registerSolutionRoutes } from './solution-routes.mjs';
 import { registerWorkspaceRoutes } from './workspace-routes.mjs';
@@ -223,7 +224,9 @@ export function createApp(store, config) {
     protect(res, config);
     try {
       const host = req.headers.host?.toLowerCase();
-      if (!host || (host !== config.origin.host.toLowerCase() && !config.appHosts?.has(host))) {
+      const forwarded = config.serverless && req.headers['x-forwarded-host']?.toLowerCase();
+      const appHost = config.appHosts?.has(forwarded) ? forwarded : host;
+      if (!appHost || (appHost !== config.origin.host.toLowerCase() && !config.appHosts?.has(appHost))) {
         req.resume();
         throw new AppError(421, 'Use the configured app address.');
       }
@@ -252,13 +255,14 @@ export function createApp(store, config) {
         if (!actor && !found.policy.public) { req.resume(); throw new AppError(401, 'Sign in to continue.'); }
         if (path.startsWith('/api/admin/') && actor?.role !== 'admin') { req.resume(); throw new AppError(403, 'Admin access is required.'); }
         const isWrite = req.method !== 'GET';
-        if (isWrite) assertWebOrigin(req, config);
+        if (isWrite) assertWebOrigin(req, config, appHost);
         const data = isWrite ? await readJson(req, found.policy.bodyLimit) : undefined;
         // Revalidate after receiving a body so account revocation during a slow upload takes effect.
         const current = isWrite && actor ? sessionUser(store, session) : actor;
         if (!current && !found.policy.public) throw new AppError(401, 'Sign in to continue.');
+        const edgeIp = config.serverless && req.headers['x-vercel-forwarded-for']?.split(',')[0].trim();
         const response = await found.handle({ res, actor: current, data, session, url,
-          ids: found.regex.exec(path).slice(1), ip: req.socket.remoteAddress ?? 'unknown' });
+          ids: found.regex.exec(path).slice(1), ip: edgeIp && isIP(edgeIp) ? edgeIp : req.socket.remoteAddress ?? 'unknown' });
         if (isWrite && config.serverless && config.mail?.resendKey && mailReady(config)) {
           try { await drainMail(store, config, undefined, fetch, 2); }
           catch (error) { console.error('Email queue:', error.code || error.name); }

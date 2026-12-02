@@ -42,7 +42,7 @@ export function configuration(env, { demo = false } = {}) {
   const appHosts = new Set([origin.host.toLowerCase()]);
   const serverless = Boolean(env.VERCEL || env.BRANDED_SERVERLESS === '1');
   if (serverless && !demo) {
-    for (const name of [env.VERCEL_URL, env.VERCEL_PROJECT_PRODUCTION_URL]) {
+    for (const name of [env.VERCEL_URL, env.VERCEL_PROJECT_PRODUCTION_URL, env.VERCEL_APP_ALIAS]) {
       if (/^[a-z0-9-]+\.vercel\.app$/i.test(name || '')) appHosts.add(name.toLowerCase());
     }
   }

@@ -47,8 +47,7 @@ export function protect(res, config) {
   if (config.production) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
 }
 
-export function assertWebOrigin(req, config) {
-  const host = req.headers.host?.toLowerCase();
+export function assertWebOrigin(req, config, host = req.headers.host?.toLowerCase()) {
   const expected = config.appHosts?.has(host) ? config.origin.protocol + '//' + host : config.origin.origin;
   if (req.headers.origin !== expected) {
     req.resume();
