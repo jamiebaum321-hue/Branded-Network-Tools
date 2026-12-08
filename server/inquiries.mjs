@@ -44,6 +44,7 @@ export function submitInquiry(s, key, input) {
           company: d.company,
           details: {
             source: src.label,
+            ...(src.line==='solutions'?{direction:'inbound'}:{}),
             contact: d.name,
             contact_email: email(d.email),
             next_action: 'Respond to inquiry',

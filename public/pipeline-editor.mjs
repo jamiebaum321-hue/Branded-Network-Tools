@@ -13,7 +13,7 @@ export function pipelineEditor({api,showDialog,render,notify}) {
         <button type="button" class="stage-grip" aria-label="Reorder ${h(c.name)}" title="Drag to reorder, or use the up and down arrow keys">${icon('grip')}</button>
         <strong>${h(c.name)}</strong>
         ${btn('Rename',{action:'ws-rename-stage',data:`data-id="${h(c.id)}"`})}
-        ${['outreach','signed'].includes(c.id)?'':btn('Delete',{action:'ws-remove-column',data:`data-id="${h(c.id)}"`})}</li>`).join('')}</ol>
+        ${['outreach','signed','dead'].includes(c.id)?'':btn('Delete',{action:'ws-remove-column',data:`data-id="${h(c.id)}"`})}</li>`).join('')}</ol>
         <form class="new-stage-inline" data-form="ws-add-column">${field('New stage name','name','',{max:55,required:true})}${btn('Add stage',{type:'submit',kind:'primary',glyph:'plus'})}</form>`);
     if(focusId) rows().find(r=>keyOf(r)===focusId)?.querySelector('.stage-grip').focus();
   }

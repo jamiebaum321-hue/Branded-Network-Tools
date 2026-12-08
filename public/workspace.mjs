@@ -1,7 +1,8 @@
+import { feeRow, readSca, scaEditor, scaSummary } from './sca-ui.mjs';
+import { contractValue, salesSummary } from './sales-summary.mjs';
 import { brand, btn, emptyState, field, formatDate, h, hero, hidden, icon, initials, link, metricStrip, outboundLink, select } from './ui.mjs';
 import { billingStates, kinds, labels, lines, money, stages, statuses } from './business-lines.mjs';
 import { pipelineEditor } from './pipeline-editor.mjs';
-import { salesSummary } from './sales-summary.mjs';
 import { sections } from './intake-fields.mjs';
 import { fileLimitMiB, uploadPartBytes } from './solution-model.mjs';
 
@@ -35,7 +36,7 @@ const stamp = (row) => {
 };
 const currencyKeys = ['monthly', 'project_fee', 'deal_value', 'target', 'raised'];
 const workspaceKeys = {
-  solutions: ['monthly', 'term', 'project_fee', 'deal_value', 'fee_percent', 'fee_terms', 'report_email'],
+  solutions: ['monthly', 'term', 'project_fee', 'deal_value', 'fee_percent', 'fee_terms', 'package'],
   media: [
     'campaign',
     'research_sources',
@@ -61,6 +62,7 @@ const billingKeys = [
 const emailKeys = ['contact_email', 'billing_email', 'report_email'];
 const longKeys = ['pipeline_note','package', 'billing_terms', 'fee_terms', 'research_sources'];
 const formField = (key, d = {}) => {
+  if (key === 'direction') return select(labels.direction,key,choices({inbound:'Inbound',outbound:'Outbound'}),d[key]||'','Unspecified');
   if (key === 'billing_state')
     return select(
       labels[key],
@@ -125,12 +127,12 @@ function boardView(data, query, admin) {
   const owner=query.get('owner') || '', search=(query.get('q') || '').trim().toLowerCase();
   const visible=data.deals.filter(row=>(!owner || row.owner_id===owner) &&
     [row.company,row.title,row.owner,row.details.contact,row.intake_contact].join(' ').toLowerCase().includes(search));
-  const totals=salesSummary(data.deals), compact=localStorage.getItem('branded-card-density')==='compact';
+  const totals=salesSummary(data.deals,data.today), compact=localStorage.getItem('branded-card-density')==='compact';
   const definitions={won:'Total contract value of signed engagements',lost:'Total contract value of closed-lost opportunities',
     mrr:'Monthly recurring revenue from active signed retainers',arr:'Annual recurring revenue equals monthly recurring revenue multiplied by 12'};
-  const liveStages=new Set(data.stages.filter(stage=>stage.id!=='signed').map(stage=>stage.id));
+  const liveStages=new Set(data.stages.filter(stage=>!['signed','dead'].includes(stage.id)).map(stage=>stage.id));
   const open=visible.filter(row=>!row.signed_at && liveStages.has(row.stage)).length;
-  return `<section class="sales-screen">${hero('Pipelines','Manage advisory opportunities from outreach to agreement.')}
+  return `<section class="sales-screen">${hero('Pipelines','Manage advisory opportunities from initial contact through a win or loss.')}
     ${metricStrip(Object.entries({won:'Won',lost:'Lost',arr:'ARR',mrr:'MRR'}).map(([key,label])=>[label,money(totals[key]).replace(/\.00$/,''),definitions[key]]),'Sales totals','sales-metrics')}
     <div class="board-heading"><div><h2>Engagement board</h2><small>${open} open engagement${open===1?'':'s'}</small></div>${action('New engagement','ws-new','solutions','plus','primary')}</div>
     <div class="sales-toolbar"><form class="compact-filter" data-form="filter">${field('Search pipeline','q',query.get('q')||'',{type:'search',placeholder:'Company or contact',glyph:'search'})}${select('Owner','owner',data.owners,owner,'All owners')}${btn('Apply',{type:'submit'})}${search||owner?link(base('solutions'),'Clear'):''}</form>
@@ -163,7 +165,7 @@ function uploadForm(id, external = false, purpose = external ? 'asset' : 'agreem
           external
             ? { asset: 'Supporting asset', logo: 'Logo', ...listTypes }
             : {
-                agreement: 'Executed agreement',
+                agreement: 'SCA / agreement document',
                 collateral: 'Collateral',
                 asset: 'Supporting asset',
                 logo: 'Logo', ...listTypes,
@@ -193,12 +195,13 @@ export function overview(data, owners, user, zone) {
       ['Next action', h(d.next_action || '—')],
       ['Follow-up date', stamp(e) || '—'],
       ...(d.first_meeting_day ? [[labels.first_meeting_day, h(d.first_meeting_day)]] : []),
+      ...(e.line==='solutions' && d.direction ? [['Contact direction',h(d.direction)]]:[]),
       ['Source', h(d.source || '—')],
       ['Source link', detailValue('source_url', d.source_url)],
       ['Outcome', h(d.outcome || '—')],
       ['Signed', date(e.signed_at, zone)],
     ])
-  )}${panel('Commercial terms', fields(business))}
+  )}${panel(e.line==='solutions'?'Strategic Collaboration Agreement':'Commercial terms', fields(business)+(e.line==='solutions'?scaSummary(d):''))}
     ${panel(
       'Accounting handoff',
       fields(billingKeys.map((k) => [labels[k], detailValue(k, d[k])])) +
@@ -324,6 +327,11 @@ export function reportsView(report,clientId) {
   return `<section class="weekly-update"><header class="section-toolbar"><h2>Weekly update</h2><div class="actions">${downloads('/api/clients/'+encodeURIComponent(clientId)+'/weekly-update/','?'+period)}</div></header>
     <form class="report-period" data-form="filter">${hidden('tab','reports')}${field('Period starts','start_day',report.start_day,{type:'date',required:true})}
     ${field('Period ends','end_day',report.end_day,{type:'date',required:true})}${submit('Update preview')}</form>
+    <details class="panel weekly-example"><summary>View a sample weekly update</summary><h3>Example · Harbor Kitchen</h3>
+      <h4>Introductions</h4><p>Introduced the client to a restaurant group’s VP of Operations. The VP referred the team to procurement. A discovery call is scheduled for Thursday.</p>
+      <h4>Social media activity</h4><p>Published the product demo on LinkedIn. The post received 1,240 impressions and 18 clicks.</p>
+      <h4>Press activity</h4><p>The client appeared in the hospitality newsletter. The team also confirmed a conference panel for next month.</p>
+      <h4>Next actions</h4><p>Follow up with two operators who have yet to reply, and send procurement the pilot one-pager.</p></details>
     <article class="panel weekly-preview" aria-label="Weekly update preview"><h3>${h(report.client)} · Weekly update</h3><p>${h(report.start_day)} to ${h(report.end_day)}</p>
     ${report.sections.map(s=>`<section><h4>${h(s.title)}</h4>${s.items.length?`<ul>${s.items.map(item=>`<li class="multiline">${h(item)}</li>`).join('')}</ul>`:'<p>No items recorded.</p>'}</section>`).join('')}</article>
     ${report.saved.length?`<details class="panel"><summary>Previously saved updates</summary>${report.saved.map(r=>`<details><summary>${h(r.start_day)} to ${h(r.end_day)} · Revision ${r.version}</summary><p class="multiline">${h(r.body)}</p><div class="actions">${downloads('/api/engagements/'+encodeURIComponent(r.engagement_id)+'/reports/'+encodeURIComponent(r.id)+'/','?version='+r.version)}</div></details>`).join('')}</details>`:''}</section>`;
@@ -404,26 +412,31 @@ function editForm(e, users, user, context={}) {
         (e.id ? '' : context.client?hidden('client_id',context.client.id)+`<div class="chosen-client"><small>Existing client</small><strong>${h(context.client.name)}</strong></div>`:field('Client name', 'company', '', { required: true, max: 180 })) +
           field('Engagement name', 'title', e.title || '', { required: Boolean(e.id), max: 240 }) +
           (user.role === 'admin' ? select(!e.id&&!context.client?'Client owner':'Engagement owner', 'owner_id', users, e.owner_id || context.client?.owner_id || user.id) : '') +
-          (!e.id && context.stages?select('Pipeline stage','stage',context.stages.filter(c=>c.id!=='signed'),'outreach'):'')+
-          ['contact', 'contact_email', 'pipeline_note', 'next_action', 'due', 'source', 'source_url']
+          (!e.id && context.stages?select('Pipeline stage','stage',context.stages.filter(c=>!['signed','dead'].includes(c.id)),'outreach'):'')+
+          ['contact', 'contact_email', 'pipeline_note', 'next_action', 'due', ...(e.line==='solutions'?['direction']:[]), 'source', 'source_url']
             .map((k) => formField(k, d))
             .join('')
       ) +
       (!e.id&&!context.client&&user.role==='admin'?'<details class="ws-fold"><summary>Additional client access</summary>'+users.map(u=>`<label class="check"><input type="checkbox" name="member_ids" value="${h(u.id)}">${h(u.name)}</label>`).join('')+'</details>':'')+
       `<details class="ws-fold"${e.line === 'media' ? ' open' : ''}><summary>Commercial terms${e.line === 'media' ? ' and campaign' : ''}</summary>${grid(workspaceKeys[e.line].map((k) => formField(k, d)).join(''))}</details>
-    <details class="ws-fold"><summary>Agreement and billing</summary>${grid(billingKeys.map((k) => formField(k, d)).join(''))}</details>` +
+    ${e.line==='solutions'?scaEditor(d):''}<details class="ws-fold"><summary>Agreement and billing</summary>${grid(billingKeys.map((k) => formField(k, d)).join(''))}</details>` +
       submit(e.id ? 'Save changes' : 'Create engagement'),
     e.id
   );
 }
 function stageForm(e, selected = e.stage, columns) {
-  const def = lines[e.line],
-    keys =
-      e.line==='solutions' ? [...def.live,'signed'] : e.signed_at || def.delivery.includes(e.stage) ? def.delivery : [...def.live, 'signed', 'cold', 'dead'];
+  if(e.line==='solutions') {
+    return form('ws-stage',hidden('version',e.version)+select('Stage','stage',columns,selected)+
+      '<div data-stage-terms="signed"'+(selected==='signed'?'':' hidden')+'>'+formField('deal_value',{deal_value:e.details.deal_value??(contractValue(e.details)||undefined)})+
+      '<small>Signing adds this client to the delivery boards.</small></div>'+
+      '<div data-stage-terms="dead"'+(selected==='dead'?'':' hidden')+'>'+field('Reason for loss (optional)','outcome',e.details.outcome,{max:300})+'</div>'+
+      submit('Save stage'),e.id);
+  }
+  const def=lines[e.line],keys=e.signed_at || def.delivery.includes(e.stage)?def.delivery:[...def.live,'signed','cold','dead'];
   return form(
     'ws-stage',
     hidden('version', e.version) +
-      select('Stage', 'stage', e.line==='solutions' && columns ? columns : options(keys), selected) +
+      select('Stage', 'stage', options(keys), selected) +
       grid(['first_meeting_day', 'due', 'outcome', 'agreement_url'].map((k) => formField(k, e.details)).join('')) +
       '<small class="quiet">Signing starts accounting handoff. Attach the executed copy under Overview or include its link here.</small>' +
       submit('Save stage'),
@@ -460,6 +473,11 @@ export function workspaceController({
   getZone,
   onIntakeUpload,
 }) {
+  document.addEventListener('change',event=>{
+    const control=event.target;
+    if(!control.matches('[data-form="ws-stage"] [name="stage"]')) return;
+    for(const group of control.form.querySelectorAll('[data-stage-terms]')) group.hidden=group.dataset.stageTerms!==control.value;
+  });
   const stageEditor=pipelineEditor({api,showDialog,render,notify});
   const currentKey = () => document.querySelector('[data-engagement-context]')?.dataset.engagementContext || location.pathname.split('/')[3];
   const currentDeal = () => api('/api/engagements/' + encodeURIComponent(currentKey()));
@@ -576,12 +594,14 @@ async function uploadFiles(f,values,external) {
   }
   const actions = {
     ...stageEditor.actions,
+    'sca-add-rule':b=>{const list=b.closest('details').querySelector('.sca-fees');list.insertAdjacentHTML('beforeend',feeRow());list.lastElementChild.querySelector('select').focus();},
+    'sca-remove-rule':b=>b.closest('.sca-fee-row').remove(),
     'ws-remove-column':async b=>{
       const {stages:columns,deals}=await api('/api/workspaces/solutions');
       const key=b.dataset.id,stage=columns.find(c=>c.id===key),remaining=deals.filter(d=>d.stage===key).length;
       if(!stage) throw new Error('Reopen the stage editor.');
       showDialog('Delete '+stage.name,form('ws-delete-column',`<p>${remaining?`${remaining} engagement${remaining===1?'':'s'} will move to the stage you select.`:'This stage is empty.'}</p>`+
-        (remaining?select('Move engagements to','destination',columns.filter(c=>c.id!==key && c.id!=='signed')):'')+submit('Delete stage'),key));
+        (remaining?select('Move engagements to','destination',columns.filter(c=>c.id!==key && !['signed','dead'].includes(c.id))):'')+submit('Delete stage'),key));
     },
     'ws-density': async () => { localStorage.setItem('branded-card-density',localStorage.getItem('branded-card-density')==='compact'?'comfortable':'compact'); await render(); },
     'ws-history': async () => {
@@ -612,7 +632,9 @@ async function uploadFiles(f,values,external) {
     'ws-use-client':b=>engagementForm(b.dataset.id),
     'ws-edit': async () => {
       const { deal } = await currentDeal();
-      showDialog('Edit engagement', editForm(deal, await eligible(deal.line), getUser()));
+      const account=location.pathname.startsWith('/clients/');
+      showDialog(account?'Edit SCA and billing':'Edit engagement',editForm(deal,await eligible(deal.line),getUser()));
+      if(account) for(const group of document.querySelectorAll('#dialog .ws-fold')) group.open=true;
     },
     'ws-stage': async () => {const [record,board]=await Promise.all([currentDeal(),api('/api/workspaces/solutions')]);showDialog('Move stage',stageForm(record.deal,record.deal.stage,board.stages));},
     'ws-targets': () => showDialog('Add campaign targets', targetForm()),
@@ -687,7 +709,7 @@ async function uploadFiles(f,values,external) {
     },
     async 'ws-client-search'(f,v){await clientMatches(v.get('q').trim(),f.querySelector('.client-match-list'));},
     async 'ws-create'(f, v) {
-      const d = { details:splitDetails(v),client_mode:v.get('client_mode'),request_id:v.get('request_id'),stage:v.get('stage')||'outreach' };
+      const d = { details:{...splitDetails(v),sca:readSca(f)},client_mode:v.get('client_mode'),request_id:v.get('request_id'),stage:v.get('stage')||'outreach' };
       if(v.get('client_id')) d.client_id=v.get('client_id'); else {d.company=v.get('company');d.member_ids=v.getAll('member_ids');}
       for (const k of ['title', 'owner_id']) if (v.get(k)) d[k] = v.get(k);
       const line = v.get('line'),
@@ -699,7 +721,7 @@ async function uploadFiles(f,values,external) {
       const data = {
         title: v.get('title'),
         version: Number(v.get('version')),
-        details: splitDetails(v),
+        details: {...splitDetails(v),...(v.has('sca_status')?{sca:readSca(f)}:{})},
         clear: [...currencyKeys, 'fee_percent'].filter((k) => v.has(k) && v.get(k) === ''),
       };
       if (v.has('owner_id')) data.owner_id = v.get('owner_id');
@@ -707,6 +729,11 @@ async function uploadFiles(f,values,external) {
       await saved('Engagement saved.');
     },
     async 'ws-stage'(f, v) {
+      if(f.querySelector('[data-stage-terms]')) {
+        if(v.get('stage')!=='signed') v.delete('deal_value');
+        else if(!v.get('deal_value')) throw new Error('Enter the signed contract value in USD. Enter 0 for an agreement without a guaranteed cash fee.');
+        if(v.get('stage')!=='dead') v.delete('outcome');
+      }
       await api('/api/engagements/' + f.dataset.id, 'PATCH', {
         stage: v.get('stage'),
         version: Number(v.get('version')),
@@ -805,9 +832,9 @@ async function uploadFiles(f,values,external) {
     if (!card || !stage) return;
     if (stage === card.dataset.stage) return;
     try {
-      if (stage === 'signed' || stage === 'first_meeting_scheduled') {
+      if (stage === 'signed' || stage === 'dead' || stage === 'first_meeting_scheduled') {
         const { deal } = await api('/api/engagements/' + card.dataset.deal);
-        showDialog(stage === 'signed' ? 'Record signed agreement' : 'Schedule first meeting', stageForm(deal, stage,(await api('/api/workspaces/solutions')).stages));
+        showDialog(stage === 'signed' ? 'Record signed agreement' : stage==='dead'?'Record loss':'Schedule first meeting', stageForm(deal, stage,(await api('/api/workspaces/solutions')).stages));
         return;
       }
       await api('/api/engagements/' + card.dataset.deal, 'PATCH', {

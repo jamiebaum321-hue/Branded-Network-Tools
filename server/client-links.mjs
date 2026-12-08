@@ -1,7 +1,7 @@
 // Prefer an active signed agreement, then a historical delivery record, then the newest prospect.
 export const primaryEngagement = `SELECT e2.id FROM engagements e2 WHERE e2.client_id=c.id AND e2.line='solutions'
   ORDER BY CASE WHEN e2.signed_at IS NOT NULL AND e2.stage<>'complete' THEN 0
-    WHEN e2.stage IN ('signed','onboarding','active','complete') THEN 1 ELSE 2 END,
+    WHEN e2.stage IN ('signed','onboarding','active','complete') THEN 1 WHEN e2.stage='unassigned' THEN 3 ELSE 2 END,
     e2.signed_at DESC,e2.created_at DESC,e2.id LIMIT 1`;
 
 // Keep pre-existing access boundaries when linking a historical sales record to a client.

@@ -3,7 +3,7 @@ import textwrap
 from pathlib import Path
 
 
-report_headings = {'Goals and deliverables', 'Completed and outcomes', 'Outstanding work', 'Introductions and next steps',
+report_headings = {'Introductions', 'Social media activity', 'Press activity', 'Goals and deliverables', 'Completed and outcomes', 'Outstanding work', 'Introductions and next steps',
                    'Connection updates', 'Project milestones', 'Client notes', 'Intake and files', 'Pipeline changes'}
 
 

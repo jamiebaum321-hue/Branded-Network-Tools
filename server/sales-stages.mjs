@@ -60,12 +60,12 @@ export function reorderSalesColumns(s,actor,input) {
 export function removeSalesColumn(s,actor,key,input) {
   requireAdmin(actor);
   const {destination}=validate(object({destination:str(80)},[]),input);
-  if(key==='outreach'||key==='signed') throw new AppError(400,'Outreach and Signed are required by the sales workflow.');
+  if(['outreach','signed','dead'].includes(key)) throw new AppError(400,'Initial Contact, Signed / Won and Lost are required by the sales workflow.');
   return s.tx(()=>{
     const stage=s.get('SELECT name FROM solution_sales_stages WHERE id=?',key);
     if(!stage) throw new AppError(404,'Stage not found.');
     const deals=s.all("SELECT id FROM engagements WHERE line='solutions' AND stage=?",key);
-    const target=destination && destination!==key && destination!=='signed' && s.get('SELECT name FROM solution_sales_stages WHERE id=?',destination);
+    const target=destination && destination!==key && !['signed','dead'].includes(destination) && s.get('SELECT name FROM solution_sales_stages WHERE id=?',destination);
     if((deals.length || destination) && !target) throw new AppError(409,'Choose an open stage for the remaining engagements.');
     const at=iso();
     for(const deal of deals) {

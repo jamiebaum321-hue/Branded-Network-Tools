@@ -246,7 +246,7 @@ export function clientRows(rows, zone) {
 }
 
 export function clientsPage(data, query, user, zone) {
-  return `${heading('Clients', 'Client profiles, introduction maps and team contacts.', btn('New engagement',{action:'ws-new',glyph:'board'})+(user.role === 'admin' ? btn('Add client', { action: 'add-client', glyph: 'plus', kind: 'primary' }) : ''),
+  return `${heading('Client Portal', 'Client profiles, introduction maps and team contacts.', btn('New engagement',{action:'ws-new',glyph:'board'})+(user.role === 'admin' ? btn('Add client', { action: 'add-client', glyph: 'plus', kind: 'primary' }) : ''),
     { art: 'signal-clients', signature: true })}
     <form class="client-search" data-form="filter">${field('Search clients', 'q', query.get('q'), { type: 'search', placeholder: 'Client name', max: 180, glyph: 'search' })}
     <div class="actions">${btn('Search', { type: 'submit' })}${query.size ? btn('Clear', { action: 'clear-filters', kind: 'quiet' }) : ''}</div></form>
@@ -262,7 +262,7 @@ export function clientForm(context, data, pipelineStages=[]) {
   return subjectForm(client ? 'client-edit' : 'add-client', client?.id, `${field('Client name', 'name', client?.name, { required: true, max: 180 })}
     ${select('Client owner', 'owner_id', names(owners), client?.owner_id ?? context.user.id)}${checkboxes('Additional client access', 'member_ids', owners, data?.member_ids)}
     ${client?'':field('Contact name','contact','',{max:150})+field('Contact email','contact_email','',{type:'email',max:254})+
-      select('Add to pipeline','pipeline_stage',pipelineStages.filter(s=>s.id!=='signed'),'','Add later')}
+      select('Add to pipeline','pipeline_stage',pipelineStages.filter(s=>!['signed','dead'].includes(s.id)),'','Add later')}
     <div>${btn(client ? 'Save client' : 'Add client', { kind: 'primary', type: 'submit' })}</div>`);
 }
 
@@ -291,7 +291,7 @@ function answerValue(value) {
   return `<span class="multiline">${h(value === '' || value === undefined ? 'Not provided' : value)}</span>`;
 }
 
-function submittedAnswer(field,value) {
+export function submittedAnswer(field,value) {
   if(field.rows && Array.isArray(value)){
     return value.map(item=>`<div class="evidence">${field.rows.filter(child=>item[child.key]).map(child=>`<p>${h(child.label)} · ${answerValue(item[child.key])}</p>`).join('')}</div>`).join('')||answerValue('');
   }
@@ -313,6 +313,7 @@ export function submissionPage(row, zone, previous, files) {
   return `${link(clientPath+'?tab=notes', 'Back to notes and activity', 'back', 'back-link')}${heading(`${row.client_name} onboarding`,
     `Submission ${row.version} · ${timeLabel(row.submitted_at, zone)}`, `<a class="button" href="/api${clientPath}/submissions/${pathId(row.id)}/pdf" download>${icon('download')}Export PDF</a>`,
     { art: 'signal-intake', compact: true })}
+    ${row.review?.length?`<details class="panel"><summary>Team review of submission ${row.version}</summary><ul>${row.review.map(r=>`<li>${h(sections.find(s=>s.fields[0].key===r.section)?.title||r.section)} · ${r.reviewed?'Reviewed':'Pending'}${r.notes?' · '+h(r.notes):''}</li>`).join('')}</ul></details>`:''}
     ${changes(row,previous,files)}
     ${row.files?.length?`<section class="panel"><h2>Submitted files</h2><ul>${row.files.map(f=>`<li><a href="/api/files/${pathId(f.id)}" target="_blank" rel="noopener">${h(f.name)}</a> · ${h(f.purpose)}</li>`).join('')}</ul></section>`:''}
     <div class="grid-two">${sections.map(section => `<section class="panel submission-section"><h2>${h(section.title)}</h2><dl>${section.fields.map(field => {

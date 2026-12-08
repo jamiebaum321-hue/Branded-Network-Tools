@@ -1,3 +1,4 @@
+import { upgradeSolutions } from './solutions-migration.mjs';
 import { readFileSync } from 'node:fs';
 import { MessageChannel, receiveMessageOnPort, Worker } from 'node:worker_threads';
 
@@ -63,6 +64,11 @@ export function openPostgres(connectionString) {
       if (!store.get('SELECT 1 FROM branded_schema_versions WHERE version=2')) {
         store.db.exec(readFileSync(new URL('./tutorial-visits.sql', import.meta.url), 'utf8'));
         store.run('INSERT INTO branded_schema_versions VALUES (2)');
+      }
+      if (!store.get('SELECT 1 FROM branded_schema_versions WHERE version=3')) {
+        store.db.exec(readFileSync(new URL('./solutions-delivery.sql', import.meta.url), 'utf8'));
+        upgradeSolutions(store);
+        store.run('INSERT INTO branded_schema_versions VALUES (3)');
       }
     });
   } catch (error) { store.db.close(); throw error; }

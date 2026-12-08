@@ -143,7 +143,7 @@ export function shell(user, location, zone) {
   const sections = line==='solutions' && (allowed.includes('solutions') || user.role==='admin') ? [
     ['/work/solutions','Pipelines','board',location==='/' || location.startsWith('/work')],
     ['/projects','Project management','folder',location==='/projects'],
-    ['/clients','Clients','team',location.startsWith('/clients') || location.startsWith('/pipeline')],
+    ['/clients','Client Portal','team',location.startsWith('/clients') || location.startsWith('/pipeline')],
   ] : [];
   if (user.role==='admin') sections.push(['/admin','Settings','settings',location==='/admin'||location==='/operations']);
   const current = sections.find(section => section[3]);
