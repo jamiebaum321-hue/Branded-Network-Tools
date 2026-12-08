@@ -3,6 +3,9 @@ import { bool, choice, int, list, object, str, validate } from './validation.mjs
 import { checkLine, day, todayKey } from './engagements.mjs';
 import { projectGrid, projectWeek } from './solution-projects.mjs';
 import { milestoneStates, projectIcons } from '../public/solution-model.mjs';
+import { weeklyActivity } from './weekly-activity.mjs';
+import { projectConnections } from './solution-clients.mjs';
+import { ready as mailReady } from './mail.mjs';
 import { sendFile } from './files.mjs';
 
 const cadence=choice('once','week','month');
@@ -59,7 +62,7 @@ function library(s,actor,date,key,details=false) {
   const enrollments=s.all('SELECT project_id,client_id FROM delivery_project_clients');
   const stages=s.all('SELECT * FROM delivery_stages WHERE archived=0 ORDER BY position,id');
   const ownerNames=new Map(s.all('SELECT id,name FROM users').map(u=>[u.id,u.name]));
-  const projects=[];
+  const projects=[],portfolioClients=new Set(),totals={done:0,working:0,waiting:0,pending:0};
   for(const p of s.all('SELECT * FROM delivery_projects WHERE deleted_at IS NULL ORDER BY position,id')) {
     if(key && p.id!==key) continue;
     const selected=new Set(enrollments.filter(x=>x.project_id===p.id).map(x=>x.client_id));
@@ -68,11 +71,13 @@ function library(s,actor,date,key,details=false) {
     const columns=stages.filter(x=>x.project_id===p.id).map(stage=>({...stage,period:stage.cadence==='week'?week:stage.cadence==='month'?month:''}));
     let done=0;
     const rows=assigned.map(c=>{
+      portfolioClients.add(c.id);
       const steps={};
       let complete=0;
       for(const stage of columns) {
         const existing=c.steps[stage.id];
         if(existing) steps[stage.id]={...existing,owner:ownerNames.get(existing.owner_id)||''};
+        totals[existing?.status||'pending']++;
         if(existing?.status==='done') complete++;
       }
       done+=complete;
@@ -83,7 +88,7 @@ function library(s,actor,date,key,details=false) {
       percent:total?Math.round(100*done/total):0,...(details?{rows,stages:columns}:{})});
   }
   if(key && !projects.length) throw new AppError(404,'Project not found.');
-  return {date,week,month,projects,clients:clients.map(({id,name})=>({id,name}))};
+  return {date,week,month,projects,totals:{...totals,clients:portfolioClients.size},clients:clients.map(({id,name})=>({id,name}))};
 }
 
 function editProject(s,actor,key,input) {
@@ -157,7 +162,24 @@ export function registerProjectLibrary(route,s,config) {
   route('POST',root,({actor,data})=>createProject(s,actor,data));
   route('GET',root+'/export',({actor,url,res})=>exportCsv(res,library(s,actor,date(url),null,true)));
   route('GET',root+key+'/export',({actor,url,ids,res})=>exportCsv(res,library(s,actor,date(url),ids[0],true)));
-  route('GET',root+key,({actor,url,ids})=>library(s,actor,date(url),ids[0],true));
+  route('GET',root+key,({actor,url,ids})=>{
+    const result=library(s,actor,date(url),ids[0],true), board=result.projects[0];
+    result.archived=s.all(`SELECT c.name client,t.name,m.status,m.notes FROM project_steps m JOIN clients c ON c.id=m.client_id
+      JOIN delivery_stages t ON t.id=m.step WHERE t.project_id=? AND t.archived=1 AND m.client_id IN (SELECT value FROM json_each(?))
+      AND m.period IN ('',?,?) ORDER BY c.name,t.position`,board.id,JSON.stringify(board.rows.map(c=>c.id)),result.week,result.month);
+    if(['introductions','follow-ups'].includes(board.id)) {
+      const names=new Map(s.all('SELECT id,name FROM users').map(u=>[u.id,u.name]));
+      result.targets=projectConnections(s,board.rows).map(n=>({...n,owner:names.get(n.owner_id)||''}));
+    }
+    if(board.id==='weekly-report') {
+      const end=new Date(Date.parse(result.week+'T12:00:00Z')+6*86400000).toISOString().slice(0,10);
+      const activity=weeklyActivity(s,board.rows.map(c=>c.id),result.week,end,config.timeZone);
+      for(const c of board.rows) c.activity=activity.get(c.id);
+    }
+    result.intake_email_ready=mailReady(config);
+    result.time_zone=config.timeZone;
+    return result;
+  });
   route('PATCH',root+key,({actor,ids,data})=>editProject(s,actor,ids[0],data));
   route('DELETE',root+key,({actor,ids,data})=>deleteProject(s,actor,ids[0],data));
   route('POST',root+key+'/stages',({actor,ids,data})=>{

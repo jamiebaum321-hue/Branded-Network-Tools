@@ -45,6 +45,7 @@ export function createClient(store, actor, input) {
     const owner=data.owner_id||actor.id;
     if(data.pipeline_stage && !workspaceAccounts(store,actor,'solutions').some(p=>p.id===owner)) throw new AppError(400,'Choose a Solutions owner.');
     const client=insertClient(store,actor,data,iso(),!data.pipeline_stage);
+    if(!data.pipeline_stage) store.run("UPDATE engagements SET stage='unassigned' WHERE id=?",client.id);
     const details={contact:data.contact||'',contact_email:data.contact_email||''};
     if(data.pipeline_stage) insertDeal(store,actor,'solutions',{client_id:client.id,company:client.name,stage:data.pipeline_stage,details},owner);
     else if(details.contact||details.contact_email) store.run('UPDATE engagements SET details=? WHERE id=?',encode(details),client.id);
@@ -136,15 +137,15 @@ export function queueIntakeEmail(store,actor,clientId,input,config,available) {
     const previous=store.get('SELECT recipient,status FROM dispatches WHERE id=?',key);
     if(previous) {
       if(previous.recipient!==recipient) throw new AppError(409,'The recipient changed. Reopen the intake form to send again.');
-      return {status:previous.status};
+      return {status:previous.status,dispatch_id:key};
     }
     if(!available) throw new AppError(409,'Workspace email is unavailable. Reopen the form to use your email app.');
     const {publicId}=intakeLink(store,actor,clientId,config.linkSecret);
-    store.run(`INSERT INTO dispatches(id,dedupe_key,kind,recipient,subject,body,created_at) VALUES(?,?,'client_intake',?,?,?,?)`,
+    store.run(`INSERT INTO dispatches(id,dedupe_key,kind,recipient,subject,body,created_at,intake_link_id) VALUES(?,?,'client_intake',?,?,?,?,?)`,
       key,'intake:'+publicId+':'+key,recipient,'Branded Hospitality Solutions | '+client.name+' client intake',
-      'Please complete the Branded Hospitality Solutions intake for '+client.name+'. You can include existing documents and shared links.',iso());
+      'Please complete the Branded Hospitality Solutions intake for '+client.name+'. You can include existing documents and shared links.',iso(),publicId);
     audit(store,actor,'intake.email_queued','client',clientId,clientId);
-    return {status:'queued'};
+    return {status:'queued',dispatch_id:key};
   });
 }
 
@@ -204,6 +205,7 @@ export function intakeAnswers(input, { complete = false } = {}) {
 
 export function publicForm(store, value, secret) {
   const row = getFormLink(store, value, secret);
+  if(!row.opened_at && !row.submission_id) store.run('UPDATE form_links SET opened_at=? WHERE token_hash=? AND opened_at IS NULL',iso(),row.token_hash);
   return { client_name: row.client_name, submitted: Boolean(row.submission_id),
     files:store.all('SELECT id,name,purpose,(SELECT note FROM attachment_lists WHERE file_id=attachments.id) list_note FROM attachments WHERE form_key=? ORDER BY created_at',row.token_hash),
     draft: row.submission_id ? {} : { company: row.client_name, ...decode(row.draft) } };
@@ -225,6 +227,7 @@ export function insertSubmission(store, actor, clientId, answers, options = {}) 
   const at = options.submittedAt ?? iso();
   store.run(`INSERT INTO submissions(id,client_id,version,form_version,submitted_at,answers,source_ref)
     VALUES(?,?,?,?,?,?,?)`, submissionId, clientId, next, options.formVersion ?? 1, at, encode(answers), options.sourceRef ?? null);
+  if(next>1) store.run("UPDATE project_steps SET status='working',version=version+1,updated_at=? WHERE client_id=? AND step='intake_review' AND period=''",at,clientId);
   audit(store, actor, options.imported ? 'intake.imported' : 'intake.submitted', 'submission', submissionId, clientId, { version: next });
   if (!options.imported) emit(store, { type: 'onboarding_submitted', key: `submission:${submissionId}`,
     clientId, recordId: submissionId, title: 'New onboarding submission', at, payload: { version: next } });
@@ -258,6 +261,7 @@ export function getSubmission(store, actor, clientId, submissionId) {
   const row = store.get(`SELECT ${submissionFields},s.answers FROM submissions s WHERE s.client_id=? AND (CAST(? AS TEXT) IS NULL OR s.id=?)
     ORDER BY s.submitted_at DESC,s.version DESC LIMIT 1`, clientId, submissionId ?? null, submissionId ?? null);
   if (!row) throw new AppError(404, 'Submission not found.');
-  return { ...row, client_name: client.name, answers: decode(row.answers),
+  const review=store.get('SELECT checklist FROM intake_reviews WHERE client_id=? AND submission_id=?',clientId,row.id);
+  return { ...row, client_name: client.name, answers: decode(row.answers),review:review?decode(review.checklist):[],
     files:store.all('SELECT id,name,purpose,mime,length(bytes) AS size FROM attachments WHERE submission_id=? ORDER BY created_at',row.id) };
 }

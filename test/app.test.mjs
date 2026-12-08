@@ -103,16 +103,16 @@ test('new and existing engagements share one client profile and separate agreeme
   await f.admin(root,{...request,request_id:'different'},'POST',409);
   const path='/api/clients/'+first.client_id;
   assert.deepEqual((await f.admin('/api/clients?q=summit')).items.map(c=>c.id),[first.client_id]);
-  const next=await f.admin(root,{client_mode:'existing',client_id:first.client_id,title:'New region',stage:'discovery'});
+  const next=await f.admin(root,{client_mode:'existing',client_id:first.client_id,title:'New region',stage:'first_engagement'});
   await f.admin('/api/engagements/'+next.id,{version:1,stage:'signed'},'PATCH',400);
-  await f.admin('/api/engagements/'+next.id,{version:1,stage:'signed',details:{agreement_url:'https://example.test/summit'}},'PATCH');
+  await f.admin('/api/engagements/'+next.id,{version:1,stage:'signed',details:{deal_value:1250000}},'PATCH');
   const client=await f.admin(path);
   assert.equal(client.engagement_id,next.id);
   assert.deepEqual(new Set(client.engagements.map(d=>d.id)),new Set([first.id,next.id]));
   assert.equal(f.store.get("SELECT count(*) n FROM dispatches WHERE kind='agreement_signed' AND engagement_id=?",next.id).n,1);
-  const direct=await f.addClient('Bay Dining',{pipeline_stage:'discovery',contact:'Mara',contact_email:'mara@example.test'});
+  const direct=await f.addClient('Bay Dining',{pipeline_stage:'first_engagement',contact:'Mara',contact_email:'mara@example.test'});
   const list=(await f.admin('/api/workspaces/solutions')).deals.filter(d=>d.client_id===direct.id);
-  assert.equal(list.length,1);assert.equal(list[0].stage,'discovery');assert.equal(list[0].details.contact,'Mara');
+  assert.equal(list.length,1);assert.equal(list[0].stage,'first_engagement');assert.equal(list[0].details.contact,'Mara');
   await f.admin(root,{client_mode:'new',company:'Broken stage',stage:'signed'},'POST',400);
   assert.equal((await f.admin('/api/clients?q=Broken%20stage')).items.length,0);
   const member=await f.admin('/api/admin/accounts',{name:'New member',email:'member-only@example.test',role:'member',workspaces:['solutions']});
@@ -213,13 +213,13 @@ test('Resend delivers workspace mail without Graph and preserves the original in
 test('stage colors and identifiers survive renaming and reordering every stage',async t=>{
   const f=await fixture(t),root='/api/workspaces/solutions',initial=(await f.admin(root)).stages;
   const signed=initial.find(s=>s.id==='signed'),keys=initial.map(s=>s.id),order=keys.toReversed();
-  await f.admin(root+'/stages/signed',{name:'Contract signed',previous:'Signed'},'PATCH');
-  await f.admin(root+'/stages/signed',{name:'Invalid stale change',previous:'Signed'},'PATCH',409);
+  await f.admin(root+'/stages/signed',{name:'Contract signed',previous:'Signed / Won'},'PATCH');
+  await f.admin(root+'/stages/signed',{name:'Invalid stale change',previous:'Signed / Won'},'PATCH',409);
   await f.admin(root+'/stages/order',{order,previous:keys},'PUT');
   await f.admin(root+'/stages/order',{order:keys,previous:keys},'PUT',409);
   const reordered=(await f.admin(root)).stages;
   assert.deepEqual(reordered.map(s=>s.id),order);
-  assert.deepEqual(reordered[0],{id:'signed',name:'Contract signed',color:signed.color});
+  assert.deepEqual(reordered.find(c=>c.id==='signed'),{id:'signed',name:'Contract signed',color:signed.color});
   assert.deepEqual(Object.fromEntries(initial.map(s=>[s.id,s.color])),Object.fromEntries(reordered.map(s=>[s.id,s.color])));
 });
 
@@ -287,17 +287,49 @@ test('version 4 links existing prospects once without crossing different client 
   } finally {db?.close();rmSync(dir,{recursive:true,force:true});}
 });
 
+test('version 7 upgrade preserves custom sales stages, original deal IDs and historical milestone notes',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'branded-delivery-upgrade-')),file=join(dir,'workspace.sqlite');
+  let db;
+  try {
+    db=new DatabaseSync(file);
+    for(const schema of ['schema','workspaces','solutions','project-library','client-sales','upload-parts','tutorial-visits'])
+      db.exec(readFileSync(new URL('../server/'+schema+'.sql',import.meta.url),'utf8'));
+    db.exec(`PRAGMA user_version=7;
+      INSERT INTO users(id,name,email,role,created_at) VALUES('o','Owner','owner@example.test','member','2026-01-01');
+      INSERT INTO clients(id,name,owner_id,created_at) VALUES('c','Example','o','2026-01-01');
+      INSERT INTO companies VALUES('co','Example','example');
+      INSERT INTO solution_sales_stages(id,name,position,color) VALUES('special','Engagement',6,4);
+      INSERT INTO engagements(id,company_id,client_id,line,owner_id,title,stage,created_at,updated_at) VALUES
+      ('open','co','c','solutions','o','First deal','discovery','2026-01-01','2026-11-10'),
+      ('custom','co','c','solutions','o','Other deal','special','2026-01-01','2026-11-10');
+      INSERT INTO project_steps(client_id,step,period,status,notes,updated_at,version)
+      VALUES('c','weekly_metrics','2026-11-09','done','970 views','2026-11-12',2);`);
+    db.close();db=null;
+    for(let launch=0;launch<2;launch++) {
+      const store=openStore(file);db=store.db;
+      assert.equal(store.get("SELECT stage FROM engagements WHERE id='open'").stage,'first_engagement');
+      assert.equal(store.get("SELECT stage FROM engagements WHERE id='custom'").stage,'special');
+      assert.deepEqual(store.all('SELECT name FROM solution_sales_stages ORDER BY position').map(row=>row.name),
+        ['Initial Contact','Engagement','Proposal Sent','Engagement (custom)','Signed / Won','Lost']);
+      assert.equal(store.get("SELECT count(*) n FROM work_items WHERE engagement_id='open' AND title='Discovery → Engagement'").n,1);
+      assert.equal(store.get("SELECT archived FROM delivery_stages WHERE id='weekly_metrics'").archived,1);
+      assert.equal(store.get("SELECT notes FROM project_steps WHERE client_id='c' AND step='weekly_metrics'").notes,'970 views');
+      db.close();db=null;
+    }
+  } finally {db?.close();rmSync(dir,{recursive:true,force:true});}
+});
+
 test('custom sales stages move occupied deals atomically and revenue separates contract value from MRR',async t=>{
   const f=await fixture(t),root='/api/workspaces/solutions';
-  const col=await f.admin(root+'/stages',{name:'Partner review',after:'discovery'});
+  const col=await f.admin(root+'/stages',{name:'Partner review',after:'first_engagement'});
   assert.equal((await f.admin(root)).stages[2].id,col.id);
   const lead=await f.admin(root+'/engagements',{company:'Example',details:{monthly:120050,term:'Six months',project_fee:30000}});
   await f.admin('/api/engagements/'+lead.id,{version:1,stage:col.id},'PATCH');
   await f.admin(root+'/stages/'+col.id,{},'DELETE',409);
   assert.equal((await f.admin('/api/engagements/'+lead.id)).deal.stage,col.id);
-  assert.equal((await f.admin(root+'/stages/'+col.id,{destination:'discovery'},'DELETE')).moved,1);
+  assert.equal((await f.admin(root+'/stages/'+col.id,{destination:'first_engagement'},'DELETE')).moved,1);
   const e=(await f.admin('/api/engagements/'+lead.id)).deal;
-  assert.equal(e.stage,'discovery'); assert.equal(e.version,3);
+  assert.equal(e.stage,'first_engagement'); assert.equal(e.version,3);
   await f.admin('/api/engagements/'+lead.id,{stage:col.id,version:3},'PATCH',400);
   await f.admin('/api/engagements/'+lead.id,{stage:'signed',version:3,details:{agreement_url:'https://example.test/agreement'}},'PATCH');
   const lost=await f.admin(root+'/engagements',{company:'Lost',details:{monthly:50000,term:'1 year',deal_value:525000}});
@@ -394,7 +426,7 @@ test('Claude scope and replay-safe sent and reply logs, metrics, and alerts', as
   assert.equal((await f.rpc(job, 'initialize', { protocolVersion: '2025-11-25' })).protocolVersion, '2025-11-25');
   const tools = (await f.rpc(job, 'tools/list')).tools;
   assert.deepEqual(tools.filter(tool => !tool.annotations.readOnlyHint).map(tool => tool.name).sort(),
-    ['add_suggested_lead','log_reply','log_sent_email','record_engagement_work','save_client_contact','save_client_note','save_draft','save_introduction_research','save_weekly_report_draft','update_client_connection','update_engagement_followup','update_project_milestone']);
+    ['add_suggested_lead','log_reply','log_sent_email','record_engagement_work','record_introduction_activity','save_client_contact','save_client_note','save_draft','save_introduction_research','save_weekly_report_draft','update_client_connection','update_engagement_followup','update_project_milestone']);
   assert.equal((await f.rpc(job, 'tools/call', { name: 'move_stage', arguments: {} })).code, -32602);
   assert.equal((await f.call(job, 'get_pipeline_card', { card_id: other.id })).status, 404);
   const sent = { card_id: card.id, mailbox_scope: 'team', outlook_message_id: 'outbound-1', sent_at: past(), subject: 'Intro' };
@@ -583,7 +615,7 @@ test('a signature opens one project, monthly follow-ups keep independent history
   const f=await fixture(t), deal=await f.admin('/api/workspaces/solutions/engagements',{company:'Juniper'});
   assert.equal((await f.admin('/api/projects')).projects.length,0);
   const path='/api/engagements/'+deal.id;
-  await f.admin(path,{version:1,stage:'signed',details:{agreement_url:'https://example.test/signed',package:'Monthly advisory'}},'PATCH');
+  await f.admin(path,{version:1,stage:'signed',details:{deal_value:0,package:'Monthly advisory'}},'PATCH');
   await f.admin(path,{version:1,stage:'signed'},'PATCH',409);
   const project=(await f.admin('/api/projects?month=2027-01')).projects[0], base='/api/clients/'+project.id;
   assert.equal(project.deliverables,'Monthly advisory');
@@ -593,7 +625,7 @@ test('a signature opens one project, monthly follow-ups keep independent history
   assert.equal((await f.call(job,'update_project_milestone',step)).version,1);
   assert.equal((await f.call(job,'update_project_milestone',step)).status,409);
   const jan=await f.call(job,'get_client_project',{client_id:project.id,month:'2027-01'});
-  assert.equal(jan.project.steps.monthly.notes,step.notes); assert.equal(Object.keys(jan.milestones).length,12);
+  assert.equal(jan.project.steps.monthly.notes,step.notes); assert.equal(Object.keys(jan.milestones).length,21);
   assert.equal(jan.project.goals,'Find growth partners');
   const feb=await f.call(job,'get_client_project',{client_id:project.id,month:'2027-02'});
   assert.equal(feb.project.steps.monthly,undefined);
@@ -606,6 +638,7 @@ test('a signature opens one project, monthly follow-ups keep independent history
 test('intake, authored notes, CRM cards and edited contacts share a scoped, sourced client map',async t=>{
   const f=await fixture(t),c=await f.addClient('Branded client'),other=await f.addClient('Private client');
   const root='/api/clients/'+c.id, job=await f.tokenFor(c);
+  await f.admin('/api/engagements/'+c.id+'/existing-agreement',{version:1,signed_day:'2026-01-02',agreement_url:'',notify_accounting:false});
   const link=(await f.admin(root+'/form-link',{})).path;
   const body={company:c.name,contact_name:'Primary Contact',contact_email:'primary@example.test',
     priority_targets:[{company:'East Harbor'}],partnerships:[{company:'Channel Partner',contact:'Kit'}],
@@ -784,7 +817,7 @@ test('persistent store keeps accounts across restarts and only runs migrations o
     const reopened = openStore(file);
     try {
       assert.equal(reopened.get('SELECT email FROM users').email, adminEmail);
-      assert.equal(reopened.get('PRAGMA user_version').user_version, 7);
+      assert.equal(reopened.get('PRAGMA user_version').user_version, 8);
     } finally { reopened.db.close(); }
   } finally {
     for (const suffix of ['', '-wal', '-shm']) rmSync(`${file}${suffix}`, { force: true });
@@ -892,7 +925,7 @@ test('spoken sales checkpoints, line-specific delivery and inquiry counts stay c
     let version = deal.version;
     assert.equal(deal.stage, 'outreach');
     assert.equal((await sourceTotals()).in_discussion, 0);
-    for (const stage of [...shared, ...workflow.sales]) {
+    for (const stage of [...(line==='solutions'?['first_engagement']:shared), ...workflow.sales]) {
       const details = stage === 'first_engagement' ? {first_meeting_day: '2027-02-09'} : {};
       await f.admin(path, {version: version++, stage, details}, 'PATCH');
       assert.equal((await f.admin(path)).deal.stage, stage);
@@ -901,7 +934,7 @@ test('spoken sales checkpoints, line-specific delivery and inquiry counts stay c
     assert.equal((await f.admin(path)).dispatches.length, 0);
     await f.admin(path, {version, stage: workflow.delivery[0] || 'active'}, 'PATCH', 400);
     await f.admin(path, {version, stage: line === 'capital' ? 'agreement_sent' : 'mandate_sent'}, 'PATCH', 400);
-    await f.admin(path, {version: version++, stage: 'signed', details: {agreement_url:'https://example.test/executed'}}, 'PATCH');
+    await f.admin(path, {version: version++, stage: 'signed', details: {deal_value:80000,agreement_url:'https://example.test/executed'}}, 'PATCH');
     if (line==='solutions') {
       for (const stage of ['discussion','first_meeting_scheduled','onboarding','active','complete']) await f.admin(path,{version,stage},'PATCH',400);
     }
@@ -922,10 +955,10 @@ test('signed agreement starts two onboarding tracks, attaches real files and iss
   const f=await fixture(t);f.config.accountingEmail='ap@example.test';f.config.mail={sender:'staff@example.test'};
   const deal=await f.admin('/api/workspaces/solutions/engagements',{company:'Cedar Labs',details:{monthly:250000,term:'Six months',fee_percent:5,fee_terms:'Three years of referred sales'}});
   const path='/api/engagements/'+deal.id;
-  await f.admin(path,{version:1,stage:'signed'},'PATCH',400);
+  await f.admin(path,{version:1,stage:'signed'},'PATCH');
   const bytes=Buffer.from('%PDF-1.7\nExecuted test agreement');
   const file=await f.admin(path+'/files',{name:'signed.pdf',purpose:'agreement',data:bytes.toString('base64')});
-  await f.admin(path,{version:1,stage:'signed'},'PATCH');await f.admin(path,{version:1,stage:'signed'},'PATCH',409);
+  await f.admin(path,{version:1,stage:'signed'},'PATCH',409);
   let detail=await f.admin(path);assert(detail.deal.signed_at);assert.equal(detail.dispatches.length,1);assert.equal(detail.work.filter(x=>x.status==='planned').length,2);
   const cid=detail.deal.client_id;
   const grant=await f.tokenFor({id:cid});
@@ -1132,4 +1165,65 @@ test('mailbox activation, failed reads, page replay and expired cursors preserve
   assert.equal(requests[0],requests[1]);assert.match(new URL(requests[0]).searchParams.get('$filter'),/^receivedDateTime ge /);
   await poll(new Response(null,{status:410}));assert.equal(requests[2],delta);
   await poll(Response.json({value:[],'@odata.deltaLink':delta}));assert.equal(requests[3],requests[0]);
+});
+
+test('signed delivery, versioned intake review, shared introduction history and week-specific client exports', async t=>{
+  const f=await fixture(t), engagements='/api/workspaces/solutions/engagements';
+  const deal=await f.admin(engagements,{client_mode:'new',company:'Pilot Group',details:{contact_email:'client@example.test'}});
+  const cid=deal.client_id,root='/api/clients/'+cid,pipeline='/api/engagements/'+deal.id;
+  const board=async(key,date='2026-12-08')=>(await f.admin('/api/project-library/'+key+'?date='+date));
+  const clientRow=result=>result.projects[0].rows.find(c=>c.id===cid);
+  const projects=(await f.admin('/api/project-library')).projects;
+  assert.deepEqual(projects.map(p=>p.id),['onboarding','introductions','follow-ups','weekly-report']);
+  assert(!clientRow(await board('onboarding')));
+  const sca={status:'execution',effective:'2026-10-01',cash_months:3,renewal:'conditional',safe_purchase:3750000,safe_discount:20,equity_monthly:300000,
+    rules:[{type:'referral',period:'Year 1',unit:'percent',rate:8,basis:'Net revenue'},{type:'referral',period:'Year 2',unit:'percent',rate:4},
+      {type:'assist',unit:'order',rate:0.05,period:'First 24 months'},{type:'assist',unit:'discretionary',basis:'Quarterly review'}]};
+  await f.admin(pipeline,{version:1,details:{monthly:1000000,term:'3 years',sca}},'PATCH');
+  await f.admin(pipeline,{version:2,stage:'signed'},'PATCH');
+  assert.deepEqual((await f.admin(pipeline)).deal.details.sca,sca);
+  for(const p of projects) assert(clientRow(await board(p.id)));
+  assert.equal(f.store.get("SELECT count(*) n FROM dispatches WHERE kind='client_intake'").n,0);
+  assert.deepEqual(salesSummary([(await f.admin(pipeline)).deal],'2027-01-01'),{won:3000000,lost:0,mrr:0,arr:0});
+  const intake=async(body)=>{const path=(await f.admin(root+'/form-link',{})).path;await f.check('/api'+path,{});return (await f.check('/api'+path+'/submit',{method:'POST',body})).result.submission;};
+  const answers={company:'Pilot Group',contact_name:'Paying Client',contact_email:'client@example.test',team:[{first_name:'Client',last_name:'CEO'}],
+    priority_targets:[{company:'Restaurant Group',contact:'Target CEO',title:'CEO',email:'target@example.test'}],partnerships:[{company:'Platform partner'}]};
+  const sub=await intake(answers),review=await f.admin(root+'/intake-review');
+  assert.equal(review.submission.id,sub.id);
+  const checklist=(await import('../public/intake-fields.mjs')).sections.map(section=>({section:section.fields[0].key,reviewed:true,notes:''}));
+  checklist[6]={...checklist[6],reviewed:false,notes:'Logo outstanding'};
+  const saveReview=(version,status)=>({step:'intake_review',submission_id:sub.id,checklist,version,status,owner_id:f.owner.user.id});
+  await f.admin(root+'/milestones',saveReview(0,'working'),'PUT');
+  await f.admin(root+'/milestones',saveReview(1,'done'),'PUT',400);
+  await f.admin(root+'/milestones',{step:'kickoff',status:'done',version:0},'PUT');
+  assert.equal(clientRow(await board('onboarding')).percent,50);
+  checklist[6].reviewed=true;
+  await f.admin(root+'/milestones',saveReview(1,'done'),'PUT');
+  await intake(answers);assert.deepEqual((await f.admin(root+'/intake-review')).checklist,[]);
+  const historical=(await f.admin(root+'/submissions/'+sub.id)).submission;
+  assert.equal(historical.review.length,9);assert.equal(historical.review[6].notes,'Logo outstanding');
+  await f.admin(root+'/milestones',saveReview(3,'done'),'PUT',409);
+  const workspace=await f.admin(root+'/workspace'),n=workspace.connections.find(n=>n.company==='Restaurant Group');
+  assert.equal(n.email,'target@example.test');assert(!workspace.people.some(person=>person.email===n.email));
+  const track=(kind,day,fields={})=>({key:n.key,kind,occurred_at:day+'T17:00:00Z',source_key:'entry-'+kind,...fields});
+  const sent=track('sent','2026-12-07',{solutions_copied:true,next_action:'Check for a reply'});
+  assert.deepEqual(await f.admin(root+'/introductions/activity',sent),await f.admin(root+'/introductions/activity',sent));
+  assert((await board('follow-ups')).targets.find(t=>t.key===n.key).unanswered);
+  await f.admin(root+'/introductions/activity',track('opened','2026-12-08'));
+  await f.admin(root+'/introductions/activity',track('handoff','2026-12-09',{recipient:'Marketing Director',recipient_title:'CMO',internal_notes:'Confidential call notes',next_action:'Send the pilot brief'}));
+  await f.admin(root+'/introductions/activity',track('note','2026-12-10',{notes:'Staff only note',reportable:false}));
+  const result=(await board('introductions')).targets.find(t=>t.key===n.key);assert(!result.unanswered);assert.equal(result.next_action,'Send the pilot brief');
+  const later=(await f.admin(root+'/workspace')).connections.find(t=>t.key===n.key);assert(later.open_confirmed);assert.equal(later.events.length,4);
+  assert((await f.admin(root+'/timeline')).items.some(i=>i.title==='Intake form opened'));
+  const work={kind:'social',status:'done',title:'Published launch video',notes:'240 views',audience:'client',occurred_day:'2026-12-10'};
+  await f.admin(pipeline+'/work',work);
+  await f.admin(pipeline+'/work',{...work,kind:'press',title:'Conference panel confirmed'});
+  const week=clientRow(await board('weekly-report'));
+  assert.equal(week.activity.weekly_intros.length,3);assert.equal(week.activity.weekly_social.length,1);assert.equal(week.activity.weekly_press.length,1);
+  assert.deepEqual(clientRow(await board('weekly-report','2026-12-15')).activity.weekly_intros,[]);
+  const report=await f.admin(root+'/weekly-update?start_day=2026-12-07');
+  assert.match(report.body,/Marketing Director/);assert.match(report.body,/240 views/);assert.match(report.body,/Conference panel confirmed/);
+  assert.doesNotMatch(report.body,/Confidential call notes|Staff only note/);
+  const isolated=await f.tokenFor(await f.addClient('Separate client'));
+  assert.equal((await f.call(isolated,'record_introduction_activity',{...sent,client_id:cid})).status,404);
 });

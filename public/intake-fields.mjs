@@ -21,6 +21,7 @@ export const sections = [
   { title: '3. Priority Targets', description:'Top 10 to 20 companies you’d most like to engage, including existing relationships or contacts.', fields: [
     { key: 'priority_targets', label: 'Priority targets', add: 'Add target', rows: [
       { key: 'company', label: 'Company', max: 180 }, { key: 'contact', label: 'Person', max: 150 },
+      { key: 'title', label:'Contact title', max:150 }, { key:'email', label:'Contact email', type:'email', max:254 },
       { key: 'link', label: 'List link', type: 'url', max: 600 }, { key: 'notes', label: 'Reason or priority', max: 600 },
     ] },
   ] },
@@ -33,7 +34,7 @@ export const sections = [
   ] },
   { title: '5. Strategic & Channel Partnerships', description:'Existing relationships, referral partners, distribution channels and priority partnership opportunities, if applicable.', fields: [
     { key: 'partnerships', label: 'Strategic and channel partnerships', add: 'Add partner', rows: [
-      { key: 'company', label: 'Partner', max: 180 }, { key: 'contact', label: 'Partner contact', max: 150 }, { key: 'relationship', label: 'Relationship', max: 200 },
+      { key: 'company', label: 'Partner', max: 180 }, { key: 'contact', label: 'Partner contact', max: 150 }, { key:'title', label:'Partner contact title', max:150 }, { key:'email', label:'Partner email', type:'email', max:254 }, { key: 'relationship', label: 'Relationship', max: 200 },
       { key: 'link', label: 'Link', type: 'url', max: 600 }, { key: 'notes', label: 'Notes', max: 600 },
     ] },
   ] },

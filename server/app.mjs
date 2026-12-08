@@ -29,6 +29,8 @@ const assets = new Map(Object.entries({
   '/workspace.mjs': ['workspace.mjs', 'text/javascript; charset=utf-8'],
   '/business-lines.mjs': ['business-lines.mjs', 'text/javascript; charset=utf-8'],
   '/pipeline-editor.mjs': ['pipeline-editor.mjs','text/javascript; charset=utf-8'],
+  '/sca-fields.mjs': ['sca-fields.mjs','text/javascript; charset=utf-8'],
+  '/sca-ui.mjs': ['sca-ui.mjs','text/javascript; charset=utf-8'],
   '/sales-summary.mjs': ['sales-summary.mjs','text/javascript; charset=utf-8'],
   '/project-views.mjs': ['project-views.mjs','text/javascript; charset=utf-8'],
   '/studio.css': ['studio.css','text/css; charset=utf-8'],
@@ -292,6 +294,7 @@ export function createApp(store, config) {
           && config.serverless && config.mail?.resendKey && mailReady(config)) {
           try {
             await drainMail(store, config, undefined, fetch, 2, response?.dispatch_id);
+            if(response?.status==='queued' && response.dispatch_id) response.status=store.get('SELECT status FROM dispatches WHERE id=?',response.dispatch_id).status;
             if (response?.delivery === 'queued' && response.dispatch_id)
               response.delivery = store.get('SELECT status FROM dispatches WHERE id=?', response.dispatch_id).status;
           }

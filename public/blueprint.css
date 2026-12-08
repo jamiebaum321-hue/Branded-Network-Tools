@@ -299,3 +299,31 @@ dialog::backdrop { background: #10253d65; }
   .project-lead { gap: 8px; }
   .auth-art .orbitart { transform: translate(-50%,-50%) scale(.72); }
 }
+
+/* Solutions delivery boards, intake review and flexible SCA terms. */
+.review-section, .sca-fee-row {
+  min-width: 0; margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 6px;
+  display: grid; gap: 8px;
+}
+.review-section legend, .sca-fee-row legend { font-weight: 600; padding: 0 5px; }
+.review-section small, .tracking-panel small, .intro-history small { color: var(--muted); }
+.sca-fees { display: grid; gap: 12px; }
+.sca-fee-row .button { justify-self: start; }
+.sca-rule-list, .tracking-panel ul { padding-left: 20px; }
+.tracking-panel { margin-top: 20px; min-width: 0; display: grid; gap: 14px; }
+.tracking-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.tracking-filters a { padding: 5px 9px; border: 1px solid var(--line); border-radius: 4px; }
+.tracking-filters [aria-current=page] { background: #163453; color: white; }
+.tracking-table { overflow-x: auto; max-width: 100%; }
+.tracking-table table { width: 100%; border-collapse: collapse; text-align: left; }
+.tracking-table th, .tracking-table td { padding: 9px 10px; vertical-align: top; border-bottom: 1px solid var(--line); }
+.tracking-table td { min-width: 8rem; overflow-wrap: anywhere; }
+.tracking-table th { font-size: .78rem; background: #edf2f6; }
+.tracking-table small { display: block; }
+.intro-history { margin-top: 14px; }
+.project-grid td > .button { margin-top: 4px; font-size: .73rem; }
+.project-client a + small, .project-client .progress-value + a { display: block; }
+.project-client .progress-value + a { margin-top: 5px; font-size: .73rem; }
+.weekly-example { padding: 14px 18px; margin-block: 12px; }
+.weekly-example h4 { margin: 12px 0 4px; }
+[data-event-field][hidden], [data-stage-terms][hidden] { display: none; }

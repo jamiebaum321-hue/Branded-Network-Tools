@@ -3,7 +3,7 @@ import { btn, emptyState, field, formatDate, h, hero, hidden, icon, initials, li
 import { lines, stages } from './business-lines.mjs';
 import { clientForm } from './views.mjs';
 import { overview, profileView, reportsView, workView } from './workspace.mjs';
-import { departments, groups, healthStates, relationshipStages } from './solution-model.mjs';
+import { departments, groups, healthStates, introKinds, introOrigins, relationshipStages } from './solution-model.mjs';
 
 const choices = (values) => Object.entries(values).map(([id,name])=>({id,name}));
 const primary = (label) => btn(label,{type:'submit',kind:'primary'});
@@ -35,8 +35,8 @@ function mapView(data,query) {
         const children=visible.filter((node)=>node.category===key);
         return `<section class="map-branch"><header><h2>${h(label)}</h2><span>${children.length}</span></header>
           ${children.map((node)=>`<button type="button" class="map-node" data-action="sol-connection" data-key="${h(node.key)}"><span class="node-title">${h(node.company || node.person)}${icon('chevron')}</span>
-          ${node.company && node.person?`<span>${h(node.person)}</span>`:''}<span class="node-state"><i class="health-dot health-${h(node.health)}"></i>${h(healthStates[node.health])} · ${h(relationshipStages[node.stage])}</span>
-          ${node.next_action?`<small>${h(node.next_action)}</small>`:''}</button>`).join('') || '<p class="map-empty">No matching connections</p>'}</section>`;
+          ${node.company && (node.contact_name||node.person)?`<span>${h(node.contact_name||node.person)}${node.title?' · '+h(node.title):''}</span>`:''}<span class="node-state"><i class="health-dot health-${h(node.health)}"></i>${h(healthStates[node.health])} · ${h(relationshipStages[node.stage])}</span>
+          ${node.unanswered?'<small>Awaiting reply</small>':''}${node.next_action?`<small>${h(node.next_action)}</small>`:''}</button>`).join('') || '<p class="map-empty">No matching connections</p>'}</section>`;
       }).join('')}</div></section>`;
 }
 
@@ -56,7 +56,7 @@ function notesView(feed,client,zone,detail,owners) {
   return `<div class="section-toolbar"><h2>Notes &amp; activity</h2>${action('Add note','sol-note','','draft')}</div>${detail?`<details class="panel feed-composer"><summary>Record activity</summary>${workView(detail,owners,zone,true)}</details>`:''}
     <div class="client-feed">${feed.items.map(item=>{
       const title=item.kind==='submission'?'Intake submitted · Version '+item.version:item.title;
-      const glyph={submission:'intake',note:'draft',work:'flag',activity:'history',milestone:'check'}[item.kind];
+      const glyph={submission:'intake',note:'draft',work:'flag',activity:'history',milestone:'check',intake:'intake',introduction:'network'}[item.kind];
       return `<article class="feed-entry"><span class="feed-icon">${icon(glyph)}</span><div><small>${h(item.author)} · <time datetime="${h(item.at)}">${h(formatDate(item.at,zone))}</time></small>
         <h3>${h(title)}</h3>${item.body?`<p class="multiline">${h(item.body)}</p>`:''}${item.detail?`<small>${h(item.detail)}</small>`:''}
         ${item.kind==='submission'?link('/clients/'+client+'/submissions/'+item.id,item.version>1?'View submission and changes':'View submission','history'):''}
@@ -81,7 +81,7 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
   const projects=projectController({api,getUser,showDialog,render,navigate,notify});
   const currentClient=()=>location.pathname.split('/')[2];
   const close=()=>document.querySelector('#dialog').close();
-  const latest=async()=>api('/api/clients/'+encodeURIComponent(currentClient())+'/workspace');
+  const latest=async(client=currentClient())=>api('/api/clients/'+encodeURIComponent(client)+'/workspace');
   const saved=async(message)=>{close();await render();notify(message);};
   const members=async(client)=>(await api('/api/clients/'+client)).owners;
   const readProject=(client,month)=>api('/api/clients/'+encodeURIComponent(client)+'/project'+(month?'?month='+encodeURIComponent(month):''));
@@ -92,7 +92,7 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
   }
   async function client(info,ctx,query,zone) {
     const c=info.client;
-    const tabs={intake:'Client intake',map:'Introduction map',people:'Client group',notes:'Notes & activity',reports:'Weekly updates',account:'Engagement'};
+    const tabs={intake:'Client intake',map:'Introduction map',people:'Client group',notes:'Notes & activity',reports:'Weekly updates',account:'SCA'};
     const requested=query.get('tab'),tab=['activity','history'].includes(requested)?'notes':Object.hasOwn(tabs,requested)?requested:'intake';
     const selected=info.engagements.find(e=>e.id===query.get('engagement'))?.id || info.engagement_id;
     const range=new URLSearchParams();
@@ -119,12 +119,12 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
       map:()=>mapView(data,query),people:()=>peopleView(data),notes:()=>notesView(feed,c.id,zone,detail,owners),
       intake:()=>`${complete?'':intakeActions}${detail?profileView({...detail,files}):''}${complete?intakeActions:''}`,
       reports:()=>reportsView(weekly,c.id),
-      account:()=>`${engagements}${detail?`<div class="actions">${action('Edit engagement','ws-edit','','edit')}
-        ${!lines.solutions.delivery.includes(detail.deal.stage)?link('/work/solutions/'+detail.deal.id,'Open in pipeline','board'):
+      account:()=>`${engagements}${detail?`<div class="actions">${action('Edit SCA and billing','ws-edit','','edit')}
+        ${detail.deal.stage==='unassigned'?action('Record existing agreement','ws-history'):!lines.solutions.delivery.includes(detail.deal.stage)?link('/work/solutions/'+detail.deal.id,'Open in pipeline','board'):
           !detail.deal.signed_at?action('Record existing agreement','ws-history'):''}</div>${overview(detail,owners,getUser(),zone)}`:''}
         ${getUser().role==='admin'?panel('Client access',clientForm(ctx,info)):''}`,
     };
-    return `<section data-engagement-context="${h(selected||'')}">${link('/clients','All clients','back','back-link')}
+    return `<section data-engagement-context="${h(selected||'')}">${link('/clients','Client Portal','back','back-link')}
       ${hero(c.name,'Solutions client · '+c.owner_name,{extra:'client-head',eyebrow:'Client profile',
         identity:logo?`<img class="client-logo" src="/api/files/${h(logo.id)}?preview=1" alt="${h(c.name)} logo">`: '',
         actions:btn('New engagement',{action:'ws-new',glyph:'plus',kind:'primary',data:`data-client="${h(c.id)}"`})})}
@@ -140,6 +140,31 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
         `<p>${ready==='1'?'Your workspace will email the intake link to this recipient.':'Your email app will open a draft with the intake link for '+h(company)+'.'}</p>`+
         primary(ready==='1'?'Send intake email':'Open email draft')));
     },
+    'intro-log':async b=>{
+      const c=b.dataset.client||currentClient(), n=(await latest(c)).connections.find(r=>r.key===b.dataset.key);
+      if(!n) throw new Error('Reopen the target to log activity.');
+      const day=new Date(),local=new Date(day.getTime()-day.getTimezoneOffset()*60000).toISOString().slice(0,16);
+      showDialog('Log introduction activity',form('intro-log',hidden('client',c)+hidden('key',n.key)+hidden('source_key',crypto.randomUUID())+
+        '<h3>'+h([n.company,n.contact_name||n.person].filter(Boolean).join(' · '))+'</h3>'+
+        select('What happened?','kind',choices(introKinds),'sent')+field('Activity time','occurred_at',local,{type:'datetime-local',required:true})+
+        '<label class="check" data-event-field="mail"><input type="checkbox" name="solutions_copied"> Shared Solutions mailbox was copied</label>'+
+        '<fieldset class="review-section" data-event-field="handoff" hidden><legend>Referred contact</legend>'+field('Name','recipient','',{max:150})+
+        field('Title','recipient_title','',{max:150})+field('Email','recipient_email','',{type:'email',max:254})+'</fieldset>'+
+        '<div data-event-field="meeting" hidden>'+field('Meeting time','meeting_at','',{type:'datetime-local'})+'</div>'+
+        field('Update or outcome','notes','',{type:'textarea',max:8000})+field('Next action','next_action','',{max:400})+
+        field('Follow-up due','due','',{type:'date'})+'<label class="check"><input type="checkbox" name="reportable" checked> Include this update in the client’s weekly report</label>'+
+        '<details class="ws-fold"><summary>Internal notes or call transcript</summary>'+field('Internal notes','internal_notes','',{type:'textarea',max:8000})+'</details>'+primary('Save activity')));
+    },
+    'weekly-log':b=>{
+      const {client,deal,step,week}=b.dataset;
+      const now=new Intl.DateTimeFormat('en-CA',{timeZone:getZone(),year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+      const end=new Date(Date.parse(week)+6*86400000).toISOString().slice(0,10);
+      showDialog(step==='weekly_social'?'Record social media activity':'Record press activity',form('weekly-log',hidden('deal',deal)+hidden('client',client)+hidden('source_key',crypto.randomUUID())+
+        select('Activity type','kind',choices(step==='weekly_social'?{social:'Social media post or video'}:{newsletter:'Newsletter mention',press:'Press coverage or release',conference:'Conference'}))+
+        '<label class="field"><span>Activity date</span><input required type="date" name="occurred_day" min="'+week+'" max="'+end+'" value="'+(now>=week&&now<=end?now:week)+'"></label>'+
+        field('Title or placement','title','',{required:true,max:400})+field('Results, impressions or views','notes','',{type:'textarea',max:5000})+
+        field('Source link','external_ref','',{type:'url',max:1200})+primary('Record activity')));
+    },
     'sol-connection':async(b)=>{
       const data=await latest(), c=data.client.id, n=b.dataset.key?data.connections.find((v)=>v.key===b.dataset.key):{};
       if(!n) throw new Error('This connection has changed. Refresh the map.');
@@ -148,10 +173,20 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
         field('Company','company','',{max:180})+field('Person','person','',{max:150});
       const evidence=(n.sources||[]).map((v)=>`<li>${sourceLink(c,v)}${v.detail?`<p>${h(v.detail)}</p>`:''}${v.link?outboundLink(v.link):''}</li>`).join('');
       showDialog(n.key?'Connection details':'Add connection',form('sol-connection',hidden('version',n.version||0)+identity+
+        (n.key?field('Contact name','contact_name',n.contact_name||n.person,{max:150}):'')+
+        field('Contact title','title',n.title,{max:150})+field('Contact email','email',n.email,{type:'email',max:254})+
+        select('Connection source','origin',choices(introOrigins),n.origin||(!n.key?'network':''),'From linked sources')+
         select('Map branch','category',choices(groups),n.category||'priority')+select('Relationship health','health',choices(healthStates),n.health||'unrated')+
         select('Introduction status','stage',choices(relationshipStages),n.stage||'identified')+select('Relationship owner','owner_id',who,n.owner_id,'Unassigned')+
         field('Next action','next_action',n.next_action,{max:400})+field('Follow-up date','due',n.due,{type:'date'})+
         field('Connection notes','notes',n.notes,{type:'textarea',max:4000})+primary('Save connection'))+
+        (n.key?`<section class="panel intro-history"><div class="section-toolbar"><h3>Introduction history</h3>${action('Log activity','intro-log',`data-key="${h(n.key)}" data-client="${h(c)}"`,'plus')}</div>
+          <small>${n.open_confirmed?'Email open confirmed':n.open_signal==='unopened'?'No open observed':'Email open unknown'}${n.unanswered?' · Awaiting reply':''}</small>
+          ${(n.events||[]).map(e=>`<article class="ws-entry"><strong>${h(introKinds[e.kind]||e.kind)}</strong><small>${h(formatDate(e.occurred_at,getZone()))} · ${h(e.author)}${e.solutions_copied?' · Solutions copied':''}</small>
+          ${[e.recipient,e.recipient_title,e.recipient_email].some(Boolean)?'<p>Referred to '+h([e.recipient,e.recipient_title,e.recipient_email].filter(Boolean).join(' · '))+'</p>':''}
+          ${e.meeting_at?'<p>Call '+h(formatDate(e.meeting_at,getZone()))+'</p>':''}${e.notes?'<p class="multiline">'+h(e.notes)+'</p>':''}
+          ${e.internal_notes?'<details><summary>Internal notes</summary><p class="multiline">'+h(e.internal_notes)+'</p></details>':''}
+          ${e.next_action||e.due?'<small>'+h([e.next_action,e.due].filter(Boolean).join(' · '))+'</small>':''}</article>`).join('')||'<p>No activity recorded yet.</p>'}</section>`:'')+
         (evidence?`<section class="evidence"><h3>Sources</h3><ul>${evidence}</ul></section>`:''));
     },
     'sol-person':async(b)=>{
@@ -172,18 +207,36 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
         field('Agreed deliverables','deliverables',p.deliverables,{type:'textarea',max:8000})+primary('Save project brief')));
     },
     'sol-disposition':()=>{
-      const available=board.deals.filter((d)=>!d.signed_at && !lines.solutions.delivery.includes(d.stage));
-      showDialog('Opportunity disposition',form('sol-disposition',select('Opportunity','deal',available.map((d)=>({id:d.id,name:d.company+' · '+d.title})))+
-        select('Disposition','stage',[{id:'cold',name:'Nurture'},{id:'dead',name:'Closed lost'},{id:'outreach',name:'Resume outreach'}])+
+      const available=board.deals.filter((d)=>d.stage!=='unassigned' && !d.signed_at && !lines.solutions.delivery.includes(d.stage));
+      showDialog('Update opportunity status',form('sol-disposition',select('Opportunity','deal',available.map((d)=>({id:d.id,name:d.company+' · '+d.title})))+
+        select('Opportunity status','stage',[{id:'cold',name:'Nurture'},{id:'dead',name:'Closed lost'},{id:'outreach',name:'Resume initial contact'}])+
         field('Revisit date','due','',{type:'date'})+field('Outcome','outcome','',{max:300})+primary('Save disposition')));
     },
   };
+  document.addEventListener('change',e=>{
+    if(!e.target.matches('[data-form="intro-log"] [name="kind"]')) return;
+    const kind=e.target.value, f=e.target.form;
+    for(const [key,show] of Object.entries({mail:['sent','followup'].includes(kind),handoff:kind==='handoff',meeting:['scheduled','missed','meeting'].includes(kind)})) {
+      const group=f.querySelector('[data-event-field="'+key+'"]');group.hidden=!show;
+      for(const input of group.querySelectorAll('input')) input.disabled=!show;
+    }
+  });
   const forms={...projects.forms,
+    'intro-log':async(f,v)=>{
+      const {client,...d}=Object.fromEntries(v);d.occurred_at=new Date(d.occurred_at).toISOString();
+      if(d.meeting_at) d.meeting_at=new Date(d.meeting_at).toISOString();
+      d.solutions_copied=v.has('solutions_copied');d.reportable=v.has('reportable');
+      await api('/api/clients/'+encodeURIComponent(client)+'/introductions/activity','POST',d);await saved('Introduction activity recorded.');
+    },
+    'weekly-log':async(f,v)=>{
+      const {deal,client,...d}=Object.fromEntries(v);
+      await api('/api/engagements/'+encodeURIComponent(deal)+'/work','POST',{...d,status:'done',audience:'client'});await saved('Weekly activity recorded.');
+    },
     'sol-intake-draft':async(f,v)=>{
       const path='/api/clients/'+encodeURIComponent(v.get('client'))+'/form-link';
       if(v.get('ready')==='1'){
         const result=await api(path+'/email','POST',{recipient:v.get('email'),request_id:v.get('request_id')});
-        await saved(result.status==='queued'?'Intake email queued.':'Intake email status: '+result.status);
+        await saved(result.status==='accepted'?'Intake email sent.':result.status==='queued'?'Intake email queued.':'Intake email status: '+result.status);
         return;
       }
       const {path:intake}=await api(path,'POST');
@@ -198,6 +251,10 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
     forms[name]=async(f,values)=>{
       const d=Object.fromEntries(values), client=d.client || currentClient();
       delete d.client;
+      if(name==='sol-step' && d.submission_id) {
+        d.checklist=[...f.querySelectorAll('[data-review]')].map(row=>({section:row.dataset.review,reviewed:row.querySelector('[name="reviewed"]').checked,notes:row.querySelector('[name="section_notes"]').value}));
+        delete d.reviewed;delete d.section_notes;
+      }
       if('version' in d) d.version=Number(d.version);
       await api('/api/clients/'+client+'/'+resource,method,d);
       await saved({connections:'Connection saved.',people:'Contact saved.',notes:'Note saved.',milestones:'Milestone saved.',project:'Project brief saved.'}[resource]);

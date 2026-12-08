@@ -3,14 +3,16 @@ import { midnight } from './dashboard.mjs';
 import { primaryEngagement } from './client-links.mjs';
 import { reportEvidence } from './delivery.mjs';
 import { todayKey, day } from './engagements.mjs';
+import { projectWeek } from './solution-projects.mjs';
 import { sendFile } from './files.mjs';
 import { weeklyReportFile } from './pdf.mjs';
 import { milestoneStates, relationshipStages, healthStates } from '../public/solution-model.mjs';
 
 function weeklyPreview(s,actor,client,query,zone) {
   const c=clientFor(s,actor,client);
-  const end=day(query.get('end_day')||todayKey(zone));
-  const start=day(query.get('start_day')||new Date(Date.parse(end)-6*86400000).toISOString().slice(0,10));
+  const selectedEnd=query.get('end_day');
+  const start=day(query.get('start_day')||(selectedEnd?new Date(Date.parse(day(selectedEnd))-6*86400000).toISOString().slice(0,10):projectWeek(todayKey(zone))));
+  const end=day(selectedEnd||new Date(Date.parse(start)+6*86400000).toISOString().slice(0,10));
   const engagement=s.get(`SELECT (${primaryEngagement}) id FROM clients c WHERE c.id=?`,client).id;
   const evidence=reportEvidence(s,actor,engagement,{start_day:start,end_day:end},zone,true);
   const from=new Date(midnight(start,zone)).toISOString(),until=new Date(midnight(end,zone,1)).toISOString();
@@ -18,7 +20,7 @@ function weeklyPreview(s,actor,client,query,zone) {
   const notes=s.all('SELECT author,body FROM client_notes WHERE client_id=? AND created_at>=? AND created_at<? ORDER BY created_at,id',...window)
     .map(r=>r.author+' · '+r.body);
   const milestones=s.all(`SELECT p.name project,t.name,m.status,m.notes,m.due FROM project_steps m JOIN delivery_stages t ON t.id=m.step
-    JOIN delivery_projects p ON p.id=t.project_id WHERE m.client_id=? AND m.updated_at>=? AND m.updated_at<? ORDER BY m.updated_at,t.id`,...window)
+    JOIN delivery_projects p ON p.id=t.project_id WHERE m.client_id=? AND ((t.cadence='week' AND m.period BETWEEN ? AND ?) OR (t.cadence<>'week' AND m.updated_at>=? AND m.updated_at<?)) AND m.step NOT IN ('weekly_intros','weekly_social','weekly_press') ORDER BY m.updated_at,t.id`,client,projectWeek(start),end,from,until)
     .map(r=>[r.project,r.name,milestoneStates[r.status],r.notes,r.due && 'Due '+r.due].filter(Boolean).join(' · '));
   const changes=s.all(`SELECT e.title deal,w.title FROM work_items w JOIN engagements e ON e.id=w.engagement_id
     WHERE e.client_id=? AND w.recorded_at>=? AND w.recorded_at<? AND w.kind='note' AND instr(w.title,' → ')>0 ORDER BY w.recorded_at,w.id`,...window)
@@ -28,18 +30,24 @@ function weeklyPreview(s,actor,client,query,zone) {
   const files=s.all(`SELECT f.name,f.purpose FROM attachments f LEFT JOIN engagements e ON e.id=f.engagement_id
     WHERE (e.client_id=? OR (f.client_id=? AND f.submission_id IS NOT NULL)) AND f.created_at>=? AND f.created_at<? ORDER BY f.created_at,f.id`,client,...window)
     .map(r=>r.name+' · '+r.purpose);
-  const connections=s.all(`SELECT n.company,n.person,n.health,n.stage,n.next_action FROM client_connections n
-    WHERE n.client_id=? AND EXISTS(SELECT 1 FROM audit_log a WHERE a.client_id=n.client_id AND a.entity_id=n.node_key
-    AND a.action='connection.saved' AND a.at>=? AND a.at<?) ORDER BY n.company,n.person`,...window)
-    .map(r=>[r.company,r.person,healthStates[r.health],relationshipStages[r.stage],r.next_action].filter(Boolean).join(' · '));
+  const connections=new Map();
+  for(const entry of s.all(`SELECT a.entity_id,a.details,n.company,n.person FROM audit_log a JOIN client_connections n ON n.client_id=a.client_id AND n.node_key=a.entity_id
+    WHERE a.action='connection.saved' AND a.client_id=? AND a.at>=? AND a.at<? ORDER BY a.at,a.seq`,...window)) {
+    const d=JSON.parse(entry.details),label=[d.company||entry.company,d.person??entry.person].filter(Boolean).join(' · ');
+    connections.set(entry.entity_id,[label,d.health?healthStates[d.health]:'Connection updated',relationshipStages[d.stage],d.next_action].filter(Boolean).join(' · '));
+  }
   const brief=s.get(`SELECT b.goals,b.deliverables,(SELECT json_extract(answers,'$.priorities') FROM submissions WHERE client_id=c.id
     AND submitted_at<? ORDER BY version DESC LIMIT 1) priorities FROM clients c LEFT JOIN project_briefs b ON b.client_id=c.id WHERE c.id=?`,until,client);
   const priorities=[brief.goals || brief.priorities,brief.deliverables && 'Deliverables · '+brief.deliverables].filter(Boolean);
   const contactNotes=s.all(`SELECT a.body,p.company,p.person FROM activity a JOIN cards p ON p.id=a.card_id
     WHERE a.client_id=? AND a.occurred_at>=? AND a.occurred_at<? AND a.kind='note' ORDER BY a.occurred_at,a.seq`,...window)
     .map(r=>[r.company,r.person,r.body].filter(Boolean).join(' · '));
-  const sections=[['Goals and deliverables',priorities],['Completed and outcomes',evidence.completed],['Outstanding work',evidence.outstanding],
-    ['Introductions and next steps',evidence.introductions],['Connection updates',connections],['Project milestones',milestones],
+  const focus=[['Introductions','weekly_intros'],['Social media activity','weekly_social'],['Press activity','weekly_press']];
+  const weekNotes=s.all(`SELECT step,period,notes FROM project_steps WHERE client_id=? AND period BETWEEN ? AND ? AND notes<>'' AND step IN ('weekly_intros','weekly_social','weekly_press') ORDER BY period`,
+    client,projectWeek(start),end);
+  const sections=[...focus.map(([label,key])=>[label,[...evidence.activity[key],...weekNotes.filter(n=>n.step===key).map(n=>'Week of '+n.period+' · '+n.notes)]]),
+    ['Goals and deliverables',priorities],['Completed and outcomes',evidence.otherCompleted],['Outstanding work',evidence.outstanding],
+    ['Introductions and next steps',evidence.introductions],['Connection updates',[...connections.values()]],['Project milestones',milestones],
     ['Client notes',[...notes,...contactNotes]],['Intake and files',[...intake,...files]],['Pipeline changes',changes]];
   const body=[c.name+' · Weekly update',start+' to '+end,...sections.map(([title,rows])=>title+'\n'+(rows.length?rows.map(v=>'• '+v).join('\n'):'No items recorded.'))].join('\n\n');
   return {client:c.name,start_day:start,end_day:end,sections:sections.map(([title,items])=>({title,items})),body,revision:digest(body)};

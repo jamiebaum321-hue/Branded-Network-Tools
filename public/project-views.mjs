@@ -1,4 +1,7 @@
 import { btn, emptyState, field, h, hero, hidden, icon, initials, link, metricStrip, select } from './ui.mjs';
+import { submittedAnswer } from './views.mjs';
+import { sections } from './intake-fields.mjs';
+import { introKinds, relationshipStages } from './solution-model.mjs';
 import { lines } from './business-lines.mjs';
 import { milestoneStates, projectIcons } from './solution-model.mjs';
 
@@ -22,21 +25,49 @@ function projectMenu(p) {
 }
 function libraryView(result,sales) {
   const total=result.projects.reduce((v,p)=>v+p.total,0),done=result.projects.reduce((v,p)=>v+p.done,0);
-  const open=sales.deals.filter(d=>!d.signed_at && !lines.solutions.delivery.includes(d.stage)),paused=open.filter(d=>['cold','dead'].includes(d.stage));
+  const share=count=>(total?Math.round(100*count/total):0)+'%';
+  const open=sales.deals.filter(d=>d.stage!=='unassigned' && !d.signed_at && !lines.solutions.delivery.includes(d.stage)),paused=open.filter(d=>['cold','dead'].includes(d.stage));
   return `${hero('Project management','Track client delivery, milestones and recurring work.')}
+    ${metricStrip([['Clients',result.totals.clients],['Milestones done',done+' / '+total],['In progress',share(result.totals.working),result.totals.working+' of '+total+' milestones'],['Waiting',share(result.totals.waiting),result.totals.waiting+' of '+total+' milestones']],'Portfolio totals')}
     <div class="board-heading library-heading"><div><h2>Projects</h2>${percent(total?Math.round(100*done/total):0,'Overall project completion')}</div>
     <div class="actions">${exportLink('',result.date)}${button('New project','project-new','plus','primary')}</div></div>
     <div class="project-library">${result.projects.map(p=>`<article class="project-wrap"><a class="project-tile tile-${Math.max(0,Object.keys(projectIcons).indexOf(p.icon))%4}" href="${boardUrl(p.id)}">
       <div class="tile-cover">${projectArt(p.icon)}</div>
       <div class="tile-body"><div class="tile-title"><h2>${h(p.name)}</h2>${icon('arrow')}</div>${p.description?`<p>${h(p.description)}</p>`:''}
       <small>${p.count} client${p.count===1?'':'s'} · ${p.stage_count} stages · ${frequencies[p.cadence]}</small>${percent(p.percent,p.name+' completion')}</div></a>${projectMenu(p)}</article>`).join('')}</div>
-    ${open.length?`<details class="panel project-dispositions"><summary>Opportunity dispositions</summary>${paused.map(d=>`<p>${h(d.company)} · ${d.stage==='cold'?'Nurture':'Closed lost'} · ${h(d.details.due||d.details.outcome||'')}</p>`).join('')}${button('Manage opportunity disposition','sol-disposition','edit')}</details>`:''}`;
+    ${paused.length?`<details class="panel project-dispositions"><summary>Paused and lost opportunities</summary>${paused.map(d=>`<p>${h(d.company)} · ${d.stage==='cold'?'Nurture':'Closed lost'} · ${h(d.details.due||d.details.outcome||'')}</p>`).join('')}${button('Update opportunity status','sol-disposition','edit')}</details>`:''}`;
 }
 function shift(result,p,cadence,delta) {
   const date=new Date((cadence==='week'?result.week:result.month+'-01')+'T12:00:00Z');
   if(cadence==='week') date.setUTCDate(date.getUTCDate()+7*delta);
   else date.setUTCMonth(date.getUTCMonth()+delta);
   return boardUrl(p.id,date.toISOString().slice(0,10));
+}
+function targetList(result,query) {
+  if(!result.targets) return '';
+  const follow=result.projects[0].id==='follow-ups',mode=query.get('targets') || (follow?'followup':'all');
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:result.time_zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const yesterday=new Date(Date.parse(today)-86400000).toISOString().slice(0,10);
+  const localDay=at=>new Intl.DateTimeFormat('en-CA',{timeZone:result.time_zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(at));
+  const sent=result.targets.flatMap(n=>n.sent.filter(e=>localDay(e.at)===yesterday).map(e=>({...e,target:n.company||n.person,client:n.client})));
+  const filters={all:'All targets',followup:'Needs follow-up',unanswered:'Awaiting reply'};
+  const nodes=result.targets.filter(n=>mode==='unanswered'?n.unanswered:mode==='followup'?n.needs_followup:true);
+  const header=follow?'Follow-up queue':'Introduction targets';
+  return `<section class="panel tracking-panel"><div class="section-toolbar"><h2>${header}</h2><nav class="tracking-filters" aria-label="Target filters">${Object.entries(filters).map(([k,v])=>`<a href="${boardUrl(result.projects[0].id,result.date)}&amp;targets=${k}" ${mode===k?'aria-current="page"':''}>${v}</a>`).join('')}</nav></div>
+    <details><summary>Introductions sent yesterday · ${sent.length}</summary>${sent.length?'<ul>'+sent.map(e=>'<li>'+h(e.author+' · '+e.client+' → '+e.target+(e.copied?' · Solutions copied':''))+'</li>').join('')+'</ul>':'<p>No introductions recorded for '+h(yesterday)+'.</p>'}</details>
+    ${nodes.length?`<div class="tracking-table"><table><thead><tr><th>Client</th><th>Target</th><th>Relationship owner</th><th>Latest activity</th><th>Next action</th><th></th></tr></thead><tbody>${nodes.map(n=>`<tr><td>${link('/clients/'+n.client_id+'?tab=map',n.client)}</td><td><strong>${h(n.company||n.person)}</strong><small>${h(n.company?n.person:'')}</small></td><td>${h(n.owner||'Unassigned')}</td><td>${h(introKinds[n.last_event]||relationshipStages[n.stage])}<small>${h(n.unanswered?'Awaiting reply':n.last_at?localDay(n.last_at):'')}</small></td><td>${h(n.next_action||'—')}<small>${h(n.due)}</small></td><td>${btn('Log activity',{action:'intro-log',data:`data-client="${h(n.client_id)}" data-key="${h(n.key)}"`})}</td></tr>`).join('')}</tbody></table></div>`:'<p>No matching targets. Open a client’s introduction map to add a connection.</p>'}</section>`;
+}
+function reviewControls(data,client) {
+  if(!data?.submission) return '<p>Awaiting a submitted intake. The review checklist will appear here when the client submits.</p>';
+  const sub=data.submission;
+  const reviewLink=(path,title)=>`<a class="text-link" href="${h(path)}" target="_blank" rel="noopener">${h(title)}</a>`;
+  return hidden('submission_id',sub.id)+`<div class="section-toolbar"><h3>Intake review · Version ${sub.version}</h3>${reviewLink('/clients/'+client+'/submissions/'+sub.id,'Open submission and files')}</div>`+
+    sections.map(section=>{
+      const key=section.fields[0].key,entry=data.checklist.find(r=>r.section===key);
+      const supplied=section.fields.filter(f=>Array.isArray(sub.answers[f.key])?sub.answers[f.key].length:sub.answers[f.key]);
+      return `<fieldset class="review-section" data-review="${h(key)}"><legend>${h(section.title)}</legend>${supplied.length?`<details><summary>View supplied answers (${supplied.length})</summary><dl>${supplied.map(f=>`<dt>${h(f.label)}</dt><dd>${submittedAnswer(f,sub.answers[f.key])}</dd>`).join('')}</dl></details>`:'<small>No answers supplied in this section.</small>'}
+        ${key==='billing_name'?reviewLink('/clients/'+client+'?tab=account','Review SCA and billing terms'):''}<label class="check"><input type="checkbox" name="reviewed" ${entry?.reviewed?'checked':''}>Reviewed</label>${field('Missing items or follow-up','section_notes',entry?.notes,{max:1000})}</fieldset>`;
+    }).join('');
 }
 function boardView(result,query) {
   const p=result.projects[0],active=p.rows.find(c=>c.id===query.get('client'));
@@ -49,12 +80,12 @@ function boardView(result,query) {
   const onboarding=p.id==='onboarding' && p.name==='Onboarding';
   const description=onboarding && p.description==='From signed agreement to an approved delivery plan.'?'Track each client from intake through kickoff.':p.description;
   const cell=(c,t)=>{
-    const v=c.steps[t.id]||{},state=v.status||'pending';
+    const v=c.steps[t.id]||{},state=v.status||'pending',entries=c.activity?.[t.id];
     return `<button class="step-cell state-${h(state)}" data-action="project-step" data-client="${h(c.id)}" data-step="${h(t.id)}" aria-label="${h([c.name,t.name,milestoneStates[state],v.notes].filter(Boolean).join(', '))}">
-      <span class="status-pill">${icon(state==='done'?'check':state==='pending'?'ring':'clock')}${milestoneStates[state]}</span>${v.notes?`<span class="cell-note" title="${h(v.notes)}">${h(v.notes)}</span>`:''}${v.due?`<small>Due ${h(v.due)}</small>`:''}</button>`;
+      <span class="status-pill">${icon(state==='done'?'check':state==='pending'?'ring':'clock')}${milestoneStates[state]}</span>${v.notes?`<span class="cell-note" title="${h(v.notes)}">${h(v.notes)}</span>`:''}${v.due?`<small>Due ${h(v.due)}</small>`:''}${entries?.length?`<small>${entries.length} recorded</small>`:''}</button>${t.id==='intake_sent'?btn('Send intake form',{action:'sol-intake-send',kind:'quiet',glyph:'mail',data:`data-id="${h(c.id)}" data-company="${h(c.name)}" data-recipient="${h(c.contact_email)}" data-ready="${result.intake_email_ready?1:0}"`}):''}`;
   };
   return `${hero(onboarding?'Client onboarding':p.name,description,{eyebrow:'Project management',parent:'/projects'})}
-    ${metricStrip([['Clients',p.rows.length],['Milestones done',counts.done+' / '+p.rows.length*p.stages.length],['In progress',counts.working],['Waiting',counts.waiting]],'Project totals')}
+    ${metricStrip([['Clients',p.rows.length],['Milestones done',counts.done+' / '+p.rows.length*p.stages.length],['In progress',(p.total?Math.round(100*counts.working/p.total):0)+'%',counts.working+' of '+p.total+' milestones'],['Waiting',(p.total?Math.round(100*counts.waiting/p.total):0)+'%',counts.waiting+' of '+p.total+' milestones']],'Project totals')}
     <div class="board-heading"><div><h2>Client milestones</h2><small>${p.stages.length} stages</small></div>
     <div class="actions">${p.manage&&!p.all_clients?button('Add clients','project-enroll','team'):''}${exportLink(p.id,result.date)}${p.manage?button('Add stage','project-stage','plus','primary'):''}${projectMenu(p)}</div></div>
     <div class="project-lead"><div><strong>Overall completion</strong>${percent(p.percent,p.name+' completion')}</div><span>${frequencies[cadence]} project</span></div>
@@ -63,11 +94,11 @@ function boardView(result,query) {
       <a href="${shift(result,p,cadence,1)}" aria-label="Next period">${icon('arrow')}</a></nav>`:''}
     <div class="project-layout${active?' with-sheet':''}"><section class="project-grid-wrap" tabindex="0" aria-label="Project milestones"><table class="project-grid">
     <thead><tr><th class="pinned">Client</th>${p.stages.map(t=>`<th class="phase-label" scope="col"><small>${h(t.phase)}</small>${h(t.name)}</th>`).join('')}</tr></thead><tbody>
-    ${p.rows.map(c=>`<tr><th scope="row" class="pinned"><div class="project-client"><span aria-hidden="true" class="bp-initials">${h(initials(c.name))}</span><div>${link(boardUrl(p.id,result.date,c.id),c.name)}<small>${h(c.owner)}</small>${percent(c.percent,c.name+' progress')}</div></div></th>
+    ${p.rows.map(c=>`<tr><th scope="row" class="pinned"><div class="project-client"><span aria-hidden="true" class="bp-initials">${h(initials(c.name))}</span><div>${link(boardUrl(p.id,result.date,c.id),c.name)}<small>${h(c.owner)}</small>${percent(c.percent,c.name+' progress')}${['introductions','follow-ups'].includes(p.id)?link('/clients/'+c.id+'?tab=map','Introduction map'):p.id==='weekly-report'?link('/clients/'+c.id+'?tab=reports&start_day='+result.week,'Weekly update'):''}</div></div></th>
       ${p.stages.map(t=>`<td>${cell(c,t)}</td>`).join('')}</tr>`).join('')}</tbody></table>${p.rows.length?'':emptyState('No clients in this project yet.')}</section>
     ${active?`<aside class="project-sheet panel stack"><div class="section-toolbar"><h2>${h(active.name)}</h2>${link(boardUrl(p.id,result.date),'Close','close')}</div>${percent(active.percent,'Client completion')}
       <h3>Growth goals</h3><p class="multiline">${h(active.goals||'Awaiting goals')}</p><h3>Agreed deliverables</h3><p class="multiline">${h(active.deliverables||'Awaiting deliverables')}</p>
-      <div class="actions">${btn('Edit project brief',{action:'sol-brief',data:`data-client="${h(active.id)}"`})}${link('/clients/'+active.id,'Open client','clients')}</div></aside>`:''}</div>`;
+      <div class="actions">${btn('Edit project brief',{action:'sol-brief',data:`data-client="${h(active.id)}"`})}${link('/clients/'+active.id,'Open client','clients')}</div></aside>`:''}</div>${targetList(result,query)}${result.archived?.length?`<details class="panel"><summary>Previous workflow milestones</summary><ul>${result.archived.map(m=>`<li><b>${h(m.client)}</b> · ${h(m.name)} · ${h(milestoneStates[m.status])}${m.notes?' · '+h(m.notes):''}</li>`).join('')}</ul></details>`:''}`;
 }
 const picker=(clients,selected=[])=>`<fieldset class="client-picks"><legend>Clients</legend>${clients.map(c=>`<label class="check"><input type="checkbox" name="clients" value="${h(c.id)}"${selected.includes(c.id)?' checked':''}>${h(c.name)}</label>`).join('')||'<p>No available clients.</p>'}</fieldset>`;
 const icons=selected=>`<fieldset class="project-icons"><legend>Project icon</legend><div>${Object.entries(projectIcons).map(([key,name])=>
@@ -123,9 +154,14 @@ export function projectController({api,getUser,showDialog,render,navigate,notify
     'project-step':async b=>{
       const c=board().rows.find(r=>r.id===b.dataset.client),t=board().stages.find(s=>s.id===b.dataset.step);
       const step=c.steps[t.id]||{}, owners=(await api('/api/clients/'+c.id)).owners;
+      const review=t.id==='intake_review'?await api('/api/clients/'+c.id+'/intake-review'):null;
+      const entries=c.activity?.[t.id];
       showDialog(t.name,form('sol-step',hidden('client',c.id)+hidden('step',t.id)+hidden('period',t.period)+hidden('version',step.version||0)+
         `<p>${h(c.name)}${t.period?' · '+h(t.period):''}</p>`+select('Status','status',choices(step.evidence?{done:'Done'}:milestoneStates),step.status||'pending')+
         select('Owner','owner_id',owners,step.owner_id||c.owner_id,'Unassigned')+field('Due date','due',step.due,{type:'date'})+
+        (review?reviewControls(review,c.id):'')+
+        (entries?`<div><h3>Recorded this week</h3>${entries.length?'<ul>'+entries.map(e=>'<li>'+h(e)+'</li>').join('')+'</ul>':'<p>No activity recorded for this week.</p>'}
+          ${t.id==='weekly_intros'?link('/clients/'+c.id+'?tab=map','Log an introduction','network'):btn('Record activity',{action:'weekly-log',data:`data-client="${h(c.id)}" data-deal="${h(c.engagement_id)}" data-step="${h(t.id)}" data-week="${h(t.period)}"`})}</div>`:'')+
         field('Milestone notes','notes',step.notes,{type:'textarea',max:5000})+submit('Save milestone')));
     },
   };

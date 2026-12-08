@@ -15,6 +15,8 @@ import {
 import { primaryEngagement } from './client-links.mjs';
 import { insertClient } from './clients.mjs';
 import { choice, email, int, list, num, object, str, validate } from './validation.mjs';
+import { scaSchema, checkSca } from './sca.mjs';
+import { ruleLabel } from '../public/sca-fields.mjs';
 import { salesColumns } from './sales-stages.mjs';
 import { billingStates, kinds, labels, lines, money, stages, statuses } from '../public/business-lines.mjs';
 
@@ -25,6 +27,8 @@ const detailFields = Object.fromEntries(Object.keys(labels).map((key) => [key, s
 Object.assign(detailFields, {
   ...Object.fromEntries(amounts.map((k) => [k, int(0, 100000000000000)])),
   fee_percent: num(0, 100),
+  direction: choice('','inbound','outbound'),
+  sca: scaSchema,
   fee_terms: str(2500, 0),
   package: str(4000, 0),
   pipeline_note: str(1000, 0),
@@ -257,7 +261,12 @@ export function addTargets(s, a, input) {
     return { added, skipped: targets.length - added };
   });
 }
-function validateDetails(data) {
+function validateDetails(data,line) {
+  if(data.sca) {
+    if(line!=='solutions') throw new AppError(400,'SCA terms belong to Solutions engagements.');
+    checkSca(data.sca);
+    if(data.sca.effective) day(data.sca.effective);
+  }
   for (const key of ['contact_email', 'billing_email', 'report_email'])
     if (data[key]) data[key] = email(data[key]);
   for (const key of ['agreement_url', 'source_url']) if (data[key]) httpLink(data[key]);
@@ -303,10 +312,10 @@ export function createDeal(s, a, line, input) {
   });
 }
 export function insertDeal(s,a,line,data,owner) {
-  const key=id(),at=iso(),stage=data.stage||'outreach',details=validateDetails(data.details||{});
+  const key=id(),at=iso(),stage=data.stage||'outreach',details=validateDetails(data.details||{},line);
   let client=data.client_id||null;
   if(line==='solutions') {
-    if(stage==='signed'||!s.get('SELECT 1 FROM solution_sales_stages WHERE id=?',stage)) throw new AppError(400,'Choose an open sales stage.');
+    if(['signed','dead'].includes(stage)||!s.get('SELECT 1 FROM solution_sales_stages WHERE id=?',stage)) throw new AppError(400,'Choose an open sales stage.');
     if(!client) client=insertClient(s,a,{name:data.company,owner_id:owner,member_ids:data.member_ids||[]},at,false).id;
   }
   s.run(`INSERT INTO engagements(id,company_id,line,owner_id,title,stage,client_id,details,created_at,updated_at)
@@ -341,6 +350,7 @@ function accounting(s, deal, kind, config) {
       .map((k) => labels[k] + ': ' + d[k]),
     ...amounts.filter((k) => d[k] !== undefined).map((k) => labels[k] + ': ' + money(d[k])),
     d.fee_percent !== undefined ? 'Success fee: ' + d.fee_percent + '%' : '',
+    ...(d.sca?.rules || []).map(ruleLabel),
     d.agreement_url ? 'Agreement: ' + d.agreement_url : '',
     !d.billing_email ? 'Accounts payable contact is outstanding.' : '',
     'Engagement: ' + new URL('/work/' + deal.line + '/' + deal.id, config.origin).href,
@@ -375,7 +385,7 @@ export const salesMoveSchema = object(
 export function moveSalesStage(s, a, input, config) {
   const { engagement_id: key, version, stage, ...details } = validate(salesMoveSchema, input);
   const e = engagement(s, a, key);
-  const open=e.line==='solutions'?salesColumns(s).filter(c=>c.id!=='signed').map(c=>c.id):lines[e.line].live;
+  const open=e.line==='solutions'?salesColumns(s).filter(c=>!['signed','dead'].includes(c.id)).map(c=>c.id):lines[e.line].live;
   if (![...open,'cold','dead'].includes(stage)) throw new AppError(400,'Choose an open sales stage or disposition.');
   if (e.signed_at || lines[e.line].delivery.includes(e.stage))
     throw new AppError(409, 'This engagement is already in delivery.');
@@ -395,7 +405,7 @@ function applyDealChange(s, a, key, input, config) {
       throw new AppError(400, 'Manage delivery milestones in Project management.');
     const columns=row.line==='solutions'?salesColumns(s):def.live.map(id=>({id,name:stages[id]}));
     const names={...stages,...Object.fromEntries(columns.map(c=>[c.id,c.name]))};
-    if (![...columns.map(c=>c.id), ...def.delivery, 'cold', 'dead'].includes(next))
+    if (!(row.stage==='unassigned' && next===row.stage) && ![...columns.map(c=>c.id), ...def.delivery, 'cold', 'dead'].includes(next))
       throw new AppError(400, 'Choose a stage from this workspace.');
     if (
       data.owner_id &&
@@ -403,16 +413,18 @@ function applyDealChange(s, a, key, input, config) {
       (a.role !== 'admin' || !workspaceAccounts(s, a, row.line).some((u) => u.id === data.owner_id))
     )
       throw new AppError(403, 'An admin must assign an eligible owner.');
-    const d = validateDetails({ ...row.details, ...data.details });
+    const d = validateDetails({ ...row.details, ...data.details },row.line);
     for (const field of data.clear || []) delete d[field];
     if (next === 'cold' && !d.due) throw new AppError(400, 'Set a date to revisit this opportunity.');
-    if (next === 'dead' && !d.outcome) throw new AppError(400, 'Record why this opportunity closed.');
+    if (next === 'dead' && row.line!=='solutions' && !d.outcome) throw new AppError(400, 'Record why this opportunity closed.');
     const won =
       !row.signed_at && !def.delivery.includes(row.stage) && def.delivery.includes(next);
+    if(won && row.line==='solutions' && [d.deal_value,d.monthly,d.project_fee].every(v=>v==null))
+      throw new AppError(400,'Enter the signed contract value in USD. Use 0 for an agreement without a guaranteed cash fee.');
     if (won && next !== 'signed')
       throw new AppError(400, 'Record the signed agreement before starting delivery.');
     if (
-      won &&
+      won && row.line!=='solutions' &&
       !d.agreement_url &&
       !s.get("SELECT id FROM attachments WHERE engagement_id=? AND purpose='agreement'", key)
     )
@@ -525,14 +537,12 @@ export function recordHistoricalAgreement(s, a, key, input, config) {
     throw new AppError(400, 'Choose a past or current signature date.');
   return s.tx(() => {
     const e = engagement(s, a, key);
-    if (e.signed_at || e.version !== d.version || !e.client_id || !lines.solutions.delivery.includes(e.stage))
+    if (e.line!=='solutions' || e.signed_at || e.version !== d.version || !e.client_id || ![...lines.solutions.delivery,'unassigned'].includes(e.stage))
       throw new AppError(409, 'Refresh the existing advisory client before recording its agreement.');
     const url = httpLink(d.agreement_url) || e.details.agreement_url || '';
-    if (!url && !s.get("SELECT 1 FROM attachments WHERE engagement_id=? AND purpose='agreement'", key))
-      throw new AppError(400, 'Attach the executed agreement or enter its link.');
     const details = { ...e.details, agreement_url: url };
     s.run(
-      'UPDATE engagements SET signed_at=?,details=?,updated_at=?,version=version+1 WHERE id=?',
+      "UPDATE engagements SET stage=CASE WHEN stage='unassigned' THEN 'active' ELSE stage END,signed_at=?,details=?,updated_at=?,version=version+1 WHERE id=?",
       d.signed_day + 'T17:00:00.000Z',
       encode(details),
       iso(),

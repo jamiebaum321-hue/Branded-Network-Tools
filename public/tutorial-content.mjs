@@ -12,7 +12,7 @@ const pausedWorkspace = name => guide(name, [
 export const guides = {
   pipelines: guide('Pipelines', [
     ['[data-action="ws-new"]', 'Add an engagement', 'Choose New engagement, then select an existing client or create a client profile.'],
-    ['.sales-board', 'Move a deal forward', 'Drag a card to its next stage. You can also open the card and choose Move stage.'],
+    ['.sales-board', 'Move a deal forward', 'Move from Initial Contact to Engagement and Proposal Sent. Drag to Signed / Won, confirm the amount, or move a lost opportunity to Lost.'],
     ['.sales-toolbar', 'Find the right deal', 'Search by company or contact, filter by owner, or switch on Compact cards to fit more on screen.'],
     ['.sales-metrics', 'Read your sales totals', 'Won and Lost show contract value. MRR shows active monthly retainers. ARR is MRR multiplied by 12.'],
   ]),
@@ -33,7 +33,7 @@ export const guides = {
   ]),
   'project-board': guide('Project board', [
     ['.project-grid-wrap', 'Find a client and stage', 'Read across a client’s row. Each column is one stage in this project.'],
-    [['.step-cell', '.project-grid'], 'Update a milestone', 'Select a stage cell to change its status, add notes or set a due date. Mark it done to update completion.'],
+    [['.step-cell', '.project-grid'], 'Update a milestone', 'Select a stage to update its status and notes. Onboarding includes an intake review checklist. Weekly activity feeds the client’s update.'],
     ['a[download]', 'Share the current board', 'Use Export CSV for a spreadsheet. For recurring projects, first select the reporting period you want.'],
   ]),
   'project-client': guide('Client project brief', [
@@ -41,7 +41,7 @@ export const guides = {
     ['[data-action="sol-brief"]', 'Update the brief', 'Choose Edit project brief to record new goals or clarify what the team will deliver.'],
     ['.project-sheet .actions a', 'Open the full client profile', 'Choose Open client for their intake and relationship map, or Close to return to the board.'],
   ]),
-  clients: guide('Clients', [
+  clients: guide('Client Portal', [
     ['.client-search', 'Find a client', 'Enter part of the company name and choose Search to narrow the directory.'],
     ['#client-list', 'Open the client profile', 'Select a client card to see their intake, introductions, team, notes and weekly updates.'],
     ['[data-action="ws-new"]', 'Start an engagement', 'Choose New engagement to connect a sales opportunity to an existing or new client.'],
@@ -53,7 +53,7 @@ export const guides = {
   ]),
   'client-map': guide('Introduction map', [
     ['.relationship-map', 'Follow the connections', 'Start at the client and follow each branch to priority targets, partners and other contacts.'],
-    ['.map-toolbar [data-action="sol-connection"]', 'Add or update a connection', 'Choose Add connection for a new target. Open an existing target to update its health, stage and next action.'],
+    ['.map-toolbar [data-action="sol-connection"]', 'Add or update a connection', 'Choose Add connection for a new target. Open a target and choose Log activity to record a sent email, reply, referral or call and its next action.'],
     ['.map-filter summary', 'Focus the map', 'Open Filter to narrow by relationship health or date, or sort by when a connection was added.'],
   ]),
   'client-people': guide('Client group', [
@@ -71,9 +71,9 @@ export const guides = {
     ['.weekly-preview', 'Review the update', 'Read each section to see exactly what the export will include for this client and period.'],
     ['.weekly-update a[download]', 'Download the update', 'Choose Export PDF for a readable report or Export workbook for a spreadsheet.'],
   ]),
-  'client-account': guide('Client engagement', [
+  'client-account': guide('Strategic Collaboration Agreement', [
     [['.engagement-list', '.client-head'], 'Choose the engagement', 'If this client has several engagements, select the one you want to review.'],
-    [['.ws-detail-grid', '.client-head'], 'Review the agreement', 'Check the engagement owner, next action, terms and files. They appear here once an engagement exists.'],
+    [['.ws-detail-grid', '.client-head'], 'Review the agreement', 'Use Edit SCA and billing for the retainer, referral rules and payment terms. Upload the agreement under Agreement and files.'],
     ['[data-action="ws-new"]', 'Add another engagement', 'Use New engagement to start another opportunity for this client without creating a second profile.'],
   ]),
   submission: guide('Intake submission', [

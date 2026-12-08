@@ -4,6 +4,7 @@ import { kinds, tiers } from '../public/business-lines.mjs';
 import { email, int, object, str, validate } from './validation.mjs';
 import { getSubmission } from './clients.mjs';
 import { filesFor } from './files.mjs';
+import { weeklyActivity } from './weekly-activity.mjs';
 import { midnight } from './dashboard.mjs';
 import { addSuggestionSchema, insertSuggestion } from './pipeline.mjs';
 
@@ -161,8 +162,12 @@ export function reportEvidence(s, a, key, input, zone = 'America/New_York', whol
     start_day: start,
     end_day: end,
     completed: done,
+    otherCompleted:work.filter(x=>x.status==='done' && inWindow(x.recorded_at) && !['social','press','conference','newsletter','introduction'].includes(x.kind))
+      .map(x=>[kinds[x.kind]+' · '+x.title,x.notes,x.external_ref].filter(Boolean).join(' · ')),
+
     outstanding: next,
     introductions: intros,
+    activity:weeklyActivity(s,[e.client_id],start,end,zone).get(e.client_id),
   };
 }
 export function newReport(s, a, key, input, zone) {
@@ -181,7 +186,10 @@ export function newReport(s, a, key, input, zone) {
     const body = [
       evidence.client + ' · Weekly update',
       evidence.start_day + ' to ' + evidence.end_day,
-      make('Completed and outcomes', evidence.completed),
+      make('Introductions',evidence.activity.weekly_intros),
+      make('Social media activity',evidence.activity.weekly_social),
+      make('Press activity',evidence.activity.weekly_press),
+      make('Completed and outcomes', evidence.otherCompleted),
       make('Outstanding work', evidence.outstanding),
       make('Introductions and next steps', evidence.introductions),
     ].join('\n\n');

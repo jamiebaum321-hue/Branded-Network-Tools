@@ -88,7 +88,7 @@ export async function loadDemo(store,config={origin:new URL('http://127.0.0.1:30
   }
   const client=data.cards[0].client_id;
 saveBrief(store,user,client,{version:0,goals:'Reach multiunit operators in the Northeast and find two distribution partners.',deliverables:'A prioritized introduction list, partner outreach and a weekly activity report.'});
-  for(const [step,status] of [['goals','done'],['deliverables','done'],['kickoff','done'],['icp','working'],['follow_1','waiting']])
+  for(const [step,status] of [['intake_sent','done'],['kickoff','done'],['icp','working'],['follow_1','waiting']])
     saveStep(store,user,{client_id:client,step,status,version:0,owner_id:user.id,due:step==='follow_1'?future:''});
   for(const [company,person,category,health,stage,next_action] of [
     ['Windward Tacos','Ari Cruz','priority','green','planning','Confirm the right operator introduction.'],

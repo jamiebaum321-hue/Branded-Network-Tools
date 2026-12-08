@@ -149,7 +149,7 @@ export function registerWorkspaceRoutes(route, s, config) {
         sum(CASE WHEN e.stage IN (SELECT value FROM json_each(?)) THEN 1 ELSE 0 END) in_discussion,
         count(e.signed_at) signed FROM inquiry_sources s JOIN users u ON u.id=s.owner_id
         LEFT JOIN inquiry_entries i ON i.source_id=s.id LEFT JOIN engagements e ON e.id=i.engagement_id GROUP BY s.id,u.name ORDER BY s.created_at DESC`,
-      JSON.stringify([...new Set([...salesColumns(s).map(c=>c.id), 'first_meeting_scheduled','discussion','pitch','mandate_sent'])].filter(stage=>!['outreach','signed'].includes(stage)))
+      JSON.stringify([...new Set([...salesColumns(s).map(c=>c.id), 'discovery','first_engagement','second_engagement','first_meeting_scheduled','discussion','pitch','mandate_sent'])].filter(stage=>!['outreach','signed','dead'].includes(stage)))
     ),
     mail: s.all(
       'SELECT id,subject,recipient,kind,status,detail,created_at FROM dispatches ORDER BY created_at DESC LIMIT 150'

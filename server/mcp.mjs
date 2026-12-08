@@ -18,7 +18,7 @@ const cardFilters = { client_id: str(80), owner_id: str(80), stage: choice(...st
 const tool = (description, schema, run, write = false) => ({ description, schema, run, write });
 const relativePdf = (clientId, submissionId) => `/api/clients/${clientId}/submissions/${submissionId}/pdf`;
 
-import { clientWorkspace, noteSchema, saveClientNote, connectionSchema, saveConnection, contactSchema, savePerson } from './solution-clients.mjs';
+import { clientWorkspace, recordIntroduction, introEventSchema, noteSchema, saveClientNote, connectionSchema, saveConnection, contactSchema, savePerson } from './solution-clients.mjs';
 import { salesColumns } from './sales-stages.mjs';
 import { clientProjectCatalog, stepSchema, saveStep } from './solution-projects.mjs';
 
@@ -28,6 +28,7 @@ const catalog = {
     object({client_id:str(80),month:str(7),week:str(10)},['client_id','month']),clientProjectCatalog),
   save_client_note: tool('Add a sourced note. Supply company or person to create or link an introduction target. Reuse source_key when retrying.',noteSchema,saveClientNote,'scoped'),
   update_client_connection: tool('Create or edit a client map node. Use the current version and only record an evidenced or owner-specified relationship assessment.',connectionSchema,saveConnection,'scoped'),
+  record_introduction_activity: tool('Log an evidenced introduction, reply, handoff, meeting or follow-up against a map key. Reuse a stable source_key. Record opens only when observed.',introEventSchema,recordIntroduction,'scoped'),
   save_client_contact: tool('Add or update a client group member. Use the key and version for edits.',contactSchema,savePerson,'scoped'),
   update_project_milestone: tool('Record the status, date, owner and notes of an authorized client project milestone. Use the stage period returned by get_client_project for weekly or monthly work.',stepSchema,saveStep,'scoped'),
   list_workspaces: tool('List the business lines assigned to your staff identity.',object({}),(s,a)=>({lines:workspaceLines(s,a)})),

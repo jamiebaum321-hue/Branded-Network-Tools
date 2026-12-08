@@ -11,7 +11,7 @@ export const lines = {
   solutions: {
     name: 'Solutions',
     noun: 'Advisory engagements',
-    live: ['outreach', 'discovery', 'first_engagement', 'second_engagement', 'agreement_sent'],
+    live: ['outreach', 'first_engagement', 'agreement_sent'],
     delivery: ['signed', 'onboarding', 'active', 'complete'],
   },
   media: {
@@ -29,6 +29,7 @@ export const lines = {
 };
 export const salesStages = [...new Set(Object.values(lines).flatMap((line) => line.live))];
 export const stages = {
+  unassigned: 'Client profile',
   outreach: 'Outreach',
   discovery: 'Discovery',
   first_engagement: 'First engagement',
@@ -58,7 +59,9 @@ export const kinds = {
   sent: 'Email sent',
   reply: 'Reply received',
   newsletter: 'Newsletter',
-  social: 'Social coverage',
+  social: 'Social media activity',
+  press: 'Press coverage or release',
+  conference: 'Conference activity',
   deliverable: 'Deliverable',
   note: 'Note',
   task: 'Task',
@@ -71,6 +74,7 @@ export const money = (cents) =>
   );
 export const labels = {
   contact: 'Contact name',
+  direction: 'Contact direction',
   pipeline_note: 'Pipeline note',
   contact_email: 'Contact email',
   campaign: 'Campaign',
