@@ -3,19 +3,44 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#0b1726">
   <meta name="robots" content="noindex,nofollow">
-  <title>Branded Network · Partner workspace</title>
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <title>Business workspaces · Branded Network</title>
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Branded Network · Business workspaces">
+  <meta property="og:image" content="{{SHARE_IMAGE_URL}}">
+  <meta property="og:image:alt" content="Branded Network">
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/assets/brand/monogram.png" type="image/png" sizes="238x240">
+  <link rel="apple-touch-icon" href="/assets/brand/network-touch.png" sizes="180x180">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/workspace.css">
   <script src="/app.mjs" type="module"></script>
+<link rel="stylesheet" href="/solutions.css">
+  <link rel="stylesheet" href="/studio.css">
+  <link rel="stylesheet" href="/tutorials.css">
+  <link rel="stylesheet" href="/blueprint.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <div id="shell"></div>
-  <main id="main" tabindex="-1" aria-busy="true"><p class="initial-loading">Opening your workspace…</p></main>
+  <main id="main" tabindex="-1" aria-busy="true"><p class="initial-loading">Opening Branded Network…</p></main>
   <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="tutorial-help" class="tutorial-help" hidden>
+    <aside id="tutorial-panel" class="tutorial-panel" aria-label="Page tutorial" hidden>
+      <div class="tutorial-top"><span id="tutorial-name"></span><button type="button" data-tour="skip">Skip</button></div>
+      <div aria-live="polite" aria-atomic="true">
+        <span id="tutorial-count" class="tutorial-count"></span>
+        <h2 id="tutorial-title"></h2>
+        <p id="tutorial-text"></p>
+      </div>
+      <div class="tutorial-footer"><div id="tutorial-steps" aria-hidden="true"></div>
+        <div><button type="button" data-tour="back">Back</button><button type="button" data-tour="next">Next</button></div>
+      </div>
+    </aside>
+    <button type="button" class="tutorial-launch" data-tour="replay" aria-label="Replay page tutorial" aria-controls="tutorial-panel" aria-expanded="false" title="Replay page tutorial">?</button>
+  </div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-  <noscript><p class="initial-loading">Enable JavaScript to use the Branded Network workspace.</p></noscript>
+  <noscript><p class="initial-loading">Enable JavaScript to use Branded Network.</p></noscript>
 </body>
 </html>

@@ -1,7 +1,7 @@
 import { AppError, audit, clientScope, iso, requireHuman } from './store.mjs';
 import { refreshDue, stages } from './pipeline.mjs';
 
-export function today(store, actor, zone = 'UTC') {
+export function today(store, actor) {
   requireHuman(actor);
   const now = iso();
   refreshDue(store, now);
@@ -13,10 +13,10 @@ export function today(store, actor, zone = 'UTC') {
       (SELECT reply_cursor FROM today_visits WHERE user_id=owner.id) AS previous FROM owner),
     first_visit AS (SELECT min(seq)-1 AS cursor FROM (
       SELECT a.seq FROM activity a JOIN cards p ON p.id=a.card_id JOIN accessible c ON c.id=a.client_id, owner
-      WHERE p.owner_id=owner.id AND a.kind='reply' AND json_extract(a.detail,'$.imported') IS NOT 1 ORDER BY a.seq DESC LIMIT 40)),
+      WHERE p.owner_id=owner.id AND a.kind='reply' AND coalesce(CAST(json_extract(a.detail,'$.imported') AS TEXT),'') NOT IN ('1','true') ORDER BY a.seq DESC LIMIT 40)),
     replies AS (SELECT a.seq,a.id,a.card_id,p.person,p.company,a.subject,a.logged_at
       FROM activity a JOIN cards p ON p.id=a.card_id JOIN accessible c ON c.id=a.client_id, owner, bounds, first_visit
-      WHERE p.owner_id=owner.id AND a.kind='reply' AND json_extract(a.detail,'$.imported') IS NOT 1
+      WHERE p.owner_id=owner.id AND a.kind='reply' AND coalesce(CAST(json_extract(a.detail,'$.imported') AS TEXT),'') NOT IN ('1','true')
         AND a.seq>coalesce(bounds.previous,first_visit.cursor,bounds.cutoff)
         AND a.seq<=bounds.cutoff ORDER BY a.seq LIMIT 41),
     shown_replies AS (SELECT * FROM replies ORDER BY seq LIMIT 40),
@@ -47,15 +47,8 @@ export function today(store, actor, zone = 'UTC') {
       kind === 'drafts' ? `#draft-${row.id}` : kind === 'replies' ? `#activity-${row.id}` : '#draft'}`;
     groups[kind].push({ ...row, href });
   }
-  // Clients the manager owns that are waiting on them: a dated next step, a signed client to onboard, or a profile with no matches yet.
-  const accounts = store.all(`SELECT c.id,c.name AS company,c.stage,c.next_step,c.next_step_at AS at FROM clients c
-    WHERE c.owner_id=? AND (${scope}) AND c.stage NOT IN ('lost','churned') AND ((c.next_step_at IS NOT NULL AND c.next_step_at<=?)
-      OR c.stage='won' OR (c.stage='matching' AND NOT EXISTS (SELECT 1 FROM suggestions s WHERE s.client_id=c.id)))
-    ORDER BY c.next_step_at IS NULL,c.next_step_at,c.name COLLATE NOCASE LIMIT 40`, actor.id, ...params, localDate(new Date(now), zone))
-    .map(({ next_step: step, ...row }) => ({ ...row, person: '', href: `/clients/${row.id}${row.stage === 'matching' && !row.at ? '?tab=matches' : ''}`,
-      description: row.at ? step || 'Next step due' : row.stage === 'won' ? 'Start onboarding' : 'Profile ready. Find matches with Claude.' }));
   audit(store, actor, 'today.viewed', 'dashboard');
-  return { ...groups, accounts, now, reply_cursor: meta.cursor, more_replies: Boolean(meta.more) };
+  return { ...groups, now, reply_cursor: meta.cursor, more_replies: Boolean(meta.more) };
 }
 
 export function acknowledgeToday(store, actor, cursor) {
@@ -63,7 +56,7 @@ export function acknowledgeToday(store, actor, cursor) {
   const max = store.get('SELECT coalesce(max(seq),0) AS max FROM activity').max;
   if (!Number.isSafeInteger(cursor) || cursor < 0 || cursor > max) throw new AppError(400, 'Invalid reply cursor.');
   store.run(`INSERT INTO today_visits VALUES(?,?) ON CONFLICT(user_id)
-    DO UPDATE SET reply_cursor=max(reply_cursor,excluded.reply_cursor)`, actor.id, cursor);
+    DO UPDATE SET reply_cursor=CASE WHEN today_visits.reply_cursor>excluded.reply_cursor THEN today_visits.reply_cursor ELSE excluded.reply_cursor END`, actor.id, cursor);
   return { ok: true };
 }
 
@@ -73,7 +66,7 @@ function parts(date, zone, withTime) {
   return Object.fromEntries(new Intl.DateTimeFormat('en-CA', fields).formatToParts(date).map(({ type, value }) => [type, value]));
 }
 
-export function localDate(date, zone) {
+function localDate(date, zone) {
   const p = parts(date, zone);
   return `${p.year}-${p.month}-${p.day}`;
 }
@@ -111,13 +104,13 @@ export function metrics(store, actor, input, zone, now = new Date()) {
   const rows = store.all(`WITH snapshot AS (
     SELECT h.*,row_number() OVER(PARTITION BY h.card_id ORDER BY h.recorded_at DESC,h.seq DESC) AS rn
     FROM card_states h JOIN cards p ON p.id=h.card_id
-    WHERE h.recorded_at<=? AND (${scope}) AND (? IS NULL OR p.client_id=?))
-    SELECT stage,entered_at,due_at FROM snapshot WHERE rn=1 AND (? IS NULL OR owner_id=?)`,
+    WHERE h.recorded_at<=? AND (${scope}) AND (CAST(? AS TEXT) IS NULL OR p.client_id=?))
+    SELECT stage,entered_at,due_at FROM snapshot WHERE rn=1 AND (CAST(? AS TEXT) IS NULL OR owner_id=?)`,
   snapshotAt, ...params, input.client_id ?? null, input.client_id ?? null, input.owner_id ?? null, input.owner_id ?? null);
   const [activityScope, activityParams] = clientScope(actor, 'a.client_id');
   const counts = store.all(`SELECT kind,count(*) AS n FROM activity a
     WHERE (${activityScope}) AND a.kind IN ('sent','reply') AND occurred_at>=? AND occurred_at<=?
-      AND (? IS NULL OR client_id=?) AND (? IS NULL OR owner_id=?) GROUP BY kind`, ...activityParams,
+      AND (CAST(? AS TEXT) IS NULL OR client_id=?) AND (CAST(? AS TEXT) IS NULL OR owner_id=?) GROUP BY kind`, ...activityParams,
   new Date(start).toISOString(), snapshotAt, input.client_id ?? null, input.client_id ?? null, input.owner_id ?? null, input.owner_id ?? null);
   return {
     from, to, snapshot_at: snapshotAt, contacts: rows.length,

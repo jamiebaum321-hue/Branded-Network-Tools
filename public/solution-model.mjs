@@ -1,0 +1,21 @@
+export const milestoneStates = { pending:'Not started', working:'In progress', waiting:'Waiting', done:'Done' };
+export const groups = {priority:'Priority targets', strategic:'Strategic and channel partners', technology:'Technology partners', other:'Other introductions'};
+export const healthStates = {unrated:'Unrated', green:'Strong', yellow:'Developing', red:'At risk'};
+export const relationshipStages = {identified:'Identified', planning:'Planning introduction', contacted:'Contacted', introduced:'Introduced', followup:'Following up', closed:'Closed'};
+export const departments = ['Leadership','Sales','Business development','Marketing','Partnerships','Other'];
+export const projectIcons={
+  'desk-bell':'Service bell','field-notes':'Notebook','room-key':'Room key','correspondence':'Envelopes',
+  'target':'Target','team':'Team','network':'Connections','flag':'Flag','clock':'Clock','board':'Board','draft':'Document','building':'Building',
+};
+export const fileLimitMiB = 25;
+// Divisible by three so complete base64 parts concatenate without padding.
+export const uploadPartBytes = 1536 * 1024;
+
+export const introKinds = {
+  sent:'Introduction email sent', opened:'Email open confirmed', unopened:'No open observed', no_reply:'No reply confirmed', reply:'Reply received',
+  handoff:'Referred to another contact', scheduled:'Call scheduled', missed:'Call missed', meeting:'Call held',
+  followup:'Follow-up sent', note:'Note or transcript', outcome:'Outcome recorded'
+};
+export const introOrigins = {intake:'Client intake',network:'Branded network',hubspot:'HubSpot',client:'Client recommendation',other:'Other'};
+export const feeTypes = { referral:'Referral',assist:'Assist',success:'Success',other:'Other' };
+export const rateUnits = { percent:'Percent',order:'USD per order',fixed:'Fixed USD',discretionary:'Discretionary',external:'Separate agreement' };

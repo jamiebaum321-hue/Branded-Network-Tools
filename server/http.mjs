@@ -47,14 +47,18 @@ export function protect(res, config) {
   if (config.production) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
 }
 
-export function assertWebOrigin(req, config) {
-  if (req.headers.origin !== config.origin.origin) {
+export function assertWebOrigin(req, config, host = req.headers.host?.toLowerCase()) {
+  const expected = config.appHosts?.has(host) ? config.origin.protocol + '//' + host : config.origin.origin;
+  if (req.headers.origin !== expected) {
     req.resume();
     throw new AppError(403, 'This request must come from the app.');
   }
 }
 
-const cookieName = (config) => config.origin.protocol === 'https:' ? '__Host-branded_session' : 'branded_session';
+const cookieName = config => {
+  if(config.origin.protocol==='https:') return '__Host-branded_session';
+  return config.demo ? 'branded_demo_'+(config.origin.port||'80')+'_session' : 'branded_session';
+};
 
 export function readSession(req, config) {
   const prefix = `${cookieName(config)}=`;

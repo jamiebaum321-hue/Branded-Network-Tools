@@ -1,19 +1,24 @@
 import { createServer } from 'node:http';
+import { isIP } from 'node:net';
+import { profile, saveProfile, changePassword } from './accounts.mjs';
+import { registerSolutionRoutes } from './solution-routes.mjs';
+import { registerWorkspaceRoutes } from './workspace-routes.mjs';
+import { workspaceLines } from './engagements.mjs';
 import { readFileSync } from 'node:fs';
-import { randomUUID } from 'node:crypto';
-import { AppError, audit, clientScope } from './store.mjs';
-import { auditPage, changeAccount, createJobToken, finishSetup, inviteAccount, listAccounts, listJobTokens, rateLimit,
-  resetAccount, revokeJobToken, sessionUser, setupInfo, signIn, signOut } from './accounts.mjs';
-import { addClientNote, clientBoard, clientDetail, clientTimeline, copyFormLink, createClient, getSubmission, listClients, listSubmissions,
-  publicForm, revokeFormLinks, saveIntake, saveProfile, startOnboarding, submitIntake, updateClient } from './clients.mjs';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { AppError, audit, clientScope, digest } from './store.mjs';
+import { auditPage, changeAccount, cleanExpired, createJobToken, finishSetup, inviteAccount, listAccounts, listJobTokens, rateLimit,
+  requestPasswordReset, resetAccount, revokeJobToken, sessionUser, setupInfo, signIn, signOut } from './accounts.mjs';
+import { guides } from '../public/tutorial-content.mjs';
+import { drainMail, ready as mailReady, scheduledMail } from './mail.mjs';
+import { clientDetail, queueIntakeEmail, copyFormLink, createClient, getSubmission, listClients, listSubmissions, publicForm,
+  revokeFormLinks, saveIntake, submitIntake, updateClient } from './clients.mjs';
 import { acknowledgeToday, metrics, today } from './dashboard.mjs';
 import { alerts, seeAlerts } from './events.mjs';
 import { metadata, mcpHttp } from './mcp.mjs';
 import { attachMailId, board, cardDetail, completeFollowup, createCard, decideSuggestion, listActivity, listCards,
-  listSuggestions, manualActivity, refreshDue, reviewDraft, staffDraft, stages, suggestionCounts, suggestionFor, updateCard } from './pipeline.mjs';
-import { reportPdf, submissionPdf } from './pdf.mjs';
-import { addEntry, currentPeriod, deleteEntry, monthlyReport, reportDocument, reportsOverview, saveSummary, updateEntry } from './reports.mjs';
-import { stageIds } from '../public/lifecycle.mjs';
+  listSuggestions, manualActivity, refreshDue, reviewDraft, staffDraft, stages, suggestionFor, updateCard } from './pipeline.mjs';
+import { submissionPdf } from './pdf.mjs';
 import { importSeed } from './seed.mjs';
 import { boundedInt, choice, int, list, object, str, validate } from './validation.mjs';
 import { assertWebOrigin, empty, json, protect, readJson, readSession, sessionCookie } from './http.mjs';
@@ -21,17 +26,51 @@ import { assertWebOrigin, empty, json, protect, readJson, readSession, sessionCo
 const assets = new Map(Object.entries({
   '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
   '/app.mjs': ['app.mjs', 'text/javascript; charset=utf-8'],
+  '/workspace.mjs': ['workspace.mjs', 'text/javascript; charset=utf-8'],
+  '/business-lines.mjs': ['business-lines.mjs', 'text/javascript; charset=utf-8'],
+  '/pipeline-editor.mjs': ['pipeline-editor.mjs','text/javascript; charset=utf-8'],
+  '/sca-fields.mjs': ['sca-fields.mjs','text/javascript; charset=utf-8'],
+  '/sca-ui.mjs': ['sca-ui.mjs','text/javascript; charset=utf-8'],
+  '/sales-summary.mjs': ['sales-summary.mjs','text/javascript; charset=utf-8'],
+  '/project-views.mjs': ['project-views.mjs','text/javascript; charset=utf-8'],
+  '/studio.css': ['studio.css','text/css; charset=utf-8'],
+  '/blueprint.css': ['blueprint.css','text/css; charset=utf-8'],
+  '/email-brand.mjs': ['email-brand.mjs','text/javascript; charset=utf-8'],
+  '/solution-ui.mjs': ['solution-ui.mjs', 'text/javascript; charset=utf-8'],
+  '/solution-model.mjs': ['solution-model.mjs', 'text/javascript; charset=utf-8'],
+  '/solutions.css': ['solutions.css', 'text/css; charset=utf-8'],
+  '/workspace.css': ['workspace.css', 'text/css; charset=utf-8'],
   '/ui.mjs': ['ui.mjs', 'text/javascript; charset=utf-8'],
   '/views.mjs': ['views.mjs', 'text/javascript; charset=utf-8'],
+  '/tutorial-content.mjs': ['tutorial-content.mjs', 'text/javascript; charset=utf-8'],
+  '/tutorials.mjs': ['tutorials.mjs', 'text/javascript; charset=utf-8'],
+  '/tutorials.css': ['tutorials.css', 'text/css; charset=utf-8'],
   '/intake-fields.mjs': ['intake-fields.mjs', 'text/javascript; charset=utf-8'],
-  '/lifecycle.mjs': ['lifecycle.mjs', 'text/javascript; charset=utf-8'],
-  '/client-views.mjs': ['client-views.mjs', 'text/javascript; charset=utf-8'],
   '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
+  '/favicon.ico': ['assets/brand/favicon.ico', 'image/x-icon'],
+  '/assets/brand/network-mark.svg': ['assets/brand/network-mark.svg', 'image/svg+xml'],
+  '/assets/accents/network-orbits.svg': ['assets/accents/network-orbits.svg', 'image/svg+xml'],
+  '/assets/type/plus-jakarta-sans-latin.woff2': ['assets/type/plus-jakarta-sans-latin.woff2', 'font/woff2'],
 }));
-const shellPath = /^(?:\/|\/today|\/signin|\/opportunities|\/reports|\/pipeline(?:\/(?:metrics|cards\/[\w-]+|suggestions(?:\/[\w-]+)?))?|\/clients(?:\/[\w-]+(?:\/submissions\/[\w-]+)?)?|\/admin|\/setup\/[\w-]+|\/onboard\/[\w.-]+)$/;
+const imageAssets = [
+  ...['wordmark','monogram','blueprint-orbit'].map(name => ['brand/'+name+'.png','image/png']),
+  ...['anton-400-normal','ibm-plex-mono-400-normal','inter-400-normal','inter-500-normal','inter-600-normal','inter-700-normal']
+    .map(name => ['type/'+name+'.woff2','font/woff2']),
+  ...['desk-bell','room-key','field-notes','correspondence'].flatMap(name=>[['artwork/'+name+'.svg','image/svg+xml'],['artwork/'+name+'.png','image/png']]),
+  ...['favicon-32', 'favicon-48', 'apple-touch-icon', 'social-share', 'network-touch'].map(name => [`brand/${name}.png`, 'image/png']),
+  ...['focus-rings', 'iris-dot-grid', 'connection-ribbon'].map(name => [`accents/${name}.png`, 'image/png']),
+  ...['today', 'pipeline', 'clients', 'settings', 'metrics', 'suggested-leads']
+    .flatMap(name => ['ink', 'iris'].map(tone => [`icons/${name}-${tone}.png`, 'image/png'])),
+  ['icons/alerts-ink.png', 'image/png'],
+  ['icons/onboarding-iris.png', 'image/png'],
+  ...['pipeline-board', 'client-onboarding', 'suggested-connections', 'pipeline-insights', 'today-caught-up',
+    'day-planner', 'pipeline-flow', 'client-portfolio', 'contact-profile', 'workspace-controls', 'onboarding-flow',
+    'signal-pipeline', 'signal-today', 'signal-clients', 'signal-intake', 'signal-welcome', 'signal-leads']
+    .map(name => [`artwork/${name}.webp`, 'image/webp']),
+];
+for (const [path, type] of imageAssets) assets.set(`/assets/${path}`, [`assets/${path}`, type]);
+const shellPath = /^(?:\/|\/work(?:\/(?:solutions|media|capital)(?:\/[\w-]+)?)?|\/inquire\/[\w-]+|\/projects|\/profile|\/operations|\/today|\/signin|\/forgot-password|\/pipeline(?:\/(?:metrics|cards\/[\w-]+|suggestions(?:\/[\w-]+)?))?|\/clients(?:\/[\w-]+(?:\/submissions\/[\w-]+)?)?|\/admin|\/setup\/[\w-]+|\/onboard\/[\w.-]+)$/;
 const ident = '([a-zA-Z0-9_-]{1,80})';
-const month = '(\\d{4}-\\d\\d)';
-const fileName = (value) => value.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 65) || 'client';
 const options = { public: true };
 
 function selectQuery(url, key, schema = str(180)) {
@@ -51,34 +90,52 @@ function boardQuery(url) {
 }
 
 function visibleOwners(store, actor) {
-  if (actor.role === 'admin') return store.all('SELECT id,name,enabled FROM users ORDER BY name');
+  if (actor.role === 'admin') return store.all('SELECT id,name,enabled,role FROM users ORDER BY name');
   const [where, args] = clientScope(actor, 'c.id');
   return store.all(`WITH accessible AS (SELECT c.id,c.owner_id FROM clients c WHERE ${where})
-    SELECT DISTINCT u.id,u.name,u.enabled FROM users u WHERE u.id=? OR u.id IN (
+    SELECT DISTINCT u.id,u.name,u.enabled,u.role FROM users u WHERE u.id=? OR u.id IN (
       SELECT owner_id FROM accessible UNION SELECT m.user_id FROM client_members m JOIN accessible a ON a.id=m.client_id
       UNION SELECT p.owner_id FROM cards p JOIN accessible a ON a.id=p.client_id) ORDER BY u.name`, ...args, actor.id);
-}
-
-function sendPdf(res, document, filename) {
-  res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${filename}"`,
-    'Content-Length': document.length, 'Cache-Control': 'no-store' });
-  res.end(document);
 }
 
 export function createApp(store, config) {
   const routes = [];
   const route = (method, path, handle, policy = {}) => routes.push({ method, regex: new RegExp(`^${path}$`), handle, policy });
+  registerWorkspaceRoutes(route,store,config);
+  registerSolutionRoutes(route,store,config);
   const staticFiles = new Map([...assets].map(([path, [name, type]]) => [path, {
     bytes: readFileSync(new URL(`../public/${name}`, import.meta.url)), type,
   }]));
-  const shell = { bytes: readFileSync(new URL('../public/index.html', import.meta.url)), type: 'text/html; charset=utf-8' };
+  const shellTemplate = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const shareImage = new URL('/assets/brand/social-share.png', config.origin).href;
+  const shell = { bytes: Buffer.from(shellTemplate.replace('{{SHARE_IMAGE_URL}}', shareImage)), type: 'text/html; charset=utf-8' };
 
+  route('GET','/api/profile',({actor})=>profile(store,actor));
+  route('PATCH','/api/profile',({actor,data})=>saveProfile(store,actor,data));
+  route('POST','/api/profile/password',({actor,session,data,ip})=>changePassword(store,actor,session,data,ip));
   route('GET', '/api/health', () => ({ ok: store.get('SELECT 1 AS ok').ok === 1 }), options);
-  route('GET', '/api/session', ({ actor }) => ({ user: actor, demo: config.demo, time_zone: config.timeZone }), options);
+  const sessionInfo=actor=>actor?{...actor,workspaces:workspaceLines(store,actor),
+    tutorials_seen:store.all('SELECT guide FROM tutorial_visits WHERE user_id=?',actor.id).map(row=>row.guide)}:null;
+  route('POST', '/api/profile/tutorials/([a-z-]+)', ({ actor, ids }) => {
+    if (!Object.hasOwn(guides, ids[0])) throw new AppError(404, 'Tutorial not found.');
+    store.run('INSERT INTO tutorial_visits(user_id,guide) VALUES(?,?) ON CONFLICT DO NOTHING', actor.id, ids[0]);
+    return { ok: true };
+  });
+  route('POST', '/api/password-reset', async ({ data, ip }) => {
+    const dispatchId = requestPasswordReset(store, config, data, ip);
+    if (config.serverless && config.mail?.resendKey) {
+      // Keep the request alive through handoff. Both known and unknown addresses get the same acknowledgment.
+      const handoff = dispatchId ? drainMail(store, config, undefined, fetch, 1, dispatchId)
+        .catch(error => console.error('Reset email queue:', error.code || error.name)) : null;
+      await Promise.all([handoff, new Promise(resolve => setTimeout(resolve, 1200))]);
+    }
+    return { ok: true };
+  }, options);
+  route('GET', '/api/session', ({ actor }) => ({ user: sessionInfo(actor), demo: config.demo, time_zone: config.timeZone }), options);
   route('POST', '/api/session', async ({ res, data, ip, session }) => {
     const auth = await signIn(store, data, ip, session);
     res.setHeader('Set-Cookie', sessionCookie(config, auth.value, auth.maxAge));
-    return { user: auth.user };
+    return { user: sessionInfo(auth.user) };
   }, options);
   route('POST', '/api/session/logout', ({ res, actor, session }) => {
     signOut(store, actor, session);
@@ -92,11 +149,11 @@ export function createApp(store, config) {
   route('POST', '/api/setup/([\\w-]{43})', async ({ ids, data, ip, res }) => {
     const auth = await finishSetup(store, ids[0], data?.password, ip);
     res.setHeader('Set-Cookie', sessionCookie(config, auth.value, auth.maxAge));
-    return { user: auth.user };
+    return { user: sessionInfo(auth.user) };
   }, options);
 
   route('GET', '/api/context', ({ actor }) => ({ clients: listClients(store, actor, { limit: 500 }).items, owners: visibleOwners(store, actor) }));
-  route('GET', '/api/today', ({ actor }) => today(store, actor, config.timeZone));
+  route('GET', '/api/today', ({ actor }) => today(store, actor));
   route('POST', '/api/today/seen', ({ actor, data }) => acknowledgeToday(store, actor,
     validate(object({ reply_cursor: int(0, Number.MAX_SAFE_INTEGER) }), data).reply_cursor));
   route('GET', '/api/alerts', ({ actor }) => { refreshDue(store); return alerts(store, actor); });
@@ -126,7 +183,6 @@ export function createApp(store, config) {
   route('GET', '/api/suggestions', ({ actor, url }) => listSuggestions(store, actor, { ...pageQuery(url, 35),
     client_id: selectQuery(url, 'client_id', str(80)), q: selectQuery(url, 'q'), fit: selectQuery(url, 'fit', str(120)),
     source: selectQuery(url, 'source', str(160)), status: selectQuery(url, 'status', choice('pending','approved','dismissed')) }));
-  route('GET', '/api/suggestion-counts', ({ actor, url }) => suggestionCounts(store, actor, selectQuery(url, 'client_id', str(80))));
   route('GET', `/api/suggestions/${ident}`, ({ actor, ids }) => {
     const result = suggestionFor(store, actor, ids[0]);
     audit(store, actor, 'suggestion.viewed', 'suggestion', result.id, result.client_id);
@@ -135,47 +191,35 @@ export function createApp(store, config) {
   route('POST', `/api/suggestions/${ident}/decision`, ({ actor, ids, data }) => ({ suggestion: decideSuggestion(store, actor, ids[0],
     validate(object({ decision: choice('approved','dismissed') }), data).decision) }));
 
-  const clientQuery = url => ({ q: selectQuery(url, 'q'), owner_id: selectQuery(url, 'owner_id', str(80)),
-    stage: selectQuery(url, 'stage', choice(...stageIds)), phase: selectQuery(url, 'phase', choice('sales', 'delivery', 'closed')) });
-  route('GET', '/api/clients', ({ actor, url }) => listClients(store, actor, { ...pageQuery(url), ...clientQuery(url) }));
-  route('GET', '/api/client-board', ({ actor, url }) => ({ groups: clientBoard(store, actor, { phase: 'sales', ...clientQuery(url), stage: undefined }) }));
+  route('GET', '/api/clients', ({ actor, url }) => listClients(store, actor, { ...pageQuery(url), q: selectQuery(url, 'q') }));
   route('POST', '/api/clients', ({ actor, data }) => ({ client: createClient(store, actor, data) }));
-  route('GET', `/api/clients/${ident}`, ({ actor, ids }) => clientDetail(store, actor, ids[0]));
+  route('GET', `/api/clients/${ident}`, ({ actor, ids }) => ({...clientDetail(store,actor,ids[0]),intake_email_ready:mailReady(config)}));
   route('PATCH', `/api/clients/${ident}`, ({ actor, ids, data }) => ({ client: updateClient(store, actor, ids[0], data) }));
-  route('POST', `/api/clients/${ident}/onboarding`, ({ actor, ids }) => startOnboarding(store, actor, ids[0], config.linkSecret));
-  route('POST', `/api/clients/${ident}/notes`, ({ actor, ids, data }) => addClientNote(store, actor, ids[0], data));
-  route('GET', `/api/clients/${ident}/timeline`, ({ actor, ids, url }) => clientTimeline(store, actor, ids[0],
-    { before: boundedInt(url.searchParams.get('before'), undefined, Number.MAX_SAFE_INTEGER) }));
-  route('POST', `/api/clients/${ident}/profile`, ({ actor, ids, data }) => ({ submission: saveProfile(store, actor, ids[0], data) }));
   route('POST', `/api/clients/${ident}/form-link`, ({ actor, ids }) => copyFormLink(store, actor, ids[0], config.linkSecret));
+  route('POST', `/api/clients/${ident}/form-link/email`,({actor,ids,data})=>queueIntakeEmail(store,actor,ids[0],data,config,mailReady(config)));
   route('POST', `/api/clients/${ident}/form-link/revoke`, ({ actor, ids }) => revokeFormLinks(store, actor, ids[0]));
   route('GET', `/api/clients/${ident}/submissions`, ({ actor, ids, url }) => listSubmissions(store, actor, ids[0],
     { before: boundedInt(url.searchParams.get('before'), undefined, Number.MAX_SAFE_INTEGER) }));
-  route('GET', `/api/clients/${ident}/submissions/${ident}`, ({ actor, ids }) => {
+  route('GET', `/api/clients/${ident}/submissions/${ident}`, ({ actor, ids, url }) => {
     const result = getSubmission(store, actor, ...ids);
     audit(store, actor, 'intake.viewed', 'submission', result.id, result.client_id);
-    return { submission: result };
+    const previous=url.searchParams.get('compare')==='1' && store.get('SELECT id FROM submissions WHERE client_id=? AND version<? ORDER BY version DESC LIMIT 1',ids[0],result.version);
+    if(!previous) return {submission:result};
+    const unmatched=(from,to)=>store.all(`SELECT f.name,f.purpose FROM attachments f WHERE f.submission_id=? AND NOT EXISTS
+      (SELECT 1 FROM attachments other WHERE other.submission_id=? AND other.name=f.name AND other.purpose=f.purpose
+      AND other.mime=f.mime AND length(other.bytes)=length(f.bytes) AND other.bytes=f.bytes) ORDER BY f.name,f.id`,from,to);
+    return {submission:result,previous:getSubmission(store,actor,ids[0],previous.id),
+      file_changes:{removed:unmatched(previous.id,result.id),added:unmatched(result.id,previous.id)}};
   });
   route('GET', `/api/clients/${ident}/submissions/${ident}/pdf`, async ({ actor, ids, res }) => {
     const result = getSubmission(store, actor, ...ids);
     const document = await submissionPdf(result, config);
+    const filename = result.client_name.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 65) || 'client';
     audit(store, actor, 'intake.pdf_exported', 'submission', result.id, result.client_id);
-    sendPdf(res, document, `${fileName(result.client_name)}-onboarding-v${result.version}.pdf`);
+    res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${filename}-onboarding-v${result.version}.pdf"`,
+      'Content-Length': document.length, 'Cache-Control': 'no-store' });
+    res.end(document);
   });
-
-  route('GET', '/api/reports', ({ actor, url }) => reportsOverview(store, actor,
-    selectQuery(url, 'period', str(7)) ?? currentPeriod(config.timeZone), config.timeZone));
-  route('GET', `/api/clients/${ident}/reports/${month}`, ({ actor, ids }) => monthlyReport(store, actor, ...ids, config.timeZone));
-  route('POST', `/api/clients/${ident}/reports/${month}`, ({ actor, ids, data }) => saveSummary(store, actor, ...ids, data));
-  route('GET', `/api/clients/${ident}/reports/${month}/pdf`, async ({ actor, ids, res }) => {
-    const report = monthlyReport(store, actor, ...ids, config.timeZone);
-    const document = await reportPdf(reportDocument(report), config);
-    audit(store, actor, 'report.pdf_exported', 'report', null, report.client.id, { period: report.period });
-    sendPdf(res, document, `${fileName(report.client.name)}-report-${report.period}.pdf`);
-  });
-  route('POST', `/api/clients/${ident}/report-entries`, ({ actor, ids, data }) => ({ entry: addEntry(store, actor, ids[0], data) }));
-  route('PATCH', `/api/report-entries/${ident}`, ({ actor, ids, data }) => ({ entry: updateEntry(store, actor, ids[0], data) }));
-  route('POST', `/api/report-entries/${ident}/delete`, ({ actor, ids }) => deleteEntry(store, actor, ids[0]));
   route('GET', '/api/onboard/([\\w.-]{80})', ({ ids, ip }) => {
     rateLimit(store, `form-read:${ip}`, 150, 900000);
     return publicForm(store, ids[0], config.linkSecret);
@@ -186,13 +230,13 @@ export function createApp(store, config) {
   }, options);
   route('POST', '/api/onboard/([\\w.-]{80})/submit', ({ ids, data, ip }) => {
     rateLimit(store, `form-submit:${ip}`, 40, 900000);
-    return { submission: submitIntake(store, ids[0], data, config.linkSecret) };
+    return { submission: submitIntake(store, ids[0], data, config.linkSecret,config) };
   }, options);
 
-  route('GET', '/api/admin/accounts', ({ actor }) => ({ items: listAccounts(store, actor) }));
-  route('POST', '/api/admin/accounts', ({ actor, data }) => inviteAccount(store, actor, data));
+  route('GET', '/api/admin/accounts', ({ actor }) => ({ items: listAccounts(store, actor), email_ready: mailReady(config) }));
+  route('POST', '/api/admin/accounts', ({ actor, data }) => inviteAccount(store, actor, data, config));
   route('PATCH', `/api/admin/accounts/${ident}`, ({ actor, ids, data }) => ({ user: changeAccount(store, actor, ids[0], data) }));
-  route('POST', `/api/admin/accounts/${ident}/setup`, ({ actor, ids }) => ({ setup: resetAccount(store, actor, ids[0]) }));
+  route('POST', `/api/admin/accounts/${ident}/setup`, ({ actor, ids, data }) => resetAccount(store, actor, ids[0], data, config));
   route('GET', '/api/admin/job-tokens', ({ actor }) => ({ items: listJobTokens(store, actor) }));
   route('POST', '/api/admin/job-tokens', ({ actor, data }) => createJobToken(store, actor, data));
   route('POST', `/api/admin/job-tokens/${ident}/revoke`, ({ actor, ids }) => revokeJobToken(store, actor, ids[0]));
@@ -206,13 +250,22 @@ export function createApp(store, config) {
   const server = createServer({ requestTimeout: 30000, headersTimeout: 10000, maxHeaderSize: 16384 }, async (req, res) => {
     protect(res, config);
     try {
-      if (req.headers.host?.toLowerCase() !== config.origin.host.toLowerCase()) {
+      const host = req.headers.host?.toLowerCase();
+      const forwarded = config.serverless && req.headers['x-forwarded-host']?.toLowerCase();
+      const appHost = config.appHosts?.has(forwarded) ? forwarded : host;
+      if (!appHost || (appHost !== config.origin.host.toLowerCase() && !config.appHosts?.has(appHost))) {
         req.resume();
         throw new AppError(421, 'Use the configured app address.');
       }
       if (!req.url?.startsWith('/') || req.url.startsWith('//')) throw new AppError(400, 'Invalid request URL.');
       const url = new URL(req.url, config.origin);
       const path = url.pathname;
+      if (path === '/api/cron/mail' && config.serverless && req.method === 'GET') {
+        if (!config.cronSecret || !timingSafeEqual(Buffer.from(digest(req.headers.authorization || '')), Buffer.from(digest('Bearer '+config.cronSecret))))
+          throw new AppError(401, 'Authorization required.');
+        await scheduledMail(store, config, cleanExpired);
+        return json(res, 200, { ok: true });
+      }
       if (path === '/mcp') return await mcpHttp(req, res, store, config);
       if (config.oauth && ['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(path)
         && req.method === 'GET') return json(res, 200, metadata(config));
@@ -229,14 +282,25 @@ export function createApp(store, config) {
         if (!actor && !found.policy.public) { req.resume(); throw new AppError(401, 'Sign in to continue.'); }
         if (path.startsWith('/api/admin/') && actor?.role !== 'admin') { req.resume(); throw new AppError(403, 'Admin access is required.'); }
         const isWrite = req.method !== 'GET';
-        if (isWrite) assertWebOrigin(req, config);
+        if (isWrite) assertWebOrigin(req, config, appHost);
         const data = isWrite ? await readJson(req, found.policy.bodyLimit) : undefined;
         // Revalidate after receiving a body so account revocation during a slow upload takes effect.
         const current = isWrite && actor ? sessionUser(store, session) : actor;
         if (!current && !found.policy.public) throw new AppError(401, 'Sign in to continue.');
+        const edgeIp = config.serverless && req.headers['x-vercel-forwarded-for']?.split(',')[0].trim();
         const response = await found.handle({ res, actor: current, data, session, url,
-          ids: found.regex.exec(path).slice(1), ip: req.socket.remoteAddress ?? 'unknown' });
-        if (!res.writableEnded) json(res, 200, response);
+          ids: found.regex.exec(path).slice(1), ip: edgeIp && isIP(edgeIp) ? edgeIp : req.socket.remoteAddress ?? 'unknown' });
+        if (isWrite && !path.startsWith('/api/profile/tutorials/') && path !== '/api/password-reset'
+          && config.serverless && config.mail?.resendKey && mailReady(config)) {
+          try {
+            await drainMail(store, config, undefined, fetch, 2, response?.dispatch_id);
+            if(response?.status==='queued' && response.dispatch_id) response.status=store.get('SELECT status FROM dispatches WHERE id=?',response.dispatch_id).status;
+            if (response?.delivery === 'queued' && response.dispatch_id)
+              response.delivery = store.get('SELECT status FROM dispatches WHERE id=?', response.dispatch_id).status;
+          }
+          catch (error) { console.error('Email queue:', error.code || error.name); }
+        }
+        if (!res.headersSent && !res.writableEnded) json(res, 200, response);
         return;
       }
       if (!['GET', 'HEAD'].includes(req.method)) { req.resume(); return empty(res, 405, { Allow: 'GET, HEAD' }); }

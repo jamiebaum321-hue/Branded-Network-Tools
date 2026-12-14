@@ -1,0 +1,11 @@
+**
+!requirements.txt
+!package.json
+!package-lock.json
+!public/
+!public/**
+!server/
+!server/**
+!skills/
+!skills/**
+**/__pycache__/

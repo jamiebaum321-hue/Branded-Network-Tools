@@ -1,5 +1,7 @@
 import { scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import { invitationToken } from './invite-link.mjs';
+import { ready as mailReady } from './mail.mjs';
 import { AppError, audit, clientFor, digest, id, iso, requireAdmin, system, token } from './store.mjs';
 import { bool, choice, email, int, list, object, str, validate } from './validation.mjs';
 
@@ -30,16 +32,15 @@ export function rateLimit(store, key, limit, windowMs) {
   const now = Date.now();
   const row = store.get(`INSERT INTO rate_limits(key,expires_at,attempts) VALUES(?,?,1)
     ON CONFLICT(key) DO UPDATE SET
-      attempts=CASE WHEN expires_at<=? THEN 1 ELSE attempts+1 END,
-      expires_at=CASE WHEN expires_at<=? THEN excluded.expires_at ELSE expires_at END
+      attempts=CASE WHEN rate_limits.expires_at<=? THEN 1 ELSE rate_limits.attempts+1 END,
+      expires_at=CASE WHEN rate_limits.expires_at<=? THEN excluded.expires_at ELSE rate_limits.expires_at END
     RETURNING attempts`, digest(key), now + windowMs, now, now);
   if (row.attempts > limit) throw new AppError(429, 'Too many attempts. Try again shortly.');
 }
 
-function issueSetup(store, userId) {
-  const value = token();
-  const expiresAt = Date.now() + setupMs;
-  store.run('DELETE FROM setup_tokens WHERE user_id=?', userId);
+function issueSetup(store, userId, value = token(), { reset = false, replace = true } = {}) {
+  const expiresAt = Date.now() + (reset ? 60 * 60 * 1000 : setupMs);
+  if (replace) store.run('DELETE FROM setup_tokens WHERE user_id=?', userId);
   store.run('INSERT INTO setup_tokens VALUES(?,?,?)', digest(value), userId, expiresAt);
   return { path: `/setup/${value}`, expires_at: new Date(expiresAt).toISOString() };
 }
@@ -63,19 +64,39 @@ export function bootstrap(store, name, address) {
 
 export function listAccounts(store, actor) {
   requireAdmin(actor);
-  return store.all(`SELECT ${fields} FROM users ORDER BY name COLLATE NOCASE, id`);
+  return store.all(`SELECT ${fields} FROM users ORDER BY lower(name), id`);
 }
 
-export function inviteAccount(store, actor, input) {
+function queueAccountEmail(store, config, user, invitedBy, replace = true) {
+  const reset = Boolean(user.has_password);
+  const kind = reset ? 'password_reset' : 'team_invite';
+  const messageId = id();
+  const setup = issueSetup(store, user.id, invitationToken(config.linkSecret, messageId), { reset, replace });
+  const subject = reset ? 'Reset your Branded Tools password' : 'Your invitation to Branded Tools';
+  const body = reset
+    ? 'Use the link below within one hour to choose a new Branded Tools password. If you did not request this, you can ignore this email.'
+    : invitedBy + ' invited you to Branded Tools. Use the link below within 24 hours to choose your password and join the team.';
+  store.run(`INSERT INTO dispatches(id,dedupe_key,kind,recipient,subject,body,created_at)
+    VALUES(?,?,?,?,?,?,?)`, messageId, kind + ':' + messageId, kind, user.email, subject, body, iso());
+  return { setup, delivery: 'queued', dispatch_id: messageId };
+}
+
+export function inviteAccount(store, actor, input, config = {}) {
   requireAdmin(actor);
-  const data = validate(object({ name: str(100), email: str(254), role: choice('admin', 'member') }), input);
+  const data = validate(object({ name:str(100), email:str(254), role:choice('admin','member'),
+    workspaces:list(choice('solutions','media','capital'),3), delivery:choice('link','email') }, ['name','email','role']),input);
+  const delivery = data.delivery ?? (mailReady(config) ? 'email' : 'link');
+  if (delivery === 'email' && !mailReady(config)) throw new AppError(409,'Configure a workspace email sender or choose a shareable link.');
   data.email = email(data.email);
   return store.tx(() => {
     if (store.get('SELECT 1 FROM users WHERE email=?', data.email)) throw new AppError(409, 'An account already uses that email.');
     const userId = id();
     store.run('INSERT INTO users(id,name,email,role,created_at) VALUES(?,?,?,?,?)', userId, data.name, data.email, data.role, iso());
     audit(store, actor, 'account.invited', 'user', userId, null, { role: data.role });
-    return { user: userRow(store, userId), setup: issueSetup(store, userId) };
+    for (const line of new Set(data.workspaces ?? ['solutions'])) store.run('INSERT INTO workspace_members VALUES(?,?) ON CONFLICT DO NOTHING',userId,line);
+    const user = userRow(store, userId);
+    return delivery === 'email' ? { user, ...queueAccountEmail(store, config, user, actor.name) }
+      : { user, setup: issueSetup(store, userId), delivery: 'link' };
   });
 }
 
@@ -98,7 +119,7 @@ export function changeAccount(store, actor, userId, input) {
       throw new AppError(409, 'That OAuth subject is already assigned.');
     }
     const alerts = data.onboarding_alerts === undefined ? user.onboarding_alerts : Number(data.onboarding_alerts);
-    store.run('UPDATE users SET name=?,role=?,enabled=?,oauth_subject=?,onboarding_alerts=? WHERE id=?',
+    store.run('UPDATE users SET name=?,role=?,enabled=?,oauth_subject=?,onboarding_alerts=?,profile_version=profile_version+1 WHERE id=?',
       data.name ?? user.name, role, enabled, subject, alerts, userId);
     if (!enabled) {
       store.run('DELETE FROM sessions WHERE user_id=?', userId);
@@ -109,18 +130,40 @@ export function changeAccount(store, actor, userId, input) {
   });
 }
 
-export function resetAccount(store, actor, userId) {
+export function resetAccount(store, actor, userId, input = {}, config = {}) {
   requireAdmin(actor);
+  const { delivery } = validate(object({ delivery: choice('link', 'email') }, []), input);
+  if (delivery === 'email' && !mailReady(config)) throw new AppError(409, 'The workspace email sender is unavailable.');
   return store.tx(() => {
     const user = userRow(store, userId);
     if (!user?.enabled) throw new AppError(404, 'Active account not found.');
+    if (delivery === 'email') {
+      audit(store, actor, user.has_password ? 'account.reset_emailed' : 'account.invitation_resent', 'user', userId);
+      return queueAccountEmail(store, config, user, actor.name);
+    }
     audit(store, actor, 'account.setup_link_issued', 'user', userId);
-    return issueSetup(store, userId);
+    return { setup: issueSetup(store, userId), delivery: 'link' };
+  });
+}
+
+export function requestPasswordReset(store, config, input, ip) {
+  rateLimit(store, 'forgot:ip:' + ip, 30, 15 * 60 * 1000);
+  const address = email(input?.email);
+  if (!mailReady(config)) throw new AppError(503, 'Email is unavailable. Ask a team administrator for a setup link.');
+  rateLimit(store, 'forgot:address:' + address, 5, 60 * 60 * 1000);
+  return store.tx(() => {
+    const user = store.get('SELECT id,email,1 AS has_password FROM users WHERE email=? AND enabled=1 AND password_hash IS NOT NULL', address);
+    if (!user) return;
+    const recent = store.get(`SELECT 1 FROM dispatches WHERE kind='password_reset' AND recipient=? AND created_at>?
+      AND status IN ('queued','sending','accepted','check_delivery')`, address, new Date(Date.now() - 60000).toISOString());
+    if (recent) return;
+    audit(store, system, 'account.reset_requested', 'user', user.id);
+    return queueAccountEmail(store, config, user, '', false).dispatch_id;
   });
 }
 
 function validSetup(store, value) {
-  const user = store.get(`SELECT u.id,u.name,u.email,u.role FROM setup_tokens t JOIN users u ON u.id=t.user_id
+  const user = store.get(`SELECT u.id,u.name,u.email,u.role,u.password_hash IS NOT NULL AS has_password FROM setup_tokens t JOIN users u ON u.id=t.user_id
     WHERE t.token_hash=? AND t.expires_at>? AND u.enabled=1`, digest(value), Date.now());
   if (!user) throw new AppError(410, 'This setup link has expired or already been used. Ask an admin for a new link.');
   return user;
@@ -128,7 +171,7 @@ function validSetup(store, value) {
 
 export function setupInfo(store, value) {
   const user = validSetup(store, value);
-  return { name: user.name, email: user.email };
+  return { name: user.name, email: user.email, reset: Boolean(user.has_password) };
 }
 
 function issueSession(store, user) {
@@ -184,10 +227,37 @@ export function signOut(store, actor, value) {
   });
 }
 
+export function profile(s,a) {
+  return s.get('SELECT id,name,email,role,job_title,phone,bio,onboarding_alerts,profile_version FROM users WHERE id=? AND enabled=1',a.id);
+}
+export function saveProfile(s,a,input) {
+  const d=validate(object({name:str(100),job_title:str(150,0),phone:str(70,0),bio:str(1500,0),onboarding_alerts:bool,version:int(1,2147483647)}),input);
+  return s.tx(()=>{
+    if (!s.run('UPDATE users SET name=?,job_title=?,phone=?,bio=?,onboarding_alerts=?,profile_version=profile_version+1 WHERE id=? AND profile_version=?',
+      d.name,d.job_title,d.phone,d.bio,Number(d.onboarding_alerts),a.id,d.version).changes) throw new AppError(409,'Your profile changed. Refresh before saving.');
+    audit(s,a,'profile.updated','user',a.id);
+    return profile(s,a);
+  });
+}
+export async function changePassword(s,a,session,input,ip) {
+  const d=validate(object({current:str(256),password:str(256,12)}),input);
+  rateLimit(s,'profile-password:'+a.id+':'+ip,10,900000);
+  const old=s.get('SELECT password_hash FROM users WHERE id=?',a.id)?.password_hash;
+  if (!await matchesPassword(d.current,old)) throw new AppError(400,'The current password is incorrect.');
+  const next=await hashPassword(d.password);
+  return s.tx(()=>{
+    if (!s.run('UPDATE users SET password_hash=? WHERE id=? AND enabled=1 AND password_hash=?',next,a.id,old).changes) throw new AppError(409,'Sign in again before changing your password.');
+    s.run('DELETE FROM sessions WHERE user_id=? AND token_hash<>?',a.id,digest(session));
+    s.run('DELETE FROM setup_tokens WHERE user_id=?',a.id);
+    audit(s,a,'profile.password_changed','user',a.id);
+    return {ok:true};
+  });
+}
 export function listJobTokens(store, actor) {
   requireAdmin(actor);
+  const ids = store.dialect === 'postgres' ? "coalesce(json_agg(client_id),'[]')::text" : 'json_group_array(client_id)';
   return store.all(`SELECT id,label,all_clients,created_at,expires_at,revoked_at,
-    (SELECT json_group_array(client_id) FROM mcp_clients WHERE token_id=t.id) AS client_ids
+    (SELECT ${ids} FROM mcp_clients WHERE token_id=t.id) AS client_ids
     FROM mcp_tokens t ORDER BY created_at DESC`).map(row => ({ ...row, client_ids: JSON.parse(row.client_ids) }));
 }
 
@@ -248,8 +318,10 @@ export function cleanExpired(store) {
   const now = Date.now();
   store.tx(() => {
     store.run('DELETE FROM sessions WHERE expires_at<=?', now);
+    store.run('DELETE FROM staged_uploads WHERE expires_at<=?', new Date(now).toISOString());
     store.run('DELETE FROM setup_tokens WHERE expires_at<=?', now);
     store.run('DELETE FROM rate_limits WHERE expires_at<=?', now);
     store.run("UPDATE form_links SET draft='{}' WHERE expires_at<=? AND draft<>'{}'", now);
+    store.run('DELETE FROM attachments WHERE submission_id IS NULL AND form_key IN (SELECT token_hash FROM form_links WHERE expires_at<=? OR revoked=1)',now);
   });
 }
