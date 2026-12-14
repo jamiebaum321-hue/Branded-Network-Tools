@@ -19,16 +19,38 @@ export function projectWeek(value) {
   return date.toISOString().slice(0,10);
 }
 
+// What the records already show for each client: a step is done, or in progress ("working") once it has visibly started.
 function recordedMilestones(s,ids,week) {
   const result=new Map(ids.map(id=>[id,new Map()]));
   if(!ids.length) return result;
   const selected='IN (SELECT value FROM json_each(?))',keys=JSON.stringify(ids);
-  function add(id,step,at) {if(at) result.get(id).set(step,at);}
+  function add(id,step,at,status='done') {
+    const steps=result.get(id);
+    if(at && steps.get(step)?.status!=='done') steps.set(step,{status,at});
+  }
   const intakes=s.all(`SELECT client_id,min(submitted_at) at FROM submissions WHERE client_id ${selected} GROUP BY client_id`,keys);
-  for(const r of intakes) add(r.client_id,'intake',r.at);
+  for(const r of intakes) {add(r.client_id,'intake',r.at);add(r.client_id,'intake_sent',r.at);}
   const sent=s.all(`SELECT f.client_id,min(coalesce(d.attempted_at,d.created_at)) at FROM dispatches d JOIN form_links f ON d.intake_link_id=f.public_id
     WHERE d.status='accepted' AND f.client_id ${selected} GROUP BY f.client_id`,keys);
   for(const r of sent) add(r.client_id,'intake_sent',r.at);
+  // A link the client has opened was clearly sent, and means the intake itself is under way.
+  const links=s.all(`SELECT client_id,min(created_at) created,min(opened_at) opened,max(CASE WHEN draft<>'{}' THEN created_at END) drafted
+    FROM form_links WHERE client_id ${selected} GROUP BY client_id`,keys);
+  for(const r of links) {
+    add(r.client_id,'intake_sent',r.opened);
+    add(r.client_id,'intake_sent',r.created,'working');
+    add(r.client_id,'intake',r.opened||r.drafted,'working');
+  }
+  const queued=s.all(`SELECT f.client_id,min(d.created_at) at FROM dispatches d JOIN form_links f ON d.intake_link_id=f.public_id
+    WHERE d.status IN ('queued','sending') AND f.client_id ${selected} GROUP BY f.client_id`,keys);
+  for(const r of queued) add(r.client_id,'intake_sent',r.at,'working');
+  // The review follows its checklist: every section checked is done, some checked is in progress.
+  const reviews=s.all(`SELECT r.client_id,r.checklist FROM intake_reviews r WHERE r.client_id ${selected} AND r.submission_id=
+    (SELECT id FROM submissions WHERE client_id=r.client_id ORDER BY version DESC LIMIT 1)`,keys);
+  for(const r of reviews) {
+    const checks=JSON.parse(r.checklist||'[]'),reviewed=checks.filter(c=>c.reviewed).length;
+    if(reviewed) add(r.client_id,'intake_review','checklist',reviewed>=sections.length?'done':'working');
+  }
   const intros=s.all(`SELECT e.client_id,min(e.occurred_at) at,min(CASE WHEN n.category='priority' THEN e.occurred_at END) icp
     FROM connection_events e JOIN client_connections n ON e.client_id=n.client_id AND e.node_key=n.node_key
     WHERE e.kind='sent' AND e.client_id ${selected} GROUP BY e.client_id`,keys);
@@ -52,6 +74,7 @@ export function projectGrid(s, a, month, clientId, week = '', includeProspects =
   if (clientId) args.push(clientId);
   const rows=s.all(`SELECT c.id,c.name,c.owner_id,u.name owner,e.id engagement_id,e.stage,e.signed_at,
     e.details, b.goals,b.deliverables,coalesce(b.version,0) version,
+    (SELECT count(*) FROM engagements x WHERE x.client_id=c.id AND x.line='solutions' AND json_extract(x.details,'$.unwon_at') IS NOT NULL) unwon,
     (SELECT answers FROM submissions WHERE client_id=c.id ORDER BY version DESC LIMIT 1) intake,
     (SELECT id FROM submissions WHERE client_id=c.id ORDER BY version DESC LIMIT 1) latest_submission
     FROM clients c JOIN users u ON u.id=c.owner_id LEFT JOIN engagements e ON e.id=(${primaryEngagement})
@@ -62,13 +85,18 @@ export function projectGrid(s, a, month, clientId, week = '', includeProspects =
   const recorded=recordedMilestones(s,rows.map(r=>r.id),week);
   return rows.filter(row=>includeProspects || clientId || row.signed_at || ['active','signed','onboarding','complete'].includes(row.stage)).map((row)=>{
     const intake=JSON.parse(row.intake || '{}'), terms=JSON.parse(row.details || '{}'), steps=byClient.get(row.id);
-    for(const [key,at] of recorded.get(row.id)) {
-      steps[key]={...steps[key],status:'done',evidence:true,completed_at:at,version:steps[key]?.version||0};
+    for(const [key,{status,at}] of recorded.get(row.id)) {
+      if(status==='done') steps[key]={...steps[key],status:'done',evidence:true,completed_at:at,version:steps[key]?.version||0};
+      // Started work shows as In progress unless someone has already set the step themselves.
+      else if(!steps[key] || steps[key].status==='pending') steps[key]={...steps[key],status:'working',started:true,version:steps[key]?.version||0};
     }
+    const ready=Boolean(row.signed_at || ['active','signed','onboarding','complete'].includes(row.stage));
     return {id:row.id,name:row.name,owner:row.owner,owner_id:row.owner_id,engagement_id:row.engagement_id,
+      // Moved out of Won: kept off every project board until it is won again.
+      paused:!ready && Number(row.unwon)>0,
       latest_submission:row.latest_submission,contact_email:intake.contact_email || terms.contact_email || '',
       goals:row.goals ?? intake.priorities ?? '',deliverables:row.deliverables ?? terms.package ?? '',
-      version:row.version,steps,signed_at:row.signed_at,delivery_ready:Boolean(row.signed_at || ['active','signed','onboarding','complete'].includes(row.stage))};
+      version:row.version,steps,signed_at:row.signed_at,delivery_ready:ready};
   });
 }
 
@@ -116,17 +144,23 @@ export function saveStep(s,a,input) {
       if(new Set(checks.map(c=>c.section)).size!==checks.length) throw new AppError(400,'A checklist section may appear only once.');
       if(d.status==='done' && (checks.length!==sections.length || checks.some(c=>!c.reviewed))) throw new AppError(400,'Review every intake section before completing the review.');
       if(d.checklist) {
+        // The checklist moves the status along: every section reviewed is Done, a first section reviewed is In progress.
+        const reviewed=checks.filter(c=>c.reviewed).length;
+        if(reviewed>=sections.length) d.status='done';
+        else if(reviewed && d.status==='pending') d.status='working';
+      }
+      if(d.checklist) {
         if(!d.submission_id) throw new AppError(400,'Identify the intake version being reviewed.');
         s.run(`INSERT INTO intake_reviews VALUES(?,?,?) ON CONFLICT(client_id,submission_id) DO UPDATE SET checklist=excluded.checklist`,d.client_id,latest.id,JSON.stringify(checks));
       }
     } else if(d.checklist || d.submission_id) throw new AppError(400,'This milestone has no intake checklist.');
-    if(d.status!=='done' && recordedMilestones(s,[d.client_id],stage.cadence==='week'?period:'').get(d.client_id).has(d.step))
+    if(d.status!=='done' && d.step!=='intake_review' && recordedMilestones(s,[d.client_id],stage.cadence==='week'?period:'').get(d.client_id).get(d.step)?.status==='done')
       throw new AppError(409,'Recorded activity has completed this milestone.');
     s.run(`INSERT INTO project_steps VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(client_id,step,period) DO UPDATE SET
       status=excluded.status,owner_id=excluded.owner_id,due=excluded.due,notes=excluded.notes,updated_at=excluded.updated_at,version=excluded.version`,
       d.client_id,d.step,period,d.status,d.owner_id || null,d.due || '',d.notes || '',iso(),d.version+1);
     audit(s,a,'project.milestone_updated','project',d.client_id,d.client_id,{step:d.step,period,status:d.status});
-    return {version:d.version+1};
+    return {version:d.version+1,status:d.status};
   });
 }
 export function saveBrief(s,a,client,input) {

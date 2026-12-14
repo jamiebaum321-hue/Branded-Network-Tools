@@ -817,7 +817,7 @@ test('persistent store keeps accounts across restarts and only runs migrations o
     const reopened = openStore(file);
     try {
       assert.equal(reopened.get('SELECT email FROM users').email, adminEmail);
-      assert.equal(reopened.get('PRAGMA user_version').user_version, 8);
+      assert.equal(reopened.get('PRAGMA user_version').user_version, 9);
     } finally { reopened.db.close(); }
   } finally {
     for (const suffix of ['', '-wal', '-shm']) rmSync(`${file}${suffix}`, { force: true });
@@ -1196,7 +1196,9 @@ test('signed delivery, versioned intake review, shared introduction history and 
   await f.admin(root+'/milestones',saveReview(0,'working'),'PUT');
   await f.admin(root+'/milestones',saveReview(1,'done'),'PUT',400);
   await f.admin(root+'/milestones',{step:'kickoff',status:'done',version:0},'PUT');
-  assert.equal(clientRow(await board('onboarding')).percent,50);
+  // A submitted intake shows the form was sent, so three of the four onboarding steps are done.
+  assert.equal(clientRow(await board('onboarding')).percent,75);
+  assert.equal(clientRow(await board('onboarding')).steps.intake_sent.status,'done');
   checklist[6].reviewed=true;
   await f.admin(root+'/milestones',saveReview(1,'done'),'PUT');
   await intake(answers);assert.deepEqual((await f.admin(root+'/intake-review')).checklist,[]);
@@ -1226,4 +1228,148 @@ test('signed delivery, versioned intake review, shared introduction history and 
   assert.doesNotMatch(report.body,/Confidential call notes|Staff only note/);
   const isolated=await f.tokenFor(await f.addClient('Separate client'));
   assert.equal((await f.call(isolated,'record_introduction_activity',{...sent,client_id:cid})).status,404);
+});
+
+test('a won engagement can leave Won freely, pausing its project boards while every record is kept', async t=>{
+  const f=await fixture(t);
+  const {pipelineSummary}=await import('../public/sales-summary.mjs');
+  const deal=await f.admin('/api/workspaces/solutions/engagements',{client_mode:'new',company:'Return Table',details:{monthly:500000,term:'12 months'}});
+  const path='/api/engagements/'+deal.id,cid=deal.client_id;
+  const custom=(await f.admin('/api/project-library',{name:'Launch plan',cadence:'once',stages:['Brief'],clients:[]})).id;
+  const row=async key=>(await f.admin('/api/project-library/'+key)).projects[0].rows.find(c=>c.id===cid);
+  const board=async()=>(await f.admin('/api/workspaces/solutions'));
+  const open=['outreach','first_engagement','agreement_sent'];
+  let totals=pipelineSummary((await board()).deals,open,'2026-12-14');
+  assert.deepEqual([totals.revenue,totals.arr,totals.count],[{pipeline:6000000,won:0,lost:0},{pipeline:6000000,won:0,lost:0},{pipeline:1,won:0,lost:0}]);
+  assert(!await row('onboarding'));
+
+  await f.admin(path,{version:1,stage:'signed'},'PATCH');
+  for(const key of ['onboarding','introductions','follow-ups','weekly-report',custom]) assert(await row(key),key);
+  await f.admin('/api/clients/'+cid+'/milestones',{step:'kickoff',status:'done',version:0,notes:'Kickoff held'},'PUT');
+  totals=pipelineSummary((await board()).deals,open,todayKey('America/New_York'));
+  assert.deepEqual([totals.revenue.won,totals.arr.won,totals.mrr,totals.revenue.pipeline],[6000000,6000000,500000,0]);
+
+  // No agreement, value or reason is needed to move a signed engagement back.
+  await f.admin(path,{version:2,stage:'first_engagement'},'PATCH');
+  const reopened=(await f.admin(path)).deal;
+  assert.equal(reopened.signed_at,null);assert.equal(reopened.stage,'first_engagement');assert(reopened.details.unwon_at);
+  for(const key of ['onboarding','introductions','follow-ups','weekly-report',custom]) assert(!await row(key),key);
+  assert(!(await f.admin('/api/project-library')).clients.some(c=>c.id===cid));
+  assert.equal(f.store.get("SELECT count(*) n FROM dispatches WHERE engagement_id=? AND kind='agreement_signed' AND status='queued'",deal.id).n,0);
+  assert.equal(f.store.get('SELECT status FROM project_steps WHERE client_id=? AND step=?',cid,'kickoff').status,'done');
+  assert((await f.admin('/api/admin/audit?action=engagement.reopened')).items.length===1);
+
+  // Winning again restores the boards with the earlier milestone, and Won to Lost works the same way.
+  await f.admin(path,{version:3,stage:'signed'},'PATCH');
+  const back=await row('onboarding');
+  assert.equal(back.steps.kickoff.status,'done');assert.equal(back.steps.kickoff.notes,'Kickoff held');assert(await row(custom));
+  assert.equal((await f.admin(path)).deal.details.unwon_at,undefined);
+  await f.admin(path,{version:4,stage:'dead'},'PATCH');
+  totals=pipelineSummary((await board()).deals,open,'2026-12-14');
+  assert.deepEqual([totals.revenue,totals.arr,totals.count],[{pipeline:0,won:0,lost:6000000},{pipeline:0,won:0,lost:6000000},{pipeline:0,won:0,lost:1}]);
+  assert(!await row('onboarding'));
+  // Media and Capital keep their rule.
+  f.store.run("INSERT INTO workspace_members VALUES(?,'media') ON CONFLICT DO NOTHING",f.owner.user.id);
+  const media=await f.admin('/api/workspaces/media/engagements',{company:'Studio Group',details:{agreement_url:'https://example.com/a'}});
+  await f.admin('/api/engagements/'+media.id,{version:1,stage:'signed'},'PATCH');
+  await f.admin('/api/engagements/'+media.id,{version:2,stage:'outreach'},'PATCH',400);
+});
+
+test('onboarding milestones follow the intake: sent, opened, submitted and reviewed', async t=>{
+  const f=await fixture(t);
+  const {sections}=await import('../public/intake-fields.mjs');
+  const deal=await f.admin('/api/workspaces/solutions/engagements',{client_mode:'new',company:'Signal Dining',details:{deal_value:100000}});
+  const cid=deal.client_id,root='/api/clients/'+cid;
+  await f.admin('/api/engagements/'+deal.id,{version:1,stage:'signed'},'PATCH');
+  const steps=async()=>{const s=(await f.admin('/api/project-library/onboarding')).projects[0].rows.find(c=>c.id===cid).steps;
+    return ['intake_sent','intake','intake_review','kickoff'].map(k=>s[k]?.status||'pending').join(' ');};
+  assert.equal(await steps(),'pending pending pending pending');
+  const link=(await f.admin(root+'/form-link',{})).path;
+  assert.equal(await steps(),'working pending pending pending');
+  await f.check('/api'+link,{});
+  assert.equal(await steps(),'done working pending pending');
+  // A status someone chose is kept until the records say the step is done.
+  await f.admin(root+'/milestones',{step:'intake',status:'waiting',version:0,notes:'Chasing the client'},'PUT');
+  assert.equal(await steps(),'done waiting pending pending');
+  const sub=(await f.check('/api'+link+'/submit',{method:'POST',body:{company:'Signal Dining',contact_name:'Ria Example',contact_email:'ria@example.test'}})).result.submission;
+  assert.equal(await steps(),'done done pending pending');
+  await f.admin(root+'/milestones',{step:'intake',status:'working',version:1},'PUT',409);
+
+  const checklist=sections.map(section=>({section:section.fields[0].key,reviewed:false,notes:''}));
+  const review=(version,status)=>({step:'intake_review',submission_id:sub.id,checklist,version,status});
+  checklist[0].reviewed=true;
+  assert.equal((await f.admin(root+'/milestones',review(0,'pending'),'PUT')).status,'working');
+  assert.equal(await steps(),'done done working pending');
+  for(const entry of checklist) entry.reviewed=true;
+  assert.equal((await f.admin(root+'/milestones',review(1,'working'),'PUT')).status,'done');
+  assert.equal(await steps(),'done done done pending');
+  // Un-reviewing a section moves it back without an error.
+  checklist[2].reviewed=false;
+  assert.equal((await f.admin(root+'/milestones',review(2,'working'),'PUT')).status,'working');
+  assert.equal(await steps(),'done done working pending');
+});
+
+test('deleting a client needs the word DELETE, hides it everywhere and can be undone', async t=>{
+  const f=await fixture(t);
+  const {setup}=await f.admin('/api/admin/accounts',{name:'Owner',email:'owner@example.test',role:'member',workspaces:['solutions']});
+  const member=await f.activate(setup.path),mine=f.as(member.cookie);
+  const other=await f.admin('/api/admin/accounts',{name:'Teammate',email:'mate@example.test',role:'member',workspaces:['solutions']});
+  const mate=await f.activate(other.setup.path),theirs=f.as(mate.cookie);
+  const deal=await mine('/api/workspaces/solutions/engagements',{client_mode:'new',company:'Mistake Foods'});
+  const cid=deal.client_id,root='/api/clients/'+cid;
+  await f.admin(root,{member_ids:[mate.user.id]},'PATCH');
+  const link=(await mine(root+'/form-link',{})).path;
+
+  // The owner can fix the name. A teammate with access cannot rename or delete.
+  assert.equal((await mine(root,{name:'Mistake Foods Inc'},'PATCH')).client.name,'Mistake Foods Inc');
+  await mine(root,{owner_id:f.owner.user.id},'PATCH',403);
+  await theirs(root,{name:'Renamed'},'PATCH',403);
+  await theirs(root,{confirm:'DELETE'},'DELETE',403);
+  await mine(root,{confirm:'delete'},'DELETE',400);
+  await mine(root,{},'DELETE',400);
+  assert.equal((await mine(root,{confirm:'DELETE'},'DELETE')).name,'Mistake Foods Inc');
+
+  for(const who of [mine,f.admin]) {
+    await who(root,undefined,'GET',404);
+    assert(!(await who('/api/clients')).items.some(c=>c.id===cid));
+    assert(!(await who('/api/workspaces/solutions')).deals.some(d=>d.id===deal.id));
+    await who('/api/engagements/'+deal.id,undefined,'GET',404);
+  }
+  await f.check('/api'+link,{},410);
+  // The name is free again, and the deleted record is untouched.
+  const again=await mine('/api/workspaces/solutions/engagements',{client_mode:'new',company:'Mistake Foods Inc'});
+  await mine('/api/admin/deleted-clients',undefined,'GET',403);
+  assert.deepEqual((await f.admin('/api/admin/deleted-clients')).items.map(c=>[c.id,c.name]),[[cid,'Mistake Foods Inc']]);
+  await f.admin('/api/admin/deleted-clients/'+cid+'/restore',{},'POST',409);
+  await mine('/api/clients/'+again.client_id,{name:'Mistake Foods Two'},'PATCH');
+  await f.admin('/api/admin/deleted-clients/'+cid+'/restore',{});
+  assert.equal((await mine(root)).client.name,'Mistake Foods Inc');
+  assert((await mine('/api/workspaces/solutions')).deals.some(d=>d.id===deal.id));
+  const actions=(await f.admin('/api/admin/audit')).items.map(r=>r.action);
+  assert(actions.includes('client.deleted') && actions.includes('client.restored'));
+});
+
+test('a connection deleted from the map stays off it and returns when added again', async t=>{
+  const f=await fixture(t);
+  const deal=await f.admin('/api/workspaces/solutions/engagements',{client_mode:'new',company:'Map Client'});
+  const cid=deal.client_id,root='/api/clients/'+cid;
+  await f.admin('/api/engagements/'+deal.id,{version:1,stage:'signed',details:{deal_value:0}},'PATCH');
+  const link=(await f.admin(root+'/form-link',{})).path;
+  await f.check('/api'+link+'/submit',{method:'POST',body:{company:'Map Client',contact_name:'Lee',contact_email:'lee@example.test',
+    priority_targets:[{company:'Harbor Group',contact:'Sam Target'},{company:'Keep Group'}]}});
+  const nodes=async()=>(await f.admin(root+'/workspace')).connections;
+  const target=(await nodes()).find(n=>n.company==='Harbor Group');
+  assert.equal(target.category,'priority');
+  await f.admin(root+'/introductions/activity',{key:target.key,kind:'sent',occurred_at:'2026-12-07T17:00:00Z',source_key:'intro-1'});
+  await f.admin(root+'/connections',{key:'0'.repeat(64)},'DELETE',404);
+  await f.admin(root+'/connections',{key:target.key},'DELETE');
+  // The intake still names the target, yet it stays off the map and the follow-up board.
+  assert.deepEqual((await nodes()).map(n=>n.company),['Keep Group']);
+  assert(!(await f.admin('/api/project-library/follow-ups')).targets.some(n=>n.key===target.key));
+  await f.admin(root+'/introductions/activity',{key:target.key,kind:'reply',occurred_at:'2026-12-08T17:00:00Z',source_key:'intro-2'},'POST',404);
+  // Adding the same name again brings it back with its history.
+  await f.admin(root+'/connections',{version:0,company:'Harbor Group',person:'Sam Target',category:'priority',health:'green',stage:'introduced'},'PUT');
+  const restored=(await nodes()).find(n=>n.key===target.key);
+  assert.equal(restored.health,'green');assert.equal(restored.events.length,1);
+  assert((await f.admin('/api/admin/audit?action=connection.removed')).items.length===1);
 });

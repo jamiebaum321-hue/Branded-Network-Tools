@@ -30,14 +30,15 @@ function mapView(data,query) {
     <form class="stack" data-form="filter">${hidden('tab','map')}${select('Relationship health','health',choices(healthStates),health,'All connections')}
     ${select('Sort by','sort',[{id:'latest',name:'Latest added'},{id:'oldest',name:'Oldest added'},{id:'name',name:'Name A–Z'}],sort)}
     ${field('Added from','since',since,{type:'date'})}${field('Added through','until',until,{type:'date'})}<div class="actions">${primary('Apply filters')}${link(clientUrl(id,'map'),'Reset')}</div></form></details></div>
-    <section class="relationship-map" aria-label="Client introduction map"><div class="map-root">${icon('network')}<strong>${h(data.client.name)}</strong><span>${data.connections.length} connections</span></div>
+    <section class="relationship-map" aria-label="Client introduction map"><div class="map-canvas"><div class="map-root">${icon('network')}<strong>${h(data.client.name)}</strong><span>${data.connections.length} connections</span></div>
       <div class="map-branches">${Object.entries(groups).map(([key,label])=>{
         const children=visible.filter((node)=>node.category===key);
         return `<section class="map-branch"><header><h2>${h(label)}</h2><span>${children.length}</span></header>
-          ${children.map((node)=>`<button type="button" class="map-node" data-action="sol-connection" data-key="${h(node.key)}"><span class="node-title">${h(node.company || node.person)}${icon('chevron')}</span>
+          ${children.map((node)=>`<button type="button" class="map-node" data-action="sol-connection" data-key="${h(node.key)}" data-menu="connection" data-name="${h(node.company || node.person)}"
+            title="Open ${h(node.company || node.person)}. Right-click to edit or delete."><span class="node-title">${h(node.company || node.person)}${icon('chevron')}</span>
           ${node.company && (node.contact_name||node.person)?`<span>${h(node.contact_name||node.person)}${node.title?' · '+h(node.title):''}</span>`:''}<span class="node-state"><i class="health-dot health-${h(node.health)}"></i>${h(healthStates[node.health])} · ${h(relationshipStages[node.stage])}</span>
           ${node.unanswered?'<small>Awaiting reply</small>':''}${node.next_action?`<small>${h(node.next_action)}</small>`:''}</button>`).join('') || '<p class="map-empty">No matching connections</p>'}</section>`;
-      }).join('')}</div></section>`;
+      }).join('')}</div></div></section>`;
 }
 
 function peopleView(data) {
@@ -254,6 +255,9 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
       if(name==='sol-step' && d.submission_id) {
         d.checklist=[...f.querySelectorAll('[data-review]')].map(row=>({section:row.dataset.review,reviewed:row.querySelector('[name="reviewed"]').checked,notes:row.querySelector('[name="section_notes"]').value}));
         delete d.reviewed;delete d.section_notes;
+        // The board follows the checklist: all sections reviewed is Done, some is In progress.
+        const reviewed=d.checklist.filter(row=>row.reviewed).length;
+        d.status=reviewed===d.checklist.length?'done':d.status==='done'?(reviewed?'working':'pending'):d.status;
       }
       if('version' in d) d.version=Number(d.version);
       await api('/api/clients/'+client+'/'+resource,method,d);

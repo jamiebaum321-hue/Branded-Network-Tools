@@ -100,6 +100,7 @@ for (const note of notes) {
       mergeConnection(nodes,source,{company:match[2],person:match[3],category:type==='target'?'priority':type==='introduction'?'other':'strategic'});
     }
   }
+  const removed=new Set(overrides.filter(saved=>saved.removed_at).map(saved=>saved.node_key));
   for (const saved of overrides) {
     const node = nodes.get(saved.node_key) || {key:saved.node_key,sources:[]};
     const added=[node.added_at,saved.added_at].filter(Boolean).sort()[0] || '';
@@ -147,6 +148,8 @@ for (const note of notes) {
         node.sources.push({type:'note',id:note.id,at:note.created_at,label:note.author+' · Note',detail:note.body});
     }
   }
+  // A connection someone removed stays hidden even while its intake, note or research source still names it.
+  for (const key of removed) nodes.delete(key);
   return [...nodes.values()].sort((a,b) => (a.company || a.person).localeCompare(b.company || b.person) || a.person.localeCompare(b.person));
 }
 
@@ -217,14 +220,34 @@ export function saveConnection(s,a,input) {
   if (d.owner_id && !canAccessClient(s,d.owner_id,d.client_id)) throw new AppError(400,'Choose a client team member.');
   return s.tx(() => {
     const old=s.get('SELECT * FROM client_connections WHERE client_id=? AND node_key=?',d.client_id,key);
-    if ((old?.version || 0)!==d.version) throw new AppError(409,'This connection changed. Reopen it to see the latest version.');
+    // Adding a removed connection again brings it back with its history.
+    if ((old?.removed_at ? 0 : old?.version || 0)!==d.version) throw new AppError(409,'This connection changed. Reopen it to see the latest version.');
+    const next=(old?.version || 0)+1;
     s.run(`INSERT INTO client_connections(client_id,node_key,company,person,category,health,stage,next_action,due,owner_id,notes,version,added_at,title,email,origin,contact_name)
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(client_id,node_key) DO UPDATE SET
-      category=excluded.category,health=excluded.health,stage=excluded.stage,next_action=excluded.next_action,due=excluded.due,
+      category=excluded.category,health=excluded.health,stage=excluded.stage,next_action=excluded.next_action,due=excluded.due,removed_at=NULL,
       owner_id=excluded.owner_id,notes=excluded.notes,version=excluded.version,title=excluded.title,email=excluded.email,origin=excluded.origin,contact_name=excluded.contact_name`,
-      d.client_id,key,d.company,d.person,d.category,d.health,d.stage,d.next_action || '',d.due || '',d.owner_id || null,d.notes || '',d.version+1,iso(),d.title??old?.title??'',d.email??old?.email??'',d.origin??old?.origin??'',d.contact_name??old?.contact_name??'');
+      d.client_id,key,d.company,d.person,d.category,d.health,d.stage,d.next_action || '',d.due || '',d.owner_id || null,d.notes || '',next,iso(),d.title??old?.title??'',d.email??old?.email??'',d.origin??old?.origin??'',d.contact_name??old?.contact_name??'');
     audit(s,a,'connection.saved','connection',key,d.client_id,{company:d.company,person:d.contact_name??d.person,health:d.health,stage:d.stage,next_action:d.next_action||''});
-    return {key,version:d.version+1};
+    return {key,version:next};
+  });
+}
+
+export const removeConnectionSchema = object({client_id:str(80), key:str(64)});
+// Takes a connection off the map. Its history is kept, and adding the same name again restores it.
+export function removeConnection(s,a,input) {
+  const d=validate(removeConnectionSchema,input);
+  clientFor(s,a,d.client_id);
+  return s.tx(() => {
+    const node=clientWorkspace(s,a,d.client_id).connections.find(n=>n.key===d.key);
+    if(!node) throw new AppError(404,'This connection is no longer on the map.');
+    const at=iso();
+    s.run(`INSERT INTO client_connections(client_id,node_key,company,person,category,health,stage,next_action,due,owner_id,notes,version,added_at,title,email,removed_at)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,1,?,?,?,?) ON CONFLICT(client_id,node_key) DO UPDATE SET removed_at=excluded.removed_at,version=client_connections.version+1`,
+      d.client_id,d.key,node.company||'',node.person||'',node.category,node.health,node.stage,node.next_action||'',node.due||'',node.owner_id||null,node.notes||'',
+      node.added_at||at,node.title||'',node.email||'',at);
+    audit(s,a,'connection.removed','connection',d.key,d.client_id,{company:node.company,person:node.contact_name||node.person});
+    return {ok:true};
   });
 }
 

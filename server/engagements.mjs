@@ -4,6 +4,7 @@ import {
   audit,
   clientFor,
   clientScope,
+  liveClient,
   canAccessClient,
   decode,
   encode,
@@ -128,11 +129,12 @@ export function provisionClient(s, client, link = true) {
 const from = 'FROM engagements e JOIN companies c ON c.id=e.company_id JOIN users u ON u.id=e.owner_id';
 const cols = 'e.*,c.name AS company,u.name AS owner';
 function scope(a) {
-  if (a.kind === 'user' && a.role === 'admin') return ['1=1', []];
+  const live = liveClient('e.client_id');
+  if (a.kind === 'user' && a.role === 'admin') return [live, []];
   const [cx, args] = clientScope(a, 'e.client_id');
   if (a.kind === 'claude') return ['e.client_id IS NOT NULL AND (' + cx + ')', args];
   return [
-    `EXISTS(SELECT 1 FROM workspace_members w WHERE w.line=e.line AND w.user_id=?) AND
+    `${live} AND EXISTS(SELECT 1 FROM workspace_members w WHERE w.line=e.line AND w.user_id=?) AND
     (e.owner_id=? OR EXISTS(SELECT 1 FROM engagement_members m WHERE m.engagement_id=e.id AND m.user_id=?) OR (e.client_id IS NOT NULL AND (${cx})))`,
     [a.id, a.id, a.id, ...args],
   ];
@@ -429,8 +431,13 @@ function applyDealChange(s, a, key, input, config) {
       !s.get("SELECT id FROM attachments WHERE engagement_id=? AND purpose='agreement'", key)
     )
       throw new AppError(400, 'Attach the signed agreement or enter its link.');
-    if ((row.signed_at || def.delivery.includes(row.stage)) && !def.delivery.includes(next))
+    // A Solutions engagement can leave Won for any open stage or Lost. Its client then leaves the project boards
+    // until it is won again; milestones, files and intake stay on the client.
+    const reopened = row.line==='solutions' && Boolean(row.signed_at || def.delivery.includes(row.stage)) && !def.delivery.includes(next);
+    if ((row.signed_at || def.delivery.includes(row.stage)) && !def.delivery.includes(next) && !reopened)
       throw new AppError(400, 'Use Completed to close a signed engagement.');
+    if (reopened) d.unwon_at = iso();
+    if (won) delete d.unwon_at;
     let client = row.client_id;
     const owner = data.owner_id || row.owner_id;
     if (won && row.line === 'solutions' && !client) {
@@ -471,11 +478,17 @@ function applyDealChange(s, a, key, input, config) {
       owner,
       next,
       client,
-      won ? at : row.signed_at,
+      won ? at : reopened ? null : row.signed_at,
       encode(d),
       at,
       key
     );
+    if (reopened) {
+      // An accounting notice that has not gone out yet no longer applies.
+      s.run("DELETE FROM dispatches WHERE engagement_id=? AND kind='agreement_signed' AND status='queued'", key);
+      audit(s, a, 'engagement.reopened', 'engagement', key, client, { from: row.stage, to: next, signed_at: row.signed_at });
+    }
+    if (won && row.line === 'solutions' && client) enrollEverywhere(s, client);
     if (next !== row.stage)
       addItem(
         s,
@@ -485,7 +498,7 @@ function applyDealChange(s, a, key, input, config) {
           kind: 'note',
           title: names[row.stage] + ' → ' + names[next],
           status: 'done',
-          notes: next === 'dead' ? d.outcome : next === 'cold' ? 'Revisit ' + d.due : '',
+          notes: next === 'dead' ? d.outcome || '' : next === 'cold' ? 'Revisit ' + d.due : '',
         },
         at
       );
@@ -519,6 +532,11 @@ function applyDealChange(s, a, key, input, config) {
     return { id: key, version: row.version + 1 };
   });
 }
+// A won client joins every project board, including the ones with a hand-picked client list.
+export function enrollEverywhere(s, client) {
+  s.run(`INSERT INTO delivery_project_clients(project_id,client_id) SELECT p.id,? FROM delivery_projects p
+    WHERE p.deleted_at IS NULL AND p.all_clients=0 ON CONFLICT DO NOTHING`, client);
+}
 function hasAccountingHandoff(s, key) {
   return Boolean(s.get("SELECT 1 FROM dispatches WHERE engagement_id=? AND kind='agreement_signed'", key));
 }
@@ -541,6 +559,7 @@ export function recordHistoricalAgreement(s, a, key, input, config) {
       throw new AppError(409, 'Refresh the existing advisory client before recording its agreement.');
     const url = httpLink(d.agreement_url) || e.details.agreement_url || '';
     const details = { ...e.details, agreement_url: url };
+    delete details.unwon_at;
     s.run(
       "UPDATE engagements SET stage=CASE WHEN stage='unassigned' THEN 'active' ELSE stage END,signed_at=?,details=?,updated_at=?,version=version+1 WHERE id=?",
       d.signed_day + 'T17:00:00.000Z',
@@ -549,6 +568,7 @@ export function recordHistoricalAgreement(s, a, key, input, config) {
       key
     );
     if (d.notify_accounting) accounting(s, { ...e, details }, 'agreement_signed', config);
+    enrollEverywhere(s, e.client_id);
     audit(s, a, 'agreement.historical', 'engagement', key, e.client_id, {
       signed_day: d.signed_day,
       notified: d.notify_accounting,

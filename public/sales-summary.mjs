@@ -31,3 +31,17 @@ export function salesSummary(deals,today=new Date().toISOString().slice(0,10)) {
   }
   return {won,lost,mrr,arr:mrr*12};
 }
+
+// Revenue is total contract value. ARR is twelve times the monthly retainer.
+// Open deals sit in a live sales stage; won counts only retainers that are still active.
+export function pipelineSummary(deals,openStages,today=new Date().toISOString().slice(0,10)) {
+  const live=new Set(openStages),base=salesSummary(deals,today);
+  const totals={revenue:{pipeline:0,won:base.won,lost:base.lost},arr:{pipeline:0,won:base.arr,lost:0},mrr:base.mrr,count:{pipeline:0,won:0,lost:0}};
+  for (const deal of deals) {
+    const yearly=(deal.details.monthly||0)*12;
+    if (deal.signed_at || deal.stage==='signed') totals.count.won++;
+    else if (deal.stage==='dead') {totals.arr.lost+=yearly;totals.count.lost++;}
+    else if (live.has(deal.stage)) {totals.revenue.pipeline+=contractValue(deal.details);totals.arr.pipeline+=yearly;totals.count.pipeline++;}
+  }
+  return totals;
+}

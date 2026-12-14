@@ -231,17 +231,19 @@ export function suggestionPage(row) {
       <p class="muted multiline">${h(item.detail)}</p>${item.reference ? `<p class="small wrap">${outboundLink(item.reference)}</p>` : ''}</div>`).join('') : emptyState('No evidence was included.')}</section></div>`;
 }
 
+const dots = '<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
 export function clientRows(rows, zone) {
   const accents = ['iris', 'sky', 'rose', 'mint'];
   return rows.map(row => {
     const shade = [...row.name].reduce((hash, char) => (hash * 31 + char.codePointAt(0)) >>> 0, 0) % accents.length;
-    return `<a class="client-card" data-accent="${accents[shade]}" href="/clients/${pathId(row.id)}">
+    return `<div class="client-wrap"><a class="client-card" data-accent="${accents[shade]}" href="/clients/${pathId(row.id)}" data-menu="client" data-id="${h(row.id)}" data-name="${h(row.name)}" data-owner="${h(row.owner_id)}">
       <span class="client-watermark">${icon('building')}</span>
       <div class="client-card-top"><span class="client-mark" aria-hidden="true">${h(initials(row.name))}</span>
         <div class="row-main"><strong>${h(row.name)}</strong><small>${icon('user')}<span>${h(row.owner_name)}</span></small></div>
         <span class="client-open">${icon('arrow')}</span></div>
       <div class="client-facts"><span class="client-count">${icon('board')}${row.open_cards} active ${row.open_cards === 1 ? 'introduction' : 'introductions'}</span>
-        ${row.latest_submission ? badge(`Intake ${formatDate(row.latest_submission, zone)}`, 'green', 'check') : badge('No intake yet', 'neutral', 'draft')}</div></a>`;
+        ${row.latest_submission ? badge(`Intake ${formatDate(row.latest_submission, zone)}`, 'green', 'check') : badge('No intake yet', 'neutral', 'draft')}</div></a>
+      <button type="button" class="card-more" data-action="item-menu" aria-label="More options for ${h(row.name)}" title="Edit or delete">${dots}</button></div>`;
   }).join('');
 }
 
@@ -250,7 +252,9 @@ export function clientsPage(data, query, user, zone) {
     { art: 'signal-clients', signature: true })}
     <form class="client-search" data-form="filter">${field('Search clients', 'q', query.get('q'), { type: 'search', placeholder: 'Client name', max: 180, glyph: 'search' })}
     <div class="actions">${btn('Search', { type: 'submit' })}${query.size ? btn('Clear', { action: 'clear-filters', kind: 'quiet' }) : ''}</div></form>
-    <section aria-label="Client directory"><div class="client-grid" id="client-list">${data.items.length ? clientRows(data.items, zone) : `<div class="panel">${emptyState('No matching clients.')}</div>`}</div>${pageMore('more-clients', data.next_offset)}</section>`;
+    <section aria-label="Client directory"><div class="client-grid" id="client-list">${data.items.length ? clientRows(data.items, zone) : `<div class="panel">${emptyState('No matching clients.')}</div>`}</div>${pageMore('more-clients', data.next_offset)}</section>
+    <p class="quiet menu-hint">Right-click a client, or use its ••• button, to edit or delete it.</p>
+    ${user.role === 'admin' ? '<details class="panel deleted-clients" data-deleted-clients><summary>Recently deleted</summary><div class="deleted-list"><p class="quiet">Loading…</p></div></details>' : ''}`;
 }
 
 const checkboxes = (label, key, rows, selected = []) => `<fieldset class="repeater"><legend>${h(label)}</legend><div class="check-list">${rows.map(row =>

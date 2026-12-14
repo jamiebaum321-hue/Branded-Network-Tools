@@ -1,5 +1,5 @@
 export const milestoneStates = { pending:'Not started', working:'In progress', waiting:'Waiting', done:'Done' };
-export const groups = {priority:'Priority targets', strategic:'Strategic and channel partners', technology:'Technology partners', other:'Other introductions'};
+export const groups = {priority:'Ideal Customer Profile (ICP)', strategic:'Strategic and channel partners', technology:'Technology partners', other:'Other introductions'};
 export const healthStates = {unrated:'Unrated', green:'Strong', yellow:'Developing', red:'At risk'};
 export const relationshipStages = {identified:'Identified', planning:'Planning introduction', contacted:'Contacted', introduced:'Introduced', followup:'Following up', closed:'Closed'};
 export const departments = ['Leadership','Sales','Business development','Marketing','Partnerships','Other'];

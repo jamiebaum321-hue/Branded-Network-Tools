@@ -12,9 +12,9 @@ const pausedWorkspace = name => guide(name, [
 export const guides = {
   pipelines: guide('Pipelines', [
     ['[data-action="ws-new"]', 'Add an engagement', 'Choose New engagement, then select an existing client or create a client profile.'],
-    ['.sales-board', 'Move a deal forward', 'Move from Initial Contact to Engagement and Proposal Sent. Drag to Signed / Won, confirm the amount, or move a lost opportunity to Lost.'],
+    ['.sales-board', 'Move a deal forward', 'Drag a card between stages. Drag to Signed / Won and confirm the amount, or to Lost. A won deal can be dragged back out at any time.'],
     ['.sales-toolbar', 'Find the right deal', 'Search by company or contact, filter by owner, or switch on Compact cards to fit more on screen.'],
-    ['.sales-metrics', 'Read your sales totals', 'Won and Lost show contract value. MRR shows active monthly retainers. ARR is MRR multiplied by 12.'],
+    ['.sales-metrics', 'Read your sales totals', 'Revenue is total contract value in the pipeline, won and lost. ARR is the monthly retainer times 12 for the same three groups.'],
   ]),
   'deal-overview': guide('Engagement overview', [
     ['.ws-detail-grid', 'Review the engagement', 'Check the owner, contact, next action, commercial terms and agreement files.'],

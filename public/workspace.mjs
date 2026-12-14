@@ -1,6 +1,6 @@
 import { feeRow, readSca, scaEditor, scaSummary } from './sca-ui.mjs';
-import { contractValue, salesSummary } from './sales-summary.mjs';
-import { brand, btn, emptyState, field, formatDate, h, hero, hidden, icon, initials, link, metricStrip, outboundLink, select } from './ui.mjs';
+import { contractValue, pipelineSummary } from './sales-summary.mjs';
+import { brand, btn, emptyState, field, formatDate, h, hero, hidden, icon, initials, link, outboundLink, select } from './ui.mjs';
 import { billingStates, kinds, labels, lines, money, stages, statuses } from './business-lines.mjs';
 import { pipelineEditor } from './pipeline-editor.mjs';
 import { sections } from './intake-fields.mjs';
@@ -111,7 +111,7 @@ function detailValue(key, value) {
 }
 function boardCard(row) {
   const d=row.details, contact=d.contact || row.intake_contact || '', note=d.pipeline_note || row.card_note || d.next_action || '';
-  return `<a class="deal-card" draggable="true" data-deal="${h(row.id)}" data-version="${row.version}" data-stage="${h(row.stage)}" href="${base(row.line,row.id)}" title="${h([row.title,contact,note].filter(Boolean).join(' · '))}">
+  return `<a class="deal-card" draggable="true" data-deal="${h(row.id)}" data-version="${row.version}" data-stage="${h(row.signed_at?'signed':row.stage)}" data-company="${h(row.company)}" href="${base(row.line,row.id)}" title="${h([row.title,contact,note].filter(Boolean).join(' · '))}">
     <span class="card-top" aria-hidden="true"><span class="bp-initials">${h(initials(row.company))}</span>${icon('diagonal')}</span>
     <strong>${h(row.company)}</strong>${contact?`<span class="lead-contact">${h(contact)}</span>`:''}${note?`<span class="lead-note">${h(note)}</span>`:''}</a>`;
 }
@@ -127,13 +127,23 @@ function boardView(data, query, admin) {
   const owner=query.get('owner') || '', search=(query.get('q') || '').trim().toLowerCase();
   const visible=data.deals.filter(row=>(!owner || row.owner_id===owner) &&
     [row.company,row.title,row.owner,row.details.contact,row.intake_contact].join(' ').toLowerCase().includes(search));
-  const totals=salesSummary(data.deals,data.today), compact=localStorage.getItem('branded-card-density')==='compact';
-  const definitions={won:'Total contract value of signed engagements',lost:'Total contract value of closed-lost opportunities',
-    mrr:'Monthly recurring revenue from active signed retainers',arr:'Annual recurring revenue equals monthly recurring revenue multiplied by 12'};
+  const compact=localStorage.getItem('branded-card-density')==='compact';
   const liveStages=new Set(data.stages.filter(stage=>!['signed','dead'].includes(stage.id)).map(stage=>stage.id));
+  const totals=pipelineSummary(data.deals,[...liveStages],data.today),usd=value=>money(value).replace(/\.00$/,'');
   const open=visible.filter(row=>!row.signed_at && liveStages.has(row.stage)).length;
+  const deals=count=>count+' engagement'+(count===1?'':'s');
+  const tile=(group,key,label,help,note)=>`<div class="rev-tile rev-${key}" title="${h(help)}"><dt>${label}</dt><dd>${h(usd(totals[group][key]))}</dd><small>${h(note)}</small></div>`;
+  const totalsBoard=`<section class="sales-metrics revenue-board" aria-label="Sales totals">
+    <div class="rev-row"><div class="rev-head"><strong>Revenue</strong><small>Total contract value</small></div><dl>
+      ${tile('revenue','pipeline','Pipeline revenue','Total contract value of open engagements',deals(totals.count.pipeline)+' open')}
+      ${tile('revenue','won','Won revenue','Total contract value of signed engagements',deals(totals.count.won)+' won')}
+      ${tile('revenue','lost','Lost revenue','Total contract value of lost opportunities',deals(totals.count.lost)+' lost')}</dl></div>
+    <div class="rev-row"><div class="rev-head"><strong>ARR</strong><small>Monthly retainer × 12</small></div><dl>
+      ${tile('arr','pipeline','Pipeline ARR','Yearly retainer value of open engagements','If every open engagement signs')}
+      ${tile('arr','won','Won ARR','Yearly value of active signed retainers','MRR '+usd(totals.mrr))}
+      ${tile('arr','lost','Lost ARR','Yearly retainer value of lost opportunities','Not recurring')}</dl></div></section>`;
   return `<section class="sales-screen">${hero('Pipelines','Manage advisory opportunities from initial contact through a win or loss.')}
-    ${metricStrip(Object.entries({won:'Won',lost:'Lost',arr:'ARR',mrr:'MRR'}).map(([key,label])=>[label,money(totals[key]).replace(/\.00$/,''),definitions[key]]),'Sales totals','sales-metrics')}
+    ${totalsBoard}
     <div class="board-heading"><div><h2>Engagement board</h2><small>${open} open engagement${open===1?'':'s'}</small></div>${action('New engagement','ws-new','solutions','plus','primary')}</div>
     <div class="sales-toolbar"><form class="compact-filter" data-form="filter">${field('Search pipeline','q',query.get('q')||'',{type:'search',placeholder:'Company or contact',glyph:'search'})}${select('Owner','owner',data.owners,owner,'All owners')}${btn('Apply',{type:'submit'})}${search||owner?link(base('solutions'),'Clear'):''}</form>
     <div class="actions"><button type="button" class="density-switch" role="switch" aria-checked="${compact}" aria-label="Compact cards" data-action="ws-density"><i aria-hidden="true"></i>Compact cards</button>${admin?action('Edit stages','ws-columns','','settings'):''}</div></div>
@@ -172,7 +182,7 @@ function uploadForm(id, external = false, purpose = external ? 'asset' : 'agreem
               }
         ),purpose
       ) +
-        `<label class="field"><span>Files · up to 25 MiB each</span><input required multiple type="file" name="file"></label>`
+        `<label class="field file-drop"><span>Files · up to 25 MiB each</span><input required multiple type="file" name="file"></label>`
     ) + submit('Upload file'),
     id
   );
@@ -837,12 +847,13 @@ async function uploadFiles(f,values,external) {
         showDialog(stage === 'signed' ? 'Record signed agreement' : stage==='dead'?'Record loss':'Schedule first meeting', stageForm(deal, stage,(await api('/api/workspaces/solutions')).stages));
         return;
       }
+      const leavingWon = card.dataset.stage === 'signed';
       await api('/api/engagements/' + card.dataset.deal, 'PATCH', {
         stage,
         version: Number(card.dataset.version),
       });
       await render();
-      notify('Stage updated.');
+      notify(leavingWon ? card.dataset.company + ' moved out of Won and off the project boards. Their milestones, files and intake are kept.' : 'Stage updated.');
     } catch (err) {
       notify(err.message);
     }
