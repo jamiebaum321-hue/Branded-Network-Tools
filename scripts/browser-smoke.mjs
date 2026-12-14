@@ -303,7 +303,7 @@ await button(page,'Add connection').click(); await dialog.getByLabel('Company',{
   await button(dialog,'Save project brief').click(); await page.getByText('Three introductions.',{exact:true}).waitFor();
 const [exported]=await Promise.all([page.waitForEvent('download'),page.getByRole('link',{name:'Export CSV'}).click()]);
   assert.match(exported.suggestedFilename(),/Onboarding.*\.csv$/); assert.equal(await exported.failure(),null);
-  await page.locator('main').getByRole('link',{name:'Project management',exact:true}).click();
+  await page.locator('main').getByRole('link',{name:'All projects',exact:true}).click(); await heading(page,'Project management');
   await page.locator('.project-tile').filter({hasText:'Client follow-ups'}).click();
   await page.getByRole('link',{name:'Awaiting reply',exact:true}).click();
   const targetRow=page.locator('.tracking-table tr').filter({hasText:'Harbor Kitchens'});await targetRow.waitFor();
