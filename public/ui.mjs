@@ -145,6 +145,7 @@ export function shell(user, location, zone) {
     ['/projects','Project management','folder',location==='/projects'],
     ['/clients','Client Portal','team',location.startsWith('/clients') || location.startsWith('/pipeline')],
   ] : [];
+  sections.push(['/connect','Connect AI','link',location==='/connect']);
   if (user.role==='admin') sections.push(['/admin','Settings','settings',location==='/admin'||location==='/operations']);
   const current = sections.find(section => section[3]);
   const nav = sections.map(([url, label, glyph, active]) => `<a href="${url}"${active ? ' aria-current="page"' : ''}><span class="nav-icon">${icon(glyph)}</span><span>${label}</span></a>`).join('');

@@ -284,7 +284,8 @@ export function attachMailId(store, actor, cardId, activityId, input) {
 }
 
 function mcpWrite(store, actor, operation, key, clientId, target, work) {
-  if (actor.kind !== 'claude') throw new AppError(403, 'The Claude job credential is required.');
+  // Job credentials and people connected through the app's own sign-in (not read-only external identities).
+  if (actor.kind !== 'claude' && !(actor.kind === 'user' && actor.connectionId)) throw new AppError(403, 'The Claude job credential is required.');
   const hashed = digest(encode([operation, ...key]));
   const stored = store.get('SELECT client_id,target,result FROM mcp_writes WHERE key=?', hashed);
   if (stored) {
