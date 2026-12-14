@@ -29,7 +29,7 @@ export function openStore(path) {
   const db = new DatabaseSync(file, { timeout: 5000, enableForeignKeyConstraints: true });
   db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA trusted_schema=OFF;');
   const version = db.prepare('PRAGMA user_version').get().user_version;
-  if (version > 8) {
+  if (version > 10) {
     db.close();
     throw new Error('The database requires a newer app version.');
   }
@@ -99,6 +99,13 @@ export function openStore(path) {
       db.exec(readFileSync(new URL('./solutions-delivery.sql', import.meta.url), 'utf8'));
       upgradeSolutions(store);
       db.exec('PRAGMA user_version=8');
+    }
+  });
+  // Version 9 is reserved for the parallel workspace change; MCP sign-in uses version 10.
+  if (version < 10) store.tx(() => {
+    if (store.get('PRAGMA user_version').user_version < 10) {
+      db.exec(readFileSync(new URL('./mcp-connections.sql', import.meta.url), 'utf8'));
+      db.exec('PRAGMA user_version=10');
     }
   });
   return store;

@@ -2,6 +2,7 @@ import { sections } from './intake-fields.mjs';
 import { guideFor } from './tutorial-content.mjs';
 import { createTutorials } from './tutorials.mjs';
 import { solutionController } from './solution-ui.mjs';
+import { connectController } from './connect.mjs';
 import { workspaceController, intakeAssets, operations } from './workspace.mjs';
 import { connectBoardScrollbar } from './pipeline-editor.mjs';
 import { btn, emptyState, h, heading, icon, link, pathId, shell, stages } from './ui.mjs';
@@ -175,7 +176,7 @@ async function render({ focus = false } = {}) {
   const path = location.pathname;
   const query = queryHere();
   const hash = location.hash;
-  const publicRoute = path === '/forgot-password' || path.startsWith('/setup/') || path.startsWith('/onboard/') || path.startsWith('/inquire/');
+  const publicRoute = path === '/forgot-password' || path === '/oauth/authorize' || path.startsWith('/setup/') || path.startsWith('/onboard/') || path.startsWith('/inquire/');
   chrome.innerHTML = publicRoute ? '' : shell(user, path, zone);
   main.setAttribute('aria-busy', 'true');
   if (focus) main.innerHTML = '<p class="loading" role="status">Loading…</p>';
@@ -195,7 +196,14 @@ async function render({ focus = false } = {}) {
       html = intakePage(wizard.info, key, wizard.step, wizard.answers)+intakeAssets(wizard.info,key);
     } else if (path.startsWith('/inquire/')) {
       html=await workspace.page(path,query);
+    } else if (path === '/oauth/authorize') {
+      html = await connect.consent();
+      if (html === null) return;
     } else if (!user) html = signInPage(demo);
+    else if (path === '/connect') {
+      if (user.role === 'admin') context = await getContext();
+      html = await connect.page();
+    }
     else if (path==='/' || path==='/signin') {navigate('/work',{replace:true});return;}
     else if (path==='/operations') {navigate('/admin?tab=operations',{replace:true});return;}
     else if (path==='/work'||path.startsWith('/work/')) {
@@ -387,7 +395,7 @@ const forms = {
     await render();
   },
   async 'new-job'(form, data) {
-    const result = await api('/api/admin/job-tokens', 'POST', { label: data.get('label'), days: Number(data.get('days')),
+    const result = await api('/api/admin/job-tokens', 'POST', { label: data.get('label'), ...(data.get('days') ? { days: Number(data.get('days')) } : {}),
       all_clients: data.has('all_clients'), client_ids: data.getAll('client_ids') });
     await render();
     revealValue('Claude job credential', result.token, 'Copy this value into the team job’s secret store. This is the only time it’s displayed.');
@@ -530,7 +538,7 @@ const actions = {
   alerts: showAlerts,
   'mark-alerts': async button => { await api('/api/alerts/seen', 'POST', { ids: button.dataset.ids.split(',') }); await showAlerts(); },
   account: () => showDialog('Account', `<div class="stack"><div><strong>${h(user.name)}</strong><p class="muted">${h(user.email)}</p></div>
-    <div class="actions">${link('/profile','My profile','user')}${user.role==='admin'?link('/admin','Team settings','settings'):''}${btn('Sign out', { action: 'logout', glyph: 'logout' })}</div></div>`, { glyph: 'user' }),
+    <div class="actions">${link('/profile','My profile','user')}${link('/connect','Connect your AI','link')}${user.role==='admin'?link('/admin','Team settings','settings'):''}${btn('Sign out', { action: 'logout', glyph: 'logout' })}</div></div>`, { glyph: 'user' }),
   logout: async () => { await api('/api/session/logout', 'POST'); user = null; context = null; navigate('/signin', { replace: true }); },
   'close-dialog': () => dialog.close(),
   'clear-filters': () => navigate(location.pathname),
@@ -721,8 +729,9 @@ document.addEventListener('drop', async event => {
 const workspace=workspaceController({api,navigate,render,showDialog,notify,clipboard,getUser:()=>user,getZone:()=>zone,
   onIntakeUpload:(key,file)=>{if(wizard?.key!==key)return;if(!wizard.info.files.some((f)=>f.id===file.id))wizard.info.files.push(file);return wizard.info.files;}});
 const solutions=solutionController({api,navigate,render,showDialog,notify,getUser:()=>user,getZone:()=>zone,setUser:(value)=>{user=value;}});
-Object.assign(forms,workspace.forms,solutions.forms);
-Object.assign(actions,workspace.actions,solutions.actions);
+const connect=connectController({api,render,showDialog,notify,clipboard,getUser:()=>user,setUser:(value)=>{user=value;},getZone:()=>zone,isDemo:()=>demo});
+Object.assign(forms,workspace.forms,solutions.forms,connect.forms);
+Object.assign(actions,workspace.actions,solutions.actions,connect.actions);
 window.addEventListener('popstate', () => { if (dialog.open) dialog.close(); void render({ focus: true }); });
 document.addEventListener('visibilitychange', refreshAlertDot);
 setInterval(refreshAlertDot, 60000);

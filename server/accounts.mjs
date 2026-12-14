@@ -124,6 +124,8 @@ export function changeAccount(store, actor, userId, input) {
     if (!enabled) {
       store.run('DELETE FROM sessions WHERE user_id=?', userId);
       store.run('DELETE FROM setup_tokens WHERE user_id=?', userId);
+      store.run('UPDATE mcp_connections SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL', Date.now(), userId);
+      store.run('DELETE FROM oauth_access_tokens WHERE connection_id IN (SELECT id FROM mcp_connections WHERE user_id=?)', userId);
     }
     audit(store, actor, 'account.updated', 'user', userId, null, { role, enabled: Boolean(enabled), onboarding_alerts: Boolean(alerts) });
     return userRow(store, userId);
@@ -263,20 +265,21 @@ export function listJobTokens(store, actor) {
 
 export function createJobToken(store, actor, input) {
   requireAdmin(actor);
-  const data = validate(object({ label: str(100), all_clients: bool, client_ids: list(str(80), 500), days: int(1, 365) }), input);
-  const clients = [...new Set(data.client_ids)];
+  // Job credentials last until revoked unless the admin sets an expiry.
+  const data = validate(object({ label: str(100), all_clients: bool, client_ids: list(str(80), 500), days: int(1, 3650) }, ['label', 'all_clients']), input);
+  const clients = [...new Set(data.client_ids ?? [])];
   if (!data.all_clients && !clients.length) throw new AppError(400, 'Choose at least one client or All clients.');
   if (data.all_clients && clients.length) throw new AppError(400, 'Choose either All clients or specific clients.');
   return store.tx(() => {
     clients.forEach(clientId => clientFor(store, actor, clientId));
     const value = `bnt_${token()}`;
     const tokenId = id();
-    const expiresAt = Date.now() + data.days * 86400000;
+    const expiresAt = data.days ? Date.now() + data.days * 86400000 : 253402300799000;
     store.run(`INSERT INTO mcp_tokens(id,token_hash,label,all_clients,created_by,created_at,expires_at)
       VALUES(?,?,?,?,?,?,?)`, tokenId, digest(value), data.label, Number(data.all_clients), actor.id, iso(), expiresAt);
     clients.forEach(clientId => store.run('INSERT INTO mcp_clients VALUES(?,?)', tokenId, clientId));
     audit(store, actor, 'mcp.token_issued', 'mcp_token', tokenId, null, { all_clients: data.all_clients, client_count: clients.length });
-    return { id: tokenId, token: value, expires_at: new Date(expiresAt).toISOString() };
+    return { id: tokenId, token: value, expires_at: data.days ? new Date(expiresAt).toISOString() : null };
   });
 }
 
@@ -321,6 +324,9 @@ export function cleanExpired(store) {
     store.run('DELETE FROM staged_uploads WHERE expires_at<=?', new Date(now).toISOString());
     store.run('DELETE FROM setup_tokens WHERE expires_at<=?', now);
     store.run('DELETE FROM rate_limits WHERE expires_at<=?', now);
+    store.run('DELETE FROM oauth_access_tokens WHERE expires_at<=?', now);
+    store.run('DELETE FROM oauth_codes WHERE expires_at<=?', now - 86400000);
+    store.run("DELETE FROM oauth_clients WHERE kind='dcr' AND created_at<=? AND id NOT IN (SELECT client_id FROM mcp_connections WHERE client_id IS NOT NULL)", now - 7 * 86400000);
     store.run("UPDATE form_links SET draft='{}' WHERE expires_at<=? AND draft<>'{}'", now);
     store.run('DELETE FROM attachments WHERE submission_id IS NULL AND form_key IN (SELECT token_hash FROM form_links WHERE expires_at<=? OR revoked=1)',now);
   });

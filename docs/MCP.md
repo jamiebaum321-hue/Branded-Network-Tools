@@ -1,71 +1,64 @@
-# MCP and the Claude job
+# Connecting Claude, ChatGPT and other AI apps
 
-The app exposes an authenticated Streamable HTTP endpoint at `https://<app-host>/mcp`. Use the app URL as the resource identifier, including `/mcp`. A client-scoped integration job uses an app-issued bearer credential. A staff member's Claude connection uses their OAuth identity, workspace membership and engagement permissions.
+Branded Tools is an MCP server at `https://<app-host>/mcp` and its own OAuth sign-in. A person connects their AI app with their normal Branded Tools account, and the app then works as that person, with the same role and client access as the web app. Everyone can find the steps under **Connect AI** in the navigation.
 
-## Configure the scheduled job
+## Connect
 
-In **Admin → MCP access**, create a credential with access to the clients the job manages. Save the displayed token in the job’s secret store. It is shown once. Send it as `Authorization: Bearer <token>` on each MCP request. Create a new credential before expiration and revoke the old one when the replacement works. MCP writes identify the credential as `claude` in audit records.
-
-For optional introduction discovery and follow-up collection, keep that job’s timing, mailbox cursor, event cursor and receipts in its own storage. The separate personal morning briefing is configured in Branded’s Claude.
-
-1. Read relevant cards and activity. Match confirmed Outlook sends and replies to an authorized card. Send each unambiguous match to `log_sent_email` or `log_reply` with the actual mail timestamp and stable message ID. Queue ambiguous matches for staff. A `409` with an activity ID can indicate a possible manual duplicate. The manager can link the stable message ID on the existing activity entry.
-2. Read due follow-ups, then prepare drafts from the card and authorized mail history. Call `save_draft` with the follow-up ID. The app creates a fallback when a follow-up first comes due. Claude can replace an untouched fallback. Staff-edited or reviewed drafts stay in place. The manager reviews and sends from the prefilled email composer or copies the draft.
-3. Read saved onboarding versions for discovery. Use the team’s existing HubSpot, Outlook and Apollo workflow with its existing credit rules. Exclude named companies and people and respect the form’s exclusions. A linked list is a reference that the job can inspect with its own access. Publish each qualified result with its evidence, relationship, fit and score using `add_suggested_lead`. The manager makes the decision in the app.
-4. Read `list_events` starting at the job’s last saved `next_cursor`. Page through results using `has_more`. Use `audience` and `url` for notifications. Deduplicate delivery by `event.id` and recipient in the job. Skip a due event when `actionable` is false. Persist the cursor after handling the page. A failed run can replay the page without duplicating an email if its delivery receipt is already recorded.
-
-### Read tools
-
-| Tool | Result |
+| App | Steps |
 | --- | --- |
-| `list_pipeline_cards`, `get_pipeline_card` | Card state, owner, stage and entry time, last touch, next step, open follow-up, fit reason and draft status. |
-| `list_due_followups` | Due or overdue occurrences with a follow-up ID and available draft ID and status. |
-| `list_card_activity` | Recorded sends, replies, notes, introductions, drafts and stage changes. Includes occurrence time, logged time, actor and source references where available. |
-| `list_suggested_leads` | Searchable proposals with status, source, fit, evidence, relationship and score. |
-| `find_clients` | Client IDs in the caller’s scope. |
-| `list_onboarding_submissions`, `get_onboarding_submission` | Archived versions and structured answers with source references. Omit `submission_id` to fetch the latest submission by submission date. |
-| `get_onboarding_pdf_link` | A PDF URL that staff can open with app sign-in and access to the client. |
-| `list_events` | Cursor-based feed of `follow_up_due`, `reply_logged`, `stage_changed` and `onboarding_submitted`. Job credentials also receive the authorized audience. |
+| Claude (web, desktop, mobile) | On **Connect AI**, choose **Add to Claude**. Claude opens its Add custom connector dialog with the address filled in. Choose **Add**, then **Connect**, sign in to Branded Tools if asked and choose **Approve**. Team and Enterprise owners can use the organization link on the same page. |
+| ChatGPT | In ChatGPT, open Plugins, choose **+**, then **Add custom MCP server**. Paste the address, choose OAuth and approve in Branded Tools. Availability depends on the ChatGPT plan and workspace settings. |
+| Claude Code | `claude mcp add --transport http branded https://<app-host>/mcp`, then `/mcp` and Authenticate. Or create a personal token and add `--header "Authorization: Bearer <token>"`. |
+| Other tools and scripts | Use the address and a personal token as a Bearer token. |
 
-### Write tools
+A connection lasts until the person chooses **Disconnect** or an admin disables their account. Admins see every connection on **Connect AI** and can disconnect any of them.
 
-| Tool | Required values | Optional values |
-| --- | --- | --- |
-| `log_reply` | `card_id`, `mailbox_scope`, `outlook_message_id`, `received_at` | `subject`, `body` excerpt, `message_reference` |
-| `log_sent_email` | `card_id`, `mailbox_scope`, `outlook_message_id`, `sent_at` | `subject`, `body` excerpt, `message_reference`, `draft_id` when verified as the draft actually sent |
-| `save_draft` | `card_id`, one of `followup_id` or `draft_slot`, `subject`, `body` | `recipient`, `mailbox_scope` and `outlook_message_id` for a mail-derived draft |
-| `add_suggested_lead` | `client_id`, `company`, `reason`, `source`, `fit`, `evidence`, `branded_relationship`, `score`, `candidate_key` | `person`, `title`, verified `email`, `mailbox_scope` and `outlook_message_id` for a mail-derived lead |
+## What a connection can do
 
-Use RFC 3339 timestamps with an offset or `Z`. `evidence` is an array of objects with `source`, `detail` and optional `reference`. Reuse a canonical mailbox scope and immutable Outlook message ID across polls and imports. The app returns the original saved result for a replay. One stable draft slot identifies one draft on a card. One stable candidate key identifies one lead for a client and preserves its review status across rediscovery. A lead is created as pending review. Approval, dismissal and stage moves require a staff account in the app.
+Connected people get every tool, including:
 
-### Protocol check
+- the named tools for common work (`list_engagements`, `get_client_workspace`, `save_client_note`, `record_introduction_activity`, `update_project_milestone`, `get_weekly_evidence`, `log_reply`, `save_draft` and the rest; see `tools/list`), and
+- `list_app_actions` and `run_app_action`, which cover every action the web app offers. `run_app_action` runs the app's own handler for a method and path with the same checks as the browser: admin-only actions under `/api/admin/` need an admin, members only reach their assigned clients, and body size limits apply. Files and exports (PDF, CSV, Excel, uploads) return as `name`, `mime` and base64 `data` up to 4 MB. Larger files return an error that says to download them in the app.
+
+Assistants cannot sign in or out, set or reset passwords, issue setup links, approve connections, create personal tokens or job credentials, use the public intake and inquiry forms, or record tutorial visits. Every action is written to the audit log as `mcp.action` along with the record changes it makes.
+
+## Sign-in details
+
+- Discovery: `/.well-known/oauth-protected-resource/mcp` (and the root path) and `/.well-known/oauth-authorization-server`. An unauthenticated `/mcp` request returns `401` with `resource_metadata` and `scope="mcp"`.
+- Client registration: Client ID Metadata Documents (Claude, Claude Code and ChatGPT use these) and Dynamic Client Registration at `/oauth/register`. All clients are public clients (`token_endpoint_auth_method: none`).
+- Authorization code with PKCE S256 only, the `resource` indicator (`https://<app-host>/mcp`), RFC 9207 `iss` on every authorization response and exact redirect URI matching. Loopback redirects match on any port.
+- Access tokens last one hour. Refresh tokens have no expiry and rotate on every use. A replaced refresh token is accepted for two minutes to cover a lost response; later reuse disconnects the connection. Codes last two minutes and work once; reusing a code disconnects what it issued.
+- Revocation at `/oauth/revoke`. Tokens, codes and personal tokens are stored as SHA-256 hashes. Discovery, registration, token and revocation endpoints allow cross-origin requests.
+
+## Claude job credentials
+
+For a scheduled job that works across chosen clients without a person, an admin creates a job credential on **Connect AI** or **Settings → MCP access**. It is shown once, never expires unless the admin sets a number of days, and acts as the `claude` actor with the named tools only. Writes identify the credential in the audit log.
+
+1. Match confirmed Outlook sends and replies to a card with `log_sent_email` or `log_reply`, using the mail timestamp and stable message ID. A `409` with an activity ID can indicate a manual duplicate.
+2. Read due follow-ups and call `save_draft` with the follow-up ID. Staff-edited or reviewed drafts stay in place.
+3. Publish qualified discoveries with evidence using `add_suggested_lead` and a stable candidate key. Staff approve leads in the app.
+4. Read `list_events` from the job's saved `next_cursor`, page with `has_more`, deduplicate by `event.id` and recipient, and save the cursor after each page.
+
+Use RFC 3339 timestamps. Reuse mailbox scopes, message IDs, draft slots and source keys so retries return the original result.
+
+## External identity provider (optional)
+
+`MCP_ISSUER`, `MCP_INTROSPECTION_URL`, `MCP_INTROSPECTION_CLIENT_ID` and `MCP_INTROSPECTION_CLIENT_SECRET` still accept tokens from a team-run OAuth server through introspection. Those identities are bound under **Settings → Team** and stay read-only unless the issuer grants `pipeline:write`. Most teams don't need this.
+
+## Protocol check
 
 ```sh
 curl --request POST "$APP_ORIGIN/mcp" \
-  --header "Authorization: Bearer $BNT_JOB_TOKEN" \
+  --header "Authorization: Bearer $BNT_TOKEN" \
   --header 'Content-Type: application/json' \
   --header 'Accept: application/json, text/event-stream' \
-  --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"branded-job","version":"1.0"}}}'
+  --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"check","version":"1.0"}}}'
 ```
 
-Use the negotiated `MCP-Protocol-Version` header on subsequent requests. Send the `notifications/initialized` notification and then use `tools/list` for input schemas and `tools/call` to invoke a tool. Inspect the returned `isError` and status as well as the HTTP response. This endpoint returns JSON responses and works without a persistent transport session.
+The endpoint returns JSON responses without a persistent session. If a browser-based client sends an `Origin` header, add that origin to `MCP_ALLOWED_ORIGINS`.
 
-## Configure a staff connection
+## Adding a new app route
 
-1. Register this MCP resource with a team-owned OAuth authorization server that provides client registration or pre-registration supported by the chosen Claude or ChatGPT client, authorization-code flow with PKCE, and token introspection. Configure `MCP_ISSUER`, `MCP_INTROSPECTION_URL`, `MCP_INTROSPECTION_CLIENT_ID` and `MCP_INTROSPECTION_CLIENT_SECRET` in the app. The authorization server must issue `pipeline:read` tokens with the exact MCP resource URL as their audience and a stable `sub`.
-2. In **Admin → Accounts**, bind the person's stable OAuth subject to their active account. `pipeline:read` grants scoped reads. The issuer can also grant `pipeline:write` for research, activity, sales-stage and follow-up updates, campaign targets and report drafts. Account and workspace permissions are evaluated on every call. Staff approve introductions, sign contracts and release client communications in the app.
-3. Add the deployed HTTPS `/mcp` URL in the chosen client and authorize the approved reader. Verify `tools/list`, one permitted card, and denial of access to an unassigned client. If the client sends an `Origin` header, allow its exact trusted origin in `MCP_ALLOWED_ORIGINS`.
+Every route registered with `route()` needs one line in `server/mcp-catalog.mjs`: `'METHOD /api/path/{thing_id}': [area, description, input]` in `actions`, or a reason in `excluded`. The path uses each capture group named after the segment before it. `npm test` fails and names any route without an entry.
 
-The application exposes OAuth protected resource metadata at `/.well-known/oauth-protected-resource/mcp` when enabled. Configure authorization and registration on the OAuth server. Connector rollout and available authentication settings depend on the workspace. [Claude custom connector setup](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) · [OpenAI custom MCP guide](https://developers.openai.com/api/docs/guides/custom-mcp-server) · [MCP authorization specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
-
-## Business tools
-
-| Tools | Purpose and access |
-| --- | --- |
-| `list_workspaces`, `list_engagements`, `list_guest_pitches` | Staff see their assigned workspaces and deals. Pitches follow the assigned Media owner or an administrator. |
-| `get_engagement`, `get_onboarding_submission`, `get_client_asset` | Read authorized account context and versioned documents. The asset tool returns 32 KiB base64 chunks. Decode each before concatenation. A job can open engagements linked to a client in its grant. |
-| `save_introduction_research`, `record_engagement_work` | Save sourced research and dated work. Client-scoped jobs and staff writers use stable keys. Setting the work audience to `client` makes it eligible for a report. |
-| `update_engagement_followup`, `move_sales_stage` | Record dated next actions. Staff writers may move prospects between pre-signature stages. Changing an existing record requires its current version. |
-| `add_media_campaign_targets` | Staff writers can import up to 100 sourced companies into their Media campaign. The campaign and company determine duplicates. |
-| `get_weekly_evidence`, `save_weekly_report_draft` | Read client-reportable work for the period and save a draft for the owner. Reusing the draft source key preserves staff edits. |
-
-Find the three installable skills in the **Introductions**, **Weekly updates** and **Media → Conversations** screens. An owner can also install the corresponding folders from the repository. HubSpot, Outlook and Teams access comes from the connectors available to that person's Claude account. [Skill sources](../skills/) · [Claude custom skills](https://support.claude.com/en/articles/12512198-how-to-create-custom-skills)
+[MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization) · [Claude connector authentication](https://claude.com/docs/connectors/building/authentication) · [Claude custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) · [ChatGPT MCP authentication](https://developers.openai.com/plugins/build/auth)

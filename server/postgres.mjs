@@ -70,6 +70,10 @@ export function openPostgres(connectionString) {
         upgradeSolutions(store);
         store.run('INSERT INTO branded_schema_versions VALUES (3)');
       }
+      if (!store.get('SELECT 1 FROM branded_schema_versions WHERE version=5')) {
+        store.db.exec(readFileSync(new URL('./mcp-connections.sql', import.meta.url), 'utf8'));
+        store.run('INSERT INTO branded_schema_versions VALUES (5)');
+      }
     });
   } catch (error) { store.db.close(); throw error; }
   return store;
