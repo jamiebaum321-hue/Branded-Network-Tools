@@ -8,20 +8,20 @@
 }
 
 /* Sales totals: revenue and ARR, each split into pipeline, won and lost. */
-.revenue-board { display: grid; gap: 12px; margin: 16px 0 27px; }
-.rev-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: stretch; gap: 12px; }
-.rev-head { display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 14px 16px; border-radius: 8px; background: var(--hero); color: #fff; }
-.rev-head strong { font-size: 20px; letter-spacing: -.5px; line-height: 1.15; }
-.rev-head small { font: 400 10px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #b9cbdc; }
-.rev-row dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.revenue-board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 10px 18px; margin: 14px 0 20px; }
+.rev-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.rev-head { display: flex; align-items: baseline; gap: 10px; padding: 0 2px; }
+.rev-head strong { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; line-height: 1.3; color: var(--ink); }
+.rev-head small { font: 400 10px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.rev-row dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
 .rev-tile { --tone: var(--pipe); --wash: var(--pipe-wash); --deep: var(--pipe-ink);
-  display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 16px 13px; border: 1px solid var(--line); border-left: 5px solid var(--tone);
-  border-radius: 8px; background: linear-gradient(100deg, var(--wash), #fff 62%); }
+  display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 9px 12px 8px; border: 1px solid var(--line); border-left: 5px solid var(--tone);
+  border-radius: 8px; background: linear-gradient(100deg, var(--wash), #fff 70%); }
 .rev-won { --tone: var(--won); --wash: var(--won-wash); --deep: var(--won-ink); }
 .rev-lost { --tone: var(--lost); --wash: var(--lost-wash); --deep: var(--lost-ink); }
-.rev-tile dt { font: 400 11px/1.4 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--deep); }
-.rev-tile dd, .sales-metrics .rev-tile:nth-child(n) dd { margin: 0; color: var(--ink); font-size: clamp(21px, 2vw, 30px); font-weight: 700; letter-spacing: -.05em; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.rev-tile small { font-size: 12px; color: var(--muted); }
+.rev-tile dt { font: 400 10px/1.4 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--deep); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rev-tile dd, .sales-metrics .rev-tile:nth-child(n) dd { margin: 0; color: var(--ink); font-size: clamp(18px, 1.55vw, 24px); font-weight: 700; letter-spacing: -.04em; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rev-tile small { font-size: 11px; line-height: 1.35; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sales-metrics.revenue-board > div { padding-left: 0; border-left: 0; }
 
 /* Each sales stage has its own colour, carried by its column, counter and cards. */
@@ -124,13 +124,14 @@ form[data-form="ws-file"] > .button { width: 100%; }
 .deleted-row strong, .deleted-row small { display: block; }
 .deleted-row small { color: var(--muted); font-size: 12.5px; }
 
-@media (max-width: 900px) {
-  .rev-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .rev-head { flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 10px; padding: 9px 14px; }
-  .rev-row dl { gap: 8px; }
-  .rev-tile { padding: 10px 11px; border-left-width: 4px; }
+@media (max-width: 1180px) {
+  .revenue-board { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
-  .rev-row dl { grid-template-columns: minmax(0, 1fr); }
+  .rev-row dl { gap: 6px; }
+  .rev-tile { padding: 8px 8px 7px; border-left-width: 4px; }
+  .rev-tile dt { white-space: normal; letter-spacing: .04em; }
+  .rev-tile dd, .sales-metrics .rev-tile:nth-child(n) dd { font-size: 16px; }
+  .rev-tile small { display: none; }
   .relationship-map { padding: 20px 14px 24px; }
 }

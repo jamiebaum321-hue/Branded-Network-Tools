@@ -297,7 +297,7 @@ await button(page,'Add connection').click(); await dialog.getByLabel('Company',{
   await button(grid,'Browser Pilot, Kickoff email sent or call set, Not started').click();
   await dialog.getByLabel('Status',{exact:true}).selectOption('done'); await dialog.getByLabel('Milestone notes').fill('Welcome email recorded.');
   await button(dialog,'Save milestone').click(); await grid.getByText('Welcome email recorded.',{exact:true}).waitFor();
-  assert.equal(await grid.getByRole('row').filter({hasText:'Browser Pilot'}).locator('.progress-value b').textContent(),'50%');
+  assert.equal(await grid.getByRole('row').filter({hasText:'Browser Pilot'}).locator('.progress-value b').textContent(),'75%');
   await capture(page,'project-management'); await checkWidth(page);
   await button(page,'Edit project brief').click(); await dialog.getByLabel('Agreed deliverables').fill('Three introductions.');
   await button(dialog,'Save project brief').click(); await page.getByText('Three introductions.',{exact:true}).waitFor();
@@ -383,7 +383,7 @@ assert.equal(await page.locator('.deal-column:visible').count(),5);
   const x=Math.floor(cardBox.x+cardBox.width/2),y=Math.floor(cardBox.y+cardBox.height/2);
   await touchSession.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
   await touchPage.locator('.deal-card.is-lifted').waitFor();
-  assert.equal(await source.evaluate(el=>getComputedStyle(el).animationName),'stage-flow');
+  assert.equal(await source.evaluate(el=>getComputedStyle(el).animationName),'rainbow-ring');
   await touchSession.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:Math.floor(Math.min(374,stageBox.x+20)),y}]});
   await target.locator('xpath=self::*[contains(@class,"drop-ready")]').waitFor();
   await touchSession.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});

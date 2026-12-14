@@ -139,7 +139,7 @@ function boardView(data, query, admin) {
       ${tile('revenue','won','Won revenue','Total contract value of signed engagements',deals(totals.count.won)+' won')}
       ${tile('revenue','lost','Lost revenue','Total contract value of lost opportunities',deals(totals.count.lost)+' lost')}</dl></div>
     <div class="rev-row"><div class="rev-head"><strong>ARR</strong><small>Monthly retainer × 12</small></div><dl>
-      ${tile('arr','pipeline','Pipeline ARR','Yearly retainer value of open engagements','If every open engagement signs')}
+      ${tile('arr','pipeline','Pipeline ARR','Yearly retainer value of open engagements','If all open sign')}
       ${tile('arr','won','Won ARR','Yearly value of active signed retainers','MRR '+usd(totals.mrr))}
       ${tile('arr','lost','Lost ARR','Yearly retainer value of lost opportunities','Not recurring')}</dl></div></section>`;
   return `<section class="sales-screen">${hero('Pipelines','Manage advisory opportunities from initial contact through a win or loss.')}
