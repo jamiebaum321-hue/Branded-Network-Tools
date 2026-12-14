@@ -4,13 +4,14 @@ Branded Network Tools manages advisory sales and delivery for Branded Hospitalit
 
 | Screen | Workflow |
 | --- | --- |
-| Pipelines | Move opportunities from Outreach to Signed. Choose an existing client or create their profile with the engagement. Admins can add, rename, reorder and remove stages. Won and Lost use total contract value, or the fee plus the retainer over the recorded term. MRR totals active signed retainers. ARR equals MRR multiplied by 12. Signing keeps the engagement on the same client profile and queues the accounting handoff. |
-| Project management | Open Onboarding, Weekly report, Introductions or Client follow-ups, or create a project with its own icon, stages, schedule and clients. Creators and admins can edit or delete projects from the three-dot menu. Track completed milestones as a percentage and export progress, dates and notes to CSV. |
-| Clients | Start with intake and uploaded files. Send the intake through the connected workspace mailbox, open a draft in your email app, or copy its link. Add an engagement from the client header, a connection on the introduction map, or a note in Notes & activity. Weekly updates previews the client’s activity across engagements for the selected dates and exports that same content to PDF or Excel. |
+| Pipelines | Move opportunities from Outreach to Signed. Choose an existing client or create their profile with the engagement. Admins can add, rename, reorder and remove stages. The totals show revenue and ARR three ways: in the pipeline, won and lost. Revenue is total contract value, or the fee plus the retainer over the recorded term. ARR is the monthly retainer multiplied by 12. Signing keeps the engagement on the same client profile, adds the client to every project and queues the accounting handoff. Drag a card out of Signed / Won to reopen it: the client leaves the project boards, and its milestones, files and intake return if it is won again. |
+| Project management | Open Onboarding, Weekly report, Introductions or Client follow-ups, or create a project with its own icon, stages, schedule and clients. Creators and admins can edit or delete projects from the three-dot menu. Track completed milestones as a percentage and export progress, dates and notes to CSV. Onboarding marks the intake as sent, received and reviewed, in progress or done, from what the client and team have actually done. |
+| Clients | Right-click a client (or use its three-dot button) to edit or delete it. Deleting asks you to type DELETE, and an admin can restore it from Recently deleted. Start with intake and uploaded files. Send the intake through the connected workspace mailbox, open a draft in your email app, or copy its link. Add an engagement from the client header, a connection on the introduction map, or a note in Notes & activity. Right-click a connection on the map to edit it, log activity or delete it. Weekly updates previews the client’s activity across engagements for the selected dates and exports that same content to PDF or Excel. |
 | Settings | Open Team to email an invitation, resend a pending invitation or email a password reset to an active teammate. Workspace settings shows delivery status. |
 | My profile | From the account menu, edit your name, job title, phone, bio, notification preference or password. |
+| Connect AI | Add Branded Tools to Claude, ChatGPT or Claude Code. You sign in with your normal account and approve. The assistant then works as you, with your access, until you disconnect it. [Details](docs/MCP.md) |
 
-Staff can record work manually or work from their own Claude identity. Branded’s 7 a.m. briefing lives in its Claude workspace. [Business workflows and activation](docs/WORKSPACES.md)
+Staff can record work manually or connect their own Claude or ChatGPT from **Connect AI**. Branded’s 7 a.m. briefing lives in its Claude workspace. [Business workflows and activation](docs/WORKSPACES.md)
 
 Each tab opens a short tutorial on the first visit. Use the circular question mark in the bottom-right corner to replay it. Signed-in users keep their tutorial history across devices. Use **Forgot password?** on the sign-in page to request a one-hour reset link.
 
@@ -47,7 +48,7 @@ npm run admin:create -- "First Admin" admin@example.com
 npm start
 ```
 
-Admins manage accounts, clients, job access and the audit log. Members work in their assigned clients. Staff activity records the named user. The audit log also records account changes, sign-ins, card and lead actions, intake views and exports, imports, and MCP activity. Claude job writes carry the `claude` actor and its credential ID.
+Admins manage accounts, clients, AI connections, job credentials and the audit log. Members work in their assigned clients. Staff activity records the named user. The audit log also records account changes, sign-ins, card and lead actions, intake views and exports, imports, and AI connections and actions. Assistants connected by a person act as that person; Claude job writes carry the `claude` actor and its credential ID.
 
 Run `npm run db:backup -- /path/to/new-backup.sqlite` for an online SQLite backup. Schedule protected, off-host backups and test restoration on a separate volume. Retain the configured `LINK_SECRET` for existing intake links. For restore, stop the app and restore the backup as the configured database on a clean volume before starting it. This deployment model uses one writable Node instance with persistent local storage.
 

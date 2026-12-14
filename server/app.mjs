@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
-import { isIP } from 'node:net';
+import { clientIp, findRoute, checkAccess, runRoute } from './dispatch.mjs';
+import { oauthHttp, registerConnectRoutes } from './oauth.mjs';
 import { profile, saveProfile, changePassword } from './accounts.mjs';
 import { registerSolutionRoutes } from './solution-routes.mjs';
 import { registerWorkspaceRoutes } from './workspace-routes.mjs';
@@ -15,7 +16,7 @@ import { clientDetail, queueIntakeEmail, copyFormLink, createClient, getSubmissi
   revokeFormLinks, saveIntake, submitIntake, updateClient } from './clients.mjs';
 import { acknowledgeToday, metrics, today } from './dashboard.mjs';
 import { alerts, seeAlerts } from './events.mjs';
-import { metadata, mcpHttp } from './mcp.mjs';
+import { mcpHttp } from './mcp.mjs';
 import { attachMailId, board, cardDetail, completeFollowup, createCard, decideSuggestion, listActivity, listCards,
   listSuggestions, manualActivity, refreshDue, reviewDraft, staffDraft, stages, suggestionFor, updateCard } from './pipeline.mjs';
 import { submissionPdf } from './pdf.mjs';
@@ -39,6 +40,8 @@ const assets = new Map(Object.entries({
   '/solution-ui.mjs': ['solution-ui.mjs', 'text/javascript; charset=utf-8'],
   '/solution-model.mjs': ['solution-model.mjs', 'text/javascript; charset=utf-8'],
   '/solutions.css': ['solutions.css', 'text/css; charset=utf-8'],
+  '/vivid.css': ['vivid.css', 'text/css; charset=utf-8'],
+  '/quick-actions.mjs': ['quick-actions.mjs', 'text/javascript; charset=utf-8'],
   '/workspace.css': ['workspace.css', 'text/css; charset=utf-8'],
   '/ui.mjs': ['ui.mjs', 'text/javascript; charset=utf-8'],
   '/views.mjs': ['views.mjs', 'text/javascript; charset=utf-8'],
@@ -46,6 +49,8 @@ const assets = new Map(Object.entries({
   '/tutorials.mjs': ['tutorials.mjs', 'text/javascript; charset=utf-8'],
   '/tutorials.css': ['tutorials.css', 'text/css; charset=utf-8'],
   '/intake-fields.mjs': ['intake-fields.mjs', 'text/javascript; charset=utf-8'],
+  '/connect.mjs': ['connect.mjs', 'text/javascript; charset=utf-8'],
+  '/connect.css': ['connect.css', 'text/css; charset=utf-8'],
   '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
   '/favicon.ico': ['assets/brand/favicon.ico', 'image/x-icon'],
   '/assets/brand/network-mark.svg': ['assets/brand/network-mark.svg', 'image/svg+xml'],
@@ -69,7 +74,7 @@ const imageAssets = [
     .map(name => [`artwork/${name}.webp`, 'image/webp']),
 ];
 for (const [path, type] of imageAssets) assets.set(`/assets/${path}`, [`assets/${path}`, type]);
-const shellPath = /^(?:\/|\/work(?:\/(?:solutions|media|capital)(?:\/[\w-]+)?)?|\/inquire\/[\w-]+|\/projects|\/profile|\/operations|\/today|\/signin|\/forgot-password|\/pipeline(?:\/(?:metrics|cards\/[\w-]+|suggestions(?:\/[\w-]+)?))?|\/clients(?:\/[\w-]+(?:\/submissions\/[\w-]+)?)?|\/admin|\/setup\/[\w-]+|\/onboard\/[\w.-]+)$/;
+const shellPath = /^(?:\/|\/work(?:\/(?:solutions|media|capital)(?:\/[\w-]+)?)?|\/inquire\/[\w-]+|\/projects|\/profile|\/connect|\/oauth\/authorize|\/operations|\/today|\/signin|\/forgot-password|\/pipeline(?:\/(?:metrics|cards\/[\w-]+|suggestions(?:\/[\w-]+)?))?|\/clients(?:\/[\w-]+(?:\/submissions\/[\w-]+)?)?|\/admin|\/setup\/[\w-]+|\/onboard\/[\w.-]+)$/;
 const ident = '([a-zA-Z0-9_-]{1,80})';
 const options = { public: true };
 
@@ -100,7 +105,8 @@ function visibleOwners(store, actor) {
 
 export function createApp(store, config) {
   const routes = [];
-  const route = (method, path, handle, policy = {}) => routes.push({ method, regex: new RegExp(`^${path}$`), handle, policy });
+  const route = (method, path, handle, policy = {}) => routes.push({ method, path, regex: new RegExp(`^${path}$`), handle, policy });
+  registerConnectRoutes(route,store,config);
   registerWorkspaceRoutes(route,store,config);
   registerSolutionRoutes(route,store,config);
   const staticFiles = new Map([...assets].map(([path, [name, type]]) => [path, {
@@ -266,40 +272,24 @@ export function createApp(store, config) {
         await scheduledMail(store, config, cleanExpired);
         return json(res, 200, { ok: true });
       }
-      if (path === '/mcp') return await mcpHttp(req, res, store, config);
-      if (config.oauth && ['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(path)
-        && req.method === 'GET') return json(res, 200, metadata(config));
+      if (path === '/mcp') return await mcpHttp(req, res, store, config, routes);
+      if (await oauthHttp(req, res, store, config, path)) return;
       if (path.startsWith('/api/')) {
-        const candidates = routes.filter(row => row.regex.test(path));
-        const found = candidates.find(row => row.method === req.method);
+        const { found, allowed } = findRoute(routes, req.method, path);
         if (!found) {
           req.resume();
-          if (candidates.length) return empty(res, 405, { Allow: candidates.map(row => row.method).join(', ') });
+          if (allowed.length) return empty(res, 405, { Allow: allowed.join(', ') });
           throw new AppError(404, 'This endpoint does not exist.');
         }
         const session = readSession(req, config);
         const actor = sessionUser(store, session);
-        if (!actor && !found.policy.public) { req.resume(); throw new AppError(401, 'Sign in to continue.'); }
-        if (path.startsWith('/api/admin/') && actor?.role !== 'admin') { req.resume(); throw new AppError(403, 'Admin access is required.'); }
+        try { checkAccess(found, path, actor); } catch (error) { req.resume(); throw error; }
         const isWrite = req.method !== 'GET';
         if (isWrite) assertWebOrigin(req, config, appHost);
         const data = isWrite ? await readJson(req, found.policy.bodyLimit) : undefined;
         // Revalidate after receiving a body so account revocation during a slow upload takes effect.
         const current = isWrite && actor ? sessionUser(store, session) : actor;
-        if (!current && !found.policy.public) throw new AppError(401, 'Sign in to continue.');
-        const edgeIp = config.serverless && req.headers['x-vercel-forwarded-for']?.split(',')[0].trim();
-        const response = await found.handle({ res, actor: current, data, session, url,
-          ids: found.regex.exec(path).slice(1), ip: edgeIp && isIP(edgeIp) ? edgeIp : req.socket.remoteAddress ?? 'unknown' });
-        if (isWrite && !path.startsWith('/api/profile/tutorials/') && path !== '/api/password-reset'
-          && config.serverless && config.mail?.resendKey && mailReady(config)) {
-          try {
-            await drainMail(store, config, undefined, fetch, 2, response?.dispatch_id);
-            if(response?.status==='queued' && response.dispatch_id) response.status=store.get('SELECT status FROM dispatches WHERE id=?',response.dispatch_id).status;
-            if (response?.delivery === 'queued' && response.dispatch_id)
-              response.delivery = store.get('SELECT status FROM dispatches WHERE id=?', response.dispatch_id).status;
-          }
-          catch (error) { console.error('Email queue:', error.code || error.name); }
-        }
+        const response = await runRoute(store, config, { found, path, method: req.method, actor: current, data, session, url, res, ip: clientIp(req, config) });
         if (!res.headersSent && !res.writableEnded) json(res, 200, response);
         return;
       }
@@ -318,6 +308,7 @@ export function createApp(store, config) {
       }
     }
   });
+  server.appRoutes = routes;
   server.keepAliveTimeout = 5000;
   server.maxRequestsPerSocket = 1000;
   return server;

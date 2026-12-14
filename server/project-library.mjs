@@ -58,7 +58,7 @@ function library(s,actor,date,key,details=false) {
   checkLine(s,actor,'solutions');
   day(date);
   const month=date.slice(0,7),week=projectWeek(date);
-  const clients=projectGrid(s,actor,month,null,week,true);
+  const clients=projectGrid(s,actor,month,null,week,true).filter(c=>!c.paused);
   const enrollments=s.all('SELECT project_id,client_id FROM delivery_project_clients');
   const stages=s.all('SELECT * FROM delivery_stages WHERE archived=0 ORDER BY position,id');
   const ownerNames=new Map(s.all('SELECT id,name FROM users').map(u=>[u.id,u.name]));

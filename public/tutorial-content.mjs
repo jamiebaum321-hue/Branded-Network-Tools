@@ -12,9 +12,9 @@ const pausedWorkspace = name => guide(name, [
 export const guides = {
   pipelines: guide('Pipelines', [
     ['[data-action="ws-new"]', 'Add an engagement', 'Choose New engagement, then select an existing client or create a client profile.'],
-    ['.sales-board', 'Move a deal forward', 'Move from Initial Contact to Engagement and Proposal Sent. Drag to Signed / Won, confirm the amount, or move a lost opportunity to Lost.'],
+    ['.sales-board', 'Move a deal forward', 'Drag a card between stages. Drag to Signed / Won and confirm the amount, or to Lost. A won deal can be dragged back out at any time.'],
     ['.sales-toolbar', 'Find the right deal', 'Search by company or contact, filter by owner, or switch on Compact cards to fit more on screen.'],
-    ['.sales-metrics', 'Read your sales totals', 'Won and Lost show contract value. MRR shows active monthly retainers. ARR is MRR multiplied by 12.'],
+    ['.sales-metrics', 'Read your sales totals', 'Revenue is total contract value in the pipeline, won and lost. ARR is the monthly retainer times 12 for the same three groups.'],
   ]),
   'deal-overview': guide('Engagement overview', [
     ['.ws-detail-grid', 'Review the engagement', 'Check the owner, contact, next action, commercial terms and agreement files.'],
@@ -101,8 +101,18 @@ export const guides = {
     ['[data-form="preview-import"] button', 'Preview the changes', 'Choose Preview import to see how many records will be added, skipped or rejected.'],
     [['[data-action="apply-import"]', '[data-form="preview-import"]'], 'Apply the reviewed import', 'Correct any errors and preview again. Choose Apply import when the counts look right.'],
   ]),
+  connect: guide('Connect your AI', [
+    ['.connect-copy', 'Copy your address', 'This is the address Claude, ChatGPT and other assistants use to reach Branded Tools.'],
+    ['#connect-claude', 'Add it to Claude', 'Choose Add to Claude, then Connect, then Approve. It works on web, desktop and mobile.'],
+    ['#connect-mine', 'See what’s connected', 'Each assistant you approve appears here. Choose Disconnect to stop it at any time.'],
+  ]),
+  'connect-approve': guide('Approve a connection', [
+    ['.connect-facts', 'Check the details', 'Make sure it’s your account and the app you just started connecting.'],
+    ['[data-decision="approve"]', 'Approve', 'Choose Approve to let the assistant work as you. You’ll go straight back to it.'],
+    ['[data-decision="deny"]', 'Or cancel', 'Choose Cancel if you didn’t start this. Nothing is shared.'],
+  ]),
   'settings-mcp': guide('MCP access', [
-    ['[data-action="new-job"]', 'Create a credential', 'Name the Claude job, choose an expiry and select which clients it can access.'],
+    ['[data-action="new-job"]', 'Create a credential', 'Name the Claude job and select which clients it can access. It lasts until revoked unless you set an expiry.'],
     ['.panel code', 'Connect the job', 'Copy the credential when it appears and use it with the MCP endpoint shown here.'],
     ['.panel.flush', 'Manage access', 'Review each credential’s client scope and expiry. Use Revoke credential when the job no longer needs access.'],
   ]),
@@ -180,6 +190,7 @@ export function guideFor(path, query, signedIn) {
   if (path.startsWith('/onboard/')) return 'intake';
   if (path.startsWith('/inquire/')) return 'inquiry';
   if (path === '/forgot-password') return 'forgot';
+  if (path === '/oauth/authorize') return signedIn ? 'connect-approve' : 'signin';
   if (!signedIn) return 'signin';
   const [, area, page, detail] = path.split('/');
   const tab = query.get('tab');
@@ -197,5 +208,6 @@ export function guideFor(path, query, signedIn) {
   }
   if (area === 'admin') return Object.hasOwn(guides, 'settings-' + tab) ? 'settings-' + tab : 'settings-team';
   if (area === 'pipeline') return page === 'cards' ? 'contact' : detail ? 'suggestion' : 'suggestions';
+  if (area === 'connect') return 'connect';
   return area === 'profile' ? 'profile' : 'workspace';
 }

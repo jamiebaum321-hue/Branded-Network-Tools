@@ -231,17 +231,19 @@ export function suggestionPage(row) {
       <p class="muted multiline">${h(item.detail)}</p>${item.reference ? `<p class="small wrap">${outboundLink(item.reference)}</p>` : ''}</div>`).join('') : emptyState('No evidence was included.')}</section></div>`;
 }
 
+const dots = '<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
 export function clientRows(rows, zone) {
   const accents = ['iris', 'sky', 'rose', 'mint'];
   return rows.map(row => {
     const shade = [...row.name].reduce((hash, char) => (hash * 31 + char.codePointAt(0)) >>> 0, 0) % accents.length;
-    return `<a class="client-card" data-accent="${accents[shade]}" href="/clients/${pathId(row.id)}">
+    return `<div class="client-wrap"><a class="client-card" data-accent="${accents[shade]}" href="/clients/${pathId(row.id)}" data-menu="client" data-id="${h(row.id)}" data-name="${h(row.name)}" data-owner="${h(row.owner_id)}">
       <span class="client-watermark">${icon('building')}</span>
       <div class="client-card-top"><span class="client-mark" aria-hidden="true">${h(initials(row.name))}</span>
         <div class="row-main"><strong>${h(row.name)}</strong><small>${icon('user')}<span>${h(row.owner_name)}</span></small></div>
         <span class="client-open">${icon('arrow')}</span></div>
       <div class="client-facts"><span class="client-count">${icon('board')}${row.open_cards} active ${row.open_cards === 1 ? 'introduction' : 'introductions'}</span>
-        ${row.latest_submission ? badge(`Intake ${formatDate(row.latest_submission, zone)}`, 'green', 'check') : badge('No intake yet', 'neutral', 'draft')}</div></a>`;
+        ${row.latest_submission ? badge(`Intake ${formatDate(row.latest_submission, zone)}`, 'green', 'check') : badge('No intake yet', 'neutral', 'draft')}</div></a>
+      <button type="button" class="card-more" data-action="item-menu" aria-label="More options for ${h(row.name)}" title="Edit or delete">${dots}</button></div>`;
   }).join('');
 }
 
@@ -250,7 +252,9 @@ export function clientsPage(data, query, user, zone) {
     { art: 'signal-clients', signature: true })}
     <form class="client-search" data-form="filter">${field('Search clients', 'q', query.get('q'), { type: 'search', placeholder: 'Client name', max: 180, glyph: 'search' })}
     <div class="actions">${btn('Search', { type: 'submit' })}${query.size ? btn('Clear', { action: 'clear-filters', kind: 'quiet' }) : ''}</div></form>
-    <section aria-label="Client directory"><div class="client-grid" id="client-list">${data.items.length ? clientRows(data.items, zone) : `<div class="panel">${emptyState('No matching clients.')}</div>`}</div>${pageMore('more-clients', data.next_offset)}</section>`;
+    <section aria-label="Client directory"><div class="client-grid" id="client-list">${data.items.length ? clientRows(data.items, zone) : `<div class="panel">${emptyState('No matching clients.')}</div>`}</div>${pageMore('more-clients', data.next_offset)}</section>
+    <p class="quiet menu-hint">Right-click a client, or use its ••• button, to edit or delete it.</p>
+    ${user.role === 'admin' ? '<details class="panel deleted-clients" data-deleted-clients><summary>Recently deleted</summary><div class="deleted-list"><p class="quiet">Loading…</p></div></details>' : ''}`;
 }
 
 const checkboxes = (label, key, rows, selected = []) => `<fieldset class="repeater"><legend>${h(label)}</legend><div class="check-list">${rows.map(row =>
@@ -395,13 +399,13 @@ export function importPreview(result) {
 
 function tokenList(rows, context, zone) {
   return rows.length ? rows.map(row => `<div class="admin-row"><strong>${h(row.label)}</strong>
-    <span class="muted">${row.all_clients ? 'All clients' : h(row.client_ids.map(id => context.clients.find(client => client.id === id)?.name ?? 'Client').join(', '))} · ${row.revoked_at ? 'Revoked' : `Expires ${h(formatDate(row.expires_at, zone))}`}</span>
+    <span class="muted">${row.all_clients ? 'All clients' : h(row.client_ids.map(id => context.clients.find(client => client.id === id)?.name ?? 'Client').join(', '))} · ${row.revoked_at ? 'Revoked' : row.expires_at >= 253402300799000 ? 'Never expires' : `Expires ${h(formatDate(row.expires_at, zone))}`}</span>
     ${!row.revoked_at ? `<div>${btn('Revoke credential', { action: 'revoke-job', kind: 'danger', data: `data-id="${h(row.id)}"` })}</div>` : ''}</div>`).join('') : emptyState('No Claude job credentials.');
 }
 
 export function jobTokenForm(context) {
   return subjectForm('new-job', '', `${field('Credential label', 'label', 'Claude scheduled job', { required: true, max: 100 })}
-    ${field('Expires in days', 'days', 90, { type: 'number', min: 1, required: true })}
+    ${field('Expires in days (optional)', 'days', '', { type: 'number', min: 1, hint: 'Leave blank to keep it until you revoke it.' })}
     <label class="check"><input type="checkbox" name="all_clients">All clients, including future clients</label>
     ${checkboxes('Or choose specific clients', 'client_ids', context.clients)}<div>${btn('Create credential', { kind: 'primary', type: 'submit' })}</div>`);
 }
@@ -417,7 +421,7 @@ export function adminPage(tab, data, context, query, zone, preview, workspaceSet
   else if (tab === 'import') content = `<div class="stack"><section class="panel stack"><div><h2>Seed existing records</h2><p class="muted">Preview a version 1 JSON export, review its counts, then apply it.</p></div>
     ${subjectForm('preview-import', '', `<label class="field"><span>JSON export</span><input type="file" name="file" accept=".json,application/json" required></label><div>${btn('Preview import', { kind: 'primary', type: 'submit', glyph: 'upload' })}</div>`)}</section>${importPreview(preview)}</div>`;
   else if (tab === 'mcp') content = `<div class="stack"><section class="panel stack"><div class="section-head">${sectionLabel('Claude job credentials', 'lock')}${btn('Create credential', { action: 'new-job', kind: 'primary', glyph: 'plus' })}</div>
-    <p class="muted wrap">Endpoint · <code>${h(location.origin)}/mcp</code></p></section><div class="panel flush">${tokenList(data.items, context, zone)}</div></div>`;
+    <p class="muted wrap">Endpoint · <code>${h(location.origin)}/mcp</code></p><p class="muted">People connect their own Claude or ChatGPT from ${link('/connect', 'Connect your AI', 'link')}, which also lists everyone’s connections.</p></section><div class="panel flush">${tokenList(data.items, context, zone)}</div></div>`;
   else content = `<div class="stack"><div class="section-head">${sectionLabel('Team accounts', 'team')}${btn('Invite people', { action: 'invite-account', glyph: 'plus', kind: 'primary', data: `data-email-ready="${data.email_ready ? 1 : 0}"` })}</div>${accountList(data.items, data.email_ready)}</div>`;
   return `${heading('Settings', 'Manage your team, workspace access and email delivery.', '', { art: 'workspace-controls' })}${nav}${content}`;
 }

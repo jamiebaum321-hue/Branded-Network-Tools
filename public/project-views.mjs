@@ -157,7 +157,8 @@ export function projectController({api,getUser,showDialog,render,navigate,notify
       const review=t.id==='intake_review'?await api('/api/clients/'+c.id+'/intake-review'):null;
       const entries=c.activity?.[t.id];
       showDialog(t.name,form('sol-step',hidden('client',c.id)+hidden('step',t.id)+hidden('period',t.period)+hidden('version',step.version||0)+
-        `<p>${h(c.name)}${t.period?' · '+h(t.period):''}</p>`+select('Status','status',choices(step.evidence?{done:'Done'}:milestoneStates),step.status||'pending')+
+        `<p>${h(c.name)}${t.period?' · '+h(t.period):''}</p>`+(step.evidence&&!review?'<p class="quiet">Marked done from recorded activity.</p>':step.started?'<p class="quiet">Marked in progress because this step has started.</p>':'')+
+        select('Status','status',choices(step.evidence&&!review?{done:'Done'}:milestoneStates),step.status||'pending')+
         select('Owner','owner_id',owners,step.owner_id||c.owner_id,'Unassigned')+field('Due date','due',step.due,{type:'date'})+
         (review?reviewControls(review,c.id):'')+
         (entries?`<div><h3>Recorded this week</h3>${entries.length?'<ul>'+entries.map(e=>'<li>'+h(e)+'</li>').join('')+'</ul>':'<p>No activity recorded for this week.</p>'}

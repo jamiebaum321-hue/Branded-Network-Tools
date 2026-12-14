@@ -3,7 +3,8 @@ import { registerProjectLibrary } from './project-library.mjs';
 import { timeline } from './client-timeline.mjs';
 import { clientFor } from './store.mjs';
 import { checkLine, todayKey } from './engagements.mjs';
-import { clientWorkspace, recordIntroduction, saveClientNote, saveConnection, savePerson } from './solution-clients.mjs';
+import { clientWorkspace, recordIntroduction, removeConnection, saveClientNote, saveConnection, savePerson } from './solution-clients.mjs';
+import { deleteClient, deletedClients, restoreClient } from './clients.mjs';
 import { projectGrid, saveBrief, saveStep } from './solution-projects.mjs';
 
 export function registerSolutionRoutes(route,s,config) {
@@ -15,6 +16,9 @@ export function registerSolutionRoutes(route,s,config) {
     const month=url.searchParams.get('month') || todayKey(config.timeZone).slice(0,7);
     return {month,projects:projectGrid(s,actor,month)};
   });
+  route('DELETE',root,({actor,ids,data})=>deleteClient(s,actor,ids[0],data));
+  route('GET','/api/admin/deleted-clients',({actor})=>deletedClients(s,actor));
+  route('POST','/api/admin/deleted-clients/([\\w-]{1,80})/restore',({actor,ids})=>restoreClient(s,actor,ids[0]));
   route('GET',root+'/timeline',({actor,ids,url})=>timeline(s,actor,ids[0],url.searchParams.get('before')));
   route('GET',root+'/workspace',({actor,ids})=>clientWorkspace(s,actor,ids[0]));
   route('GET',root+'/intake-review',({actor,ids})=>{
@@ -28,7 +32,7 @@ export function registerSolutionRoutes(route,s,config) {
   route('PUT',root+'/project',({actor,ids,data})=>saveBrief(s,actor,ids[0],data));
   for (const [method,path,write] of [
     ['POST','introductions/activity',recordIntroduction],['POST','notes',saveClientNote],['PUT','connections',saveConnection],
-    ['PUT','people',savePerson],['PUT','milestones',saveStep],
+    ['PUT','people',savePerson],['PUT','milestones',saveStep],['DELETE','connections',removeConnection],
   ]) route(method,root+'/'+path,({actor,ids,data})=>{
     clientFor(s,actor,ids[0]);
     return write(s,actor,{...data,client_id:ids[0]});

@@ -1,0 +1,28 @@
+/* Connect your AI page and the connection consent screen. */
+.connect-address h2, .connect-grid h2, #connect-mine h2, #connect-prompts h2, #connect-team h2, #connect-jobs h2 { margin: 0; font-size: 1.08rem; }
+.connect-address p, .connect-grid section > p { margin: .2rem 0 0; }
+.connect-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.connect-copy code { flex: 1 1 260px; min-width: 0; padding: 11px 14px; border: 1px solid var(--iris-line); border-radius: 12px; background: var(--iris-wash);
+  font-size: .98rem; overflow-wrap: anywhere; }
+.connect-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; margin: 16px 0; }
+.connect-steps { margin: 0; padding-left: 1.3rem; display: grid; gap: 8px; }
+.connect-steps li::marker { color: var(--primary); font-weight: 700; }
+.connect-command { display: block; margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: var(--soft); font-size: .8rem; overflow-wrap: anywhere; }
+.connect-list { display: grid; }
+.connect-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.connect-row:first-child { border-top: 0; }
+.connect-row small { color: var(--muted); }
+.connect-new summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 650; color: var(--primary); }
+.connect-token { margin-top: 12px; max-width: 520px; }
+.connect-prompts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.connect-prompts li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--soft); }
+#connect-mine, #connect-prompts, #connect-team, #connect-jobs { margin-top: 16px; }
+.connect-consent .panel { margin-top: 16px; }
+.connect-facts { display: grid; gap: 8px; margin: 0; }
+.connect-facts div { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.connect-facts dt { min-width: 130px; color: var(--muted); }
+.connect-facts dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+.connect-warning { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--amber-bg); color: var(--amber-fg); }
+@media (max-width: 640px) {
+  .connect-row, .connect-prompts li { flex-direction: column; align-items: flex-start; }
+}

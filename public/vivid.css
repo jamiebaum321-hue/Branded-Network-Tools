@@ -1,0 +1,137 @@
+/* Colour and motion for the Pipelines board, the roomier introduction map, and right-click menus.
+   Loaded last, so these rules refine the Blueprint identity without replacing it. */
+:root {
+  --pipe: #2f6fed; --pipe-wash: #eaf1ff; --pipe-ink: #1b47a8;
+  --won: #12a150; --won-wash: #e4f7ec; --won-ink: #0b6b35;
+  --lost: #e5484d; --lost-wash: #fdecec; --lost-ink: #a3262b;
+  --rainbow: #ff2d55, #ff9500, #ffcc00, #34c759, #00c7be, #007aff, #af52de, #ff2d55;
+}
+
+/* Sales totals: revenue and ARR, each split into pipeline, won and lost. */
+.revenue-board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 10px 18px; margin: 14px 0 20px; }
+.rev-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.rev-head { display: flex; align-items: baseline; gap: 10px; padding: 0 2px; }
+.rev-head strong { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; line-height: 1.3; color: var(--ink); }
+.rev-head small { font: 400 10px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.rev-row dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.rev-tile { --tone: var(--pipe); --wash: var(--pipe-wash); --deep: var(--pipe-ink);
+  display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 9px 12px 8px; border: 1px solid var(--line); border-left: 5px solid var(--tone);
+  border-radius: 8px; background: linear-gradient(100deg, var(--wash), #fff 70%); }
+.rev-won { --tone: var(--won); --wash: var(--won-wash); --deep: var(--won-ink); }
+.rev-lost { --tone: var(--lost); --wash: var(--lost-wash); --deep: var(--lost-ink); }
+.rev-tile dt { font: 400 10px/1.4 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--deep); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rev-tile dd, .sales-metrics .rev-tile:nth-child(n) dd { margin: 0; color: var(--ink); font-size: clamp(18px, 1.55vw, 24px); font-weight: 700; letter-spacing: -.04em; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rev-tile small { font-size: 11px; line-height: 1.35; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sales-metrics.revenue-board > div { padding-left: 0; border-left: 0; }
+
+/* Each sales stage has its own colour, carried by its column, counter and cards. */
+.sales-board .deal-column { --tone: #2f6fed; --tint: #eaf1ff; --deep: #1b47a8;
+  background: linear-gradient(var(--tint), #f6f8fb 190px); border-color: var(--line); border-top: 4px solid var(--tone); }
+.sales-board .deal-column.tone-1 { --tone: #0d9488; --tint: #e0f5f2; --deep: #0a6a62; }
+.sales-board .deal-column.tone-2 { --tone: #7c3aed; --tint: #f0e9fe; --deep: #5720b8; }
+.sales-board .deal-column.tone-3 { --tone: #e5484d; --tint: #fdecec; --deep: #a3262b; }
+.sales-board .deal-column.tone-4 { --tone: #f08c00; --tint: #fff2dc; --deep: #9a5a00; }
+.sales-board .deal-column.tone-5 { --tone: #12a150; --tint: #e4f7ec; --deep: #0b6b35; }
+.sales-board .deal-column h2 { display: flex; align-items: center; gap: 8px; padding-left: 0; border-left: 0; color: var(--deep); }
+.sales-board .deal-column h2::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--tone); box-shadow: 0 0 0 3px var(--tint), 0 0 0 4px var(--tone); }
+.sales-board .deal-column > header span { background: var(--tone); color: #fff; font-weight: 600; }
+.sales-board .deal-card { border-left: 4px solid var(--tone); }
+.sales-board .deal-card .bp-initials { background: var(--tint); color: var(--deep); }
+.sales-board .deal-card:hover { border-color: var(--tone); }
+.sales-board .empty-stage { border-color: var(--tone); color: var(--deep); background: #ffffffa6; }
+.stage-chip.tone-0 { --tone: #2f6fed; } .stage-chip.tone-1 { --tone: #0d9488; } .stage-chip.tone-2 { --tone: #7c3aed; }
+.stage-chip.tone-3 { --tone: #e5484d; } .stage-chip.tone-4 { --tone: #f08c00; } .stage-chip.tone-5 { --tone: #12a150; }
+
+/* A card being dragged, and the column it can land in, wear a bold rainbow ring that turns. */
+@property --spin { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+.sales-board .deal-card.is-lifted, .sales-board .deal-card:active, .sales-board .deal-column.drop-ready {
+  border: 4px solid transparent; outline: 0;
+  background: linear-gradient(#fff, #fff) padding-box, conic-gradient(from var(--spin), var(--rainbow)) border-box;
+  background-size: auto;
+}
+.sales-board .deal-card.is-lifted, .sales-board .deal-card:active {
+  cursor: grabbing;
+  box-shadow: 0 0 0 3px #fff, -9px 0 24px -6px #ff2d5599, 9px 0 24px -6px #007aff99, 0 12px 26px -6px #af52de99, 0 -8px 22px -8px #ffcc00b3;
+}
+.sales-board .deal-column.drop-ready {
+  background: linear-gradient(var(--tint), #fff 190px) padding-box, conic-gradient(from var(--spin), var(--rainbow)) border-box;
+  box-shadow: 0 0 0 3px #fff, 0 10px 30px -8px #007aff66, 0 0 26px -6px #af52de80;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sales-board .deal-card.is-lifted, .sales-board .deal-card:active, .sales-board .deal-column.drop-ready { animation: rainbow-ring 1.6s linear infinite; }
+  @keyframes rainbow-ring { to { --spin: 360deg; } }
+}
+
+/* Introduction map: four clear branches with room between them. Narrower screens stack the branches. */
+.relationship-map { padding: 30px 22px 34px; overflow-x: auto; }
+.map-canvas { min-width: 0; }
+.map-root { margin-bottom: 44px; padding: 13px 22px; min-width: 220px; border-radius: 10px; }
+.map-root strong { font-size: 16px; }
+.map-root::after { height: 22px; }
+.map-branches { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 0; align-items: start; }
+.map-branch { padding: 0 12px 6px; }
+.map-branch::before, .map-branch::after { top: -22px; }
+.map-branch::before { height: 22px; }
+.map-branch header { min-height: 58px; padding: 11px 14px; border-radius: 9px; }
+.map-branch header h2 { font-size: 14px; line-height: 1.25; }
+.map-node { width: calc(100% - 22px); margin: 16px 0 0 22px; padding: 13px 14px; gap: 6px; border-radius: 9px; font-size: 13px; line-height: 1.4; }
+.map-node::before { top: -17px; left: -15px; width: 15px; height: calc(50% + 17px); }
+.map-node:has(+ .map-node)::after { left: -15px; }
+.map-node .node-title { font-size: 15px; }
+.map-node .node-state { font-size: 12.5px; }
+.map-node small { font-size: 12px; color: var(--muted); }
+.map-empty { margin: 16px 0 0 22px; padding: 12px 14px; border: 1px dashed var(--tree-line); border-radius: 9px; background: #ffffffb3; }
+.map-node[data-menu]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (max-width: 1240px) {
+  .map-branches { grid-template-columns: minmax(0, 1fr); gap: 26px; margin-left: 10px; padding-left: 22px; border-left: 2px solid var(--tree-line); }
+  .map-root { margin: 0 auto 22px 0; }
+  .map-root::after { left: 10px; height: 22px; }
+  .map-branch { padding: 0; max-width: 620px; }
+  .map-branch::before { inset: 22px auto auto -22px; width: 22px; height: 0; border: 0; border-top: 2px solid var(--tree-line); }
+  .map-branch::after { display: none; }
+}
+
+/* File upload: one control per row so the picker is never squeezed. */
+form:is([data-form="ws-file"], [data-form="ws-intake-file"]) .form-grid { grid-template-columns: minmax(0, 1fr); }
+.file-drop input[type="file"] { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px dashed #9fb6c9; border-radius: 6px; background: var(--soft); font-size: 13px; }
+.file-drop input[type="file"]::file-selector-button { margin-right: 12px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 5px; background: #fff; font: 600 13px Inter, Arial, sans-serif; color: var(--ink); cursor: pointer; }
+form[data-form="ws-file"] > .button { width: 100%; }
+
+/* Right-click menus and the ••• button that opens the same menu. */
+.context-menu { position: fixed; z-index: 80; display: grid; gap: 2px; min-width: 210px; padding: 6px; background: #fff; border: 1px solid var(--line); border-radius: 9px; box-shadow: var(--shadow-overlay); }
+.context-menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 8px 11px; border: 0; border-radius: 6px; background: none; color: var(--ink); font: 500 13.5px Inter, Arial, sans-serif; text-align: left; cursor: pointer; }
+.context-menu button .icon { width: 16px; height: 16px; color: var(--muted); }
+.context-menu button:is(:hover, :focus-visible) { background: var(--hover-wash); outline: 0; }
+.context-menu button.danger { color: var(--lost-ink); }
+.context-menu button.danger .icon { color: var(--lost); }
+.context-menu button.danger:is(:hover, :focus-visible) { background: var(--lost-wash); }
+.client-wrap { position: relative; display: grid; min-width: 0; }
+.client-wrap .client-facts { padding-right: 38px; }
+.card-more { position: absolute; right: 9px; bottom: 9px; display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+.card-more:is(:hover, :focus-visible) { background: var(--hover-wash); border-color: var(--line); color: var(--ink); }
+.menu-hint { margin-top: 12px; font-size: 12.5px; }
+
+/* Delete confirmation and the list of deleted clients. */
+.delete-warning { padding: 13px 15px; border: 1px solid #f3b7b9; border-left: 5px solid var(--lost); border-radius: 7px; background: var(--lost-wash); color: #5c1a1d; }
+.delete-warning strong { display: block; margin-bottom: 5px; font-size: 15px; color: var(--lost-ink); }
+.delete-warning p { margin: 4px 0 0; font-size: 13.5px; }
+.button.danger[type="submit"] { background: var(--lost); border-color: var(--lost); color: #fff; }
+.button.danger[type="submit"]:not(:disabled):is(:hover, :focus-visible) { background: #c93237; border-color: #c93237; }
+.deleted-clients { margin-top: 18px; }
+.deleted-clients > summary { font-weight: 600; cursor: pointer; }
+.deleted-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
+.deleted-row:first-child { border-top: 0; }
+.deleted-row strong, .deleted-row small { display: block; }
+.deleted-row small { color: var(--muted); font-size: 12.5px; }
+
+@media (max-width: 1180px) {
+  .revenue-board { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .rev-row dl { gap: 6px; }
+  .rev-tile { padding: 8px 8px 7px; border-left-width: 4px; }
+  .rev-tile dt { white-space: normal; letter-spacing: .04em; }
+  .rev-tile dd, .sales-metrics .rev-tile:nth-child(n) dd { font-size: 16px; }
+  .rev-tile small { display: none; }
+  .relationship-map { padding: 20px 14px 24px; }
+}
