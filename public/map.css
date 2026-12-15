@@ -32,7 +32,7 @@
 .map-branch { padding: 0 12px 6px; min-width: 0; }
 .map-branch::before, .map-branch::after { top: -22px; transition: border-color var(--map-ease); }
 .map-branch::before { height: 22px; }
-/* Header: the title and count share one centred line; the (i) sits small in the top-right corner, above the count. */
+/* Header: the title and count share one centred line; the (i) sits small in the top-right corner. */
 .map-branch header { position: relative; display: flex; align-items: center; gap: 10px; min-height: 66px; padding: 11px 10px 11px 14px; border-radius: 9px;
   transition: border-color var(--map-ease), box-shadow var(--map-ease), transform var(--map-ease); }
 .map-branch header h2 { flex: 1; min-width: 0; font-size: 14px; line-height: 1.25; }
@@ -41,7 +41,7 @@
 .map-branch:hover::before { border-color: var(--map-accent); }
 
 /* (i) button with a short explanation, on hover, keyboard focus or tap. */
-.map-branch header > .map-info { position: absolute; top: 2px; right: 13px; display: inline-flex; min-width: 0; padding: 0; border: 0; background: none; }
+.map-branch header > .map-info { position: absolute; top: 3px; right: 4px; display: inline-flex; min-width: 0; padding: 0; border: 0; background: none; }
 .map-info-button { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none;
   color: #9fb3c4; cursor: help; transition: color var(--map-ease), background var(--map-ease); }
 .map-info-button .icon { width: 13px; height: 13px; margin: 0; }
