@@ -1,0 +1,121 @@
+/* Introduction map: roomy branches that never overlap, zoom, hover feedback, info tips and right-click menus.
+   Loaded after the theme files so these rules refine the map without touching other screens.
+   Layout values follow the roomier map proposed in PR #1. */
+:root { --map-gap: 14px; --map-indent: 24px; --map-accent: var(--focus); --map-ease: 180ms cubic-bezier(.2, .75, .25, 1);
+  --lost: #e5484d; --lost-wash: #fdecec; --lost-ink: #a3262b; }
+
+.relationship-map { position: relative; padding: 0; overflow: hidden; container-type: inline-size; }
+.map-viewport { overflow: auto; padding: 30px 22px 34px; }
+.map-canvas { min-width: 0; }
+/* Zoom levels match zoomSteps in solution-ui.mjs. */
+.map-canvas[data-zoom="0.5"] { zoom: 0.5; }
+.map-canvas[data-zoom="0.67"] { zoom: 0.67; }
+.map-canvas[data-zoom="0.8"] { zoom: 0.8; }
+.map-canvas[data-zoom="0.9"] { zoom: 0.9; }
+.map-canvas[data-zoom="1.1"] { zoom: 1.1; }
+.map-canvas[data-zoom="1.25"] { zoom: 1.25; }
+.map-canvas[data-zoom="1.5"] { zoom: 1.5; }
+
+/* Zoom controls sit in the map's top-right corner. */
+.map-zoom { position: absolute; z-index: 3; top: 12px; right: 12px; display: flex; align-items: center; gap: 2px; padding: 3px;
+  border: 1px solid var(--line); border-radius: 9px; background: #fffffff0; box-shadow: var(--shadow-lift); }
+.map-zoom .button { min-height: 30px; min-width: 30px; padding: 0 7px; border: 0; background: none; box-shadow: none; justify-content: center; }
+.map-zoom .button .icon { margin: 0; width: 16px; height: 16px; }
+.map-zoom .button:is(:hover, :focus-visible) { background: var(--hover-wash); }
+.map-zoom-level { min-width: 52px !important; font-variant-numeric: tabular-nums; font-size: 12.5px; }
+
+/* Root and branches: four equal columns, joined by one line from the client. */
+.map-root { margin: 0 auto 44px; padding: 13px 22px; min-width: 220px; border-radius: 10px; }
+.map-root strong { font-size: 16px; }
+.map-root::after { height: 22px; }
+.map-branches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; align-items: start; }
+.map-branch { padding: 0 12px 6px; min-width: 0; }
+.map-branch::before, .map-branch::after { top: -22px; transition: border-color var(--map-ease); }
+.map-branch::before { height: 22px; }
+.map-branch header { position: relative; display: flex; align-items: center; gap: 8px; min-height: 58px; padding: 11px 14px; border-radius: 9px;
+  transition: border-color var(--map-ease), box-shadow var(--map-ease), transform var(--map-ease); }
+.map-branch header h2 { flex: 1; min-width: 0; font-size: 14px; line-height: 1.25; }
+.map-branch:hover header { border-color: var(--map-accent); box-shadow: var(--shadow-lift); }
+.map-branch:hover::before { border-color: var(--map-accent); }
+
+/* (i) button with a short explanation, on hover, keyboard focus or tap. */
+.map-branch header > .map-info { position: relative; display: inline-flex; min-width: 0; padding: 0; border: 0; background: none; }
+.map-info-button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none;
+  color: var(--muted); cursor: help; transition: color var(--map-ease), background var(--map-ease); }
+.map-info-button .icon { width: 16px; height: 16px; margin: 0; }
+.map-info-button:is(:hover, :focus-visible) { color: var(--map-accent); background: #ffffffb3; outline: none; }
+.map-info-button:focus-visible { box-shadow: 0 0 0 2px var(--map-accent); }
+.map-tooltip { position: absolute; z-index: 6; top: calc(100% + 8px); left: 50%; width: 240px; padding: 9px 11px; border-radius: 8px;
+  background: var(--navy, #0b1726); color: #fff; font-size: 12.5px; font-weight: 400; line-height: 1.45; text-align: left; white-space: normal;
+  box-shadow: var(--shadow-overlay); opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, -4px);
+  transition: opacity var(--map-ease), transform var(--map-ease), visibility 0s linear 180ms; }
+.map-tooltip::before { content: ''; position: absolute; top: -5px; left: 50%; width: 10px; height: 10px; background: inherit; transform: translateX(-50%) rotate(45deg); }
+.map-branch:last-child .map-tooltip { left: auto; right: -10px; transform: translateY(-4px); }
+.map-branch:last-child .map-tooltip::before { left: auto; right: 17px; transform: rotate(45deg); }
+.map-info:is(:hover, :focus-within) .map-tooltip { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
+.map-branch:last-child .map-info:is(:hover, :focus-within) .map-tooltip { transform: none; }
+
+/* Connections: each one hangs off its branch with an elbow line. */
+.map-item { position: relative; display: flex; margin: var(--map-gap) 0 0 var(--map-indent); }
+.map-item::before { content: ''; position: absolute; top: calc(-1 * var(--map-gap)); left: -16px; width: 15px; height: calc(var(--map-gap) + 24px);
+  border: solid var(--tree-line); border-width: 0 0 2px 2px; border-bottom-left-radius: 6px; transition: border-color var(--map-ease); }
+.map-item:has(+ .map-item)::after { content: ''; position: absolute; top: 20px; bottom: 0; left: -16px; border-left: 2px solid var(--tree-line); transition: border-color var(--map-ease); }
+.map-item .map-node { width: 100%; margin: 0; padding: 13px 40px 13px 14px; gap: 6px; border-radius: 9px; font-size: 13px; line-height: 1.4;
+  transition: border-color var(--map-ease), box-shadow var(--map-ease), transform var(--map-ease); }
+.map-item .map-node::before, .map-item .map-node::after { content: none; }
+.map-item .map-node .node-title { font-size: 15px; }
+.map-item .map-node .node-state { font-size: 12.5px; }
+.map-item .map-node small { font-size: 12px; color: var(--muted); }
+.map-item:hover .map-node, .map-item .map-node:focus-visible { border-color: var(--map-accent); box-shadow: var(--shadow-lift); transform: translateY(-2px); }
+.map-item:hover::before, .map-item:hover::after { border-color: var(--map-accent); }
+.map-item .map-node .node-title .icon { transition: transform var(--map-ease); }
+.map-item:hover .map-node .node-title .icon { transform: translateX(3px); }
+.map-more { position: absolute; top: 8px; right: 6px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid transparent;
+  border-radius: 6px; background: none; color: var(--muted); cursor: pointer; opacity: .55; transition: opacity var(--map-ease), background var(--map-ease); }
+.map-more .icon { width: 18px; height: 18px; margin: 0; }
+.map-item:hover .map-more, .map-more:focus-visible { opacity: 1; }
+.map-more:is(:hover, :focus-visible) { background: var(--hover-wash); border-color: var(--line); color: var(--ink); }
+.map-branch .map-empty { position: relative; margin: var(--map-gap) 0 0 var(--map-indent); padding: 12px 14px; border: 1px dashed var(--tree-line); border-radius: 9px; background: #ffffffb3; }
+.map-branch .map-empty::before { content: ''; position: absolute; top: calc(-1 * var(--map-gap) - 1px); left: -17px; width: 15px; height: calc(var(--map-gap) + 22px);
+  border: dashed var(--tree-line); border-width: 0 0 1px 1px; }
+
+/* A gentle fade-in when the map opens or the filter changes. */
+@keyframes map-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.map-branch { animation: map-in 260ms cubic-bezier(.2, .75, .25, 1) both; }
+.map-branch:nth-child(2) { animation-delay: 40ms; }
+.map-branch:nth-child(3) { animation-delay: 80ms; }
+.map-branch:nth-child(4) { animation-delay: 120ms; }
+
+/* Narrow maps stack the branches under the client instead of squeezing them. */
+@container (max-width: 900px) {
+  .map-branches { grid-template-columns: minmax(0, 1fr); gap: 26px; margin-left: 10px; padding-left: 22px; border-left: 2px solid var(--tree-line); }
+  .map-root { margin: 0 auto 22px 0; }
+  .map-root::after { left: 10px; height: 22px; }
+  .map-branch { padding: 0; max-width: 620px; }
+  .map-branch::before { inset: 29px auto auto -22px; width: 22px; height: 0; border: 0; border-top: 2px solid var(--tree-line); }
+  .map-branch::after { display: none; }
+  .map-viewport { padding: 56px 14px 24px; }
+}
+
+/* Right-click and ⋯ menu. */
+.context-menu { position: fixed; z-index: 80; display: grid; gap: 2px; min-width: 210px; padding: 6px; background: #fff; border: 1px solid var(--line);
+  border-radius: 9px; box-shadow: var(--shadow-overlay); animation: map-menu 120ms ease-out both; }
+@keyframes map-menu { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+.context-menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 8px 11px; border: 0; border-radius: 6px;
+  background: none; color: var(--ink); font: 500 13.5px Inter, Arial, sans-serif; text-align: left; cursor: pointer; }
+.context-menu button .icon { width: 16px; height: 16px; margin: 0; color: var(--muted); }
+.context-menu button:is(:hover, :focus-visible) { background: var(--hover-wash); outline: 0; }
+.context-menu button.danger { color: var(--lost-ink); }
+.context-menu button.danger .icon { color: var(--lost); }
+.context-menu button.danger:is(:hover, :focus-visible) { background: var(--lost-wash); }
+.delete-warning { padding: 13px 15px; border: 1px solid #f3b7b9; border-left: 5px solid var(--lost); border-radius: 7px; background: var(--lost-wash); color: #5c1a1d; }
+.delete-warning strong { display: block; margin-bottom: 5px; font-size: 15px; color: var(--lost-ink); }
+.delete-warning p { margin: 4px 0 0; font-size: 13.5px; }
+.button.danger[type="submit"] { background: var(--lost); border-color: var(--lost); color: #fff; }
+.button.danger[type="submit"]:not(:disabled):is(:hover, :focus-visible) { background: #c93237; border-color: #c93237; }
+
+@media (prefers-reduced-motion: reduce) {
+  .map-branch, .context-menu { animation: none; }
+  .map-branch header, .map-item .map-node, .map-item::before, .map-item::after, .map-tooltip, .map-item .map-node .node-title .icon { transition: none; }
+  .map-item:hover .map-node, .map-item .map-node:focus-visible, .map-item:hover .map-node .node-title .icon { transform: none; }
+}

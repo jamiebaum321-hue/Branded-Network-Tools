@@ -19,3 +19,10 @@ export const introKinds = {
 export const introOrigins = {intake:'Client intake',network:'Branded network',hubspot:'HubSpot',client:'Client recommendation',other:'Other'};
 export const feeTypes = { referral:'Referral',assist:'Assist',success:'Success',other:'Other' };
 export const rateUnits = { percent:'Percent',order:'USD per order',fixed:'Fixed USD',discretionary:'Discretionary',external:'Separate agreement' };
+// Short explanations shown by the (i) button on each Introduction map box.
+export const groupInfo = {
+  priority:'Companies that fit the client’s ideal customer profile, which we aim to introduce them to.',
+  strategic:'Resellers, referral partners and distributors who can bring the client to buyers.',
+  technology:'Platforms the client integrates with, or wants to.',
+  other:'Useful contacts that don’t fit the other three boxes.',
+};

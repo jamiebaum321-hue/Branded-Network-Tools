@@ -29,7 +29,7 @@ export function insertClient(store, actor, data, createdAt = iso(), createEngage
   const owner = data.owner_id ?? actor.id;
   ensureActive(store, owner);
   for (const userId of data.member_ids ?? []) ensureActive(store, userId);
-  store.run('INSERT INTO clients VALUES(?,?,?,?)', clientId, data.name, owner, createdAt);
+  store.run('INSERT INTO clients(id,name,owner_id,created_at) VALUES(?,?,?,?)', clientId, data.name, owner, createdAt);
   for (const userId of new Set(data.member_ids ?? [])) store.run('INSERT INTO client_members VALUES(?,?)', clientId, userId);
   provisionClient(store,{id:clientId,name:data.name,owner_id:owner,created_at:createdAt},createEngagement);
   audit(store, actor, 'client.created', 'client', clientId, clientId, { owner_id: owner });
