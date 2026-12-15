@@ -52,7 +52,7 @@ export const guides = {
     ['.client-tabs a[href*="tab=notes"]', 'Compare submissions', 'Open Notes & activity and choose a submission to see its answers and changes from the previous version.'],
   ]),
   'client-map': guide('Introduction map', [
-    ['.relationship-map', 'Follow the connections', 'Start at the client and follow each branch to priority targets, partners and other contacts.'],
+    ['.relationship-map', 'Follow the connections', 'Start at the client and follow each branch to Ideal Customer Profile (ICP) targets, partners and other contacts.'],
     ['.map-toolbar [data-action="sol-connection"]', 'Add or update a connection', 'Choose Add connection for a new target. Open a target and choose Log activity to record a sent email, reply, referral or call and its next action.'],
     ['.map-filter summary', 'Focus the map', 'Open Filter to narrow by relationship health or date, or sort by when a connection was added.'],
   ]),
