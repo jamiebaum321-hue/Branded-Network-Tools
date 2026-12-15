@@ -45,15 +45,18 @@
 .map-info-button .icon { width: 16px; height: 16px; margin: 0; }
 .map-info-button:is(:hover, :focus-visible) { color: var(--map-accent); background: #ffffffb3; outline: none; }
 .map-info-button:focus-visible { box-shadow: 0 0 0 2px var(--map-accent); }
-.map-tooltip { position: absolute; z-index: 6; top: calc(100% + 8px); left: 50%; width: 240px; padding: 9px 11px; border-radius: 8px;
-  background: var(--navy, #0b1726); color: #fff; font-size: 12.5px; font-weight: 400; line-height: 1.45; text-align: left; white-space: normal;
-  box-shadow: var(--shadow-overlay); opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, -4px);
+.map-tooltip { position: absolute; z-index: 6; bottom: calc(100% + 10px); left: 50%; width: 240px; padding: 9px 11px; border-radius: 8px;
+  background: var(--hero, #10253d); color: #fff; font-size: 12.5px; font-weight: 400; line-height: 1.45; text-align: left; white-space: normal;
+  box-shadow: var(--shadow-overlay); opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, 4px);
   transition: opacity var(--map-ease), transform var(--map-ease), visibility 0s linear 180ms; }
-.map-tooltip::before { content: ''; position: absolute; top: -5px; left: 50%; width: 10px; height: 10px; background: inherit; transform: translateX(-50%) rotate(45deg); }
-.map-branch:last-child .map-tooltip { left: auto; right: -10px; transform: translateY(-4px); }
+.map-tooltip::before { content: ''; position: absolute; bottom: -5px; left: 50%; width: 10px; height: 10px; background: inherit; transform: translateX(-50%) rotate(45deg); }
+.map-branch:last-child .map-tooltip { left: auto; right: -10px; transform: translateY(4px); }
 .map-branch:last-child .map-tooltip::before { left: auto; right: 17px; transform: rotate(45deg); }
 .map-info:is(:hover, :focus-within) .map-tooltip { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
 .map-branch:last-child .map-info:is(:hover, :focus-within) .map-tooltip { transform: none; }
+
+/* The box whose tip is open sits above its neighbours, so nothing covers the tip. */
+.map-branch:has(.map-info:is(:hover, :focus-within)) { z-index: 5; }
 
 /* Connections: each one hangs off its branch with an elbow line. */
 .map-item { position: relative; display: flex; margin: var(--map-gap) 0 0 var(--map-indent); }
