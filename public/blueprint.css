@@ -327,3 +327,20 @@ dialog::backdrop { background: #10253d65; }
 .weekly-example { padding: 14px 18px; margin-block: 12px; }
 .weekly-example h4 { margin: 12px 0 4px; }
 [data-event-field][hidden], [data-stage-terms][hidden] { display: none; }
+
+/* Form controls: one branded focus ring, roomy dropdown arrows and quiet hover states site-wide. */
+.field :is(input,select,textarea) { transition: border-color var(--fast) ease, box-shadow 160ms ease, background-color var(--fast) ease; }
+.field :is(input,select,textarea):focus-visible { outline: none; }
+.field :is(input,select,textarea):focus { border-color: var(--focus); box-shadow: 0 0 0 3px #2575b81f; }
+.field select:not([multiple]) { appearance: none; -webkit-appearance: none; padding-inline-end: 34px; text-overflow: ellipsis;
+  background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23536575' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E") no-repeat right 12px center / 12px 12px; }
+.field input[type="date"]::-webkit-calendar-picker-indicator { margin-inline-end: 2px; opacity: .65; cursor: pointer; }
+@media (hover: hover) and (pointer: fine) {
+  .field :is(input,select,textarea):not(:disabled):not(:focus):hover { border-color: #b3c3d1; background-color: #fbfcfd; }
+  .field input[type="date"]:hover::-webkit-calendar-picker-indicator { opacity: 1; }
+  .button:not(:disabled) { transition: background-color var(--fast) ease, border-color var(--fast) ease, box-shadow 160ms ease, transform 160ms ease; }
+  .button:not(:disabled):not(.quiet):hover:not(:active) { transform: translateY(-1px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .button:not(:disabled):hover { transform: none !important; }
+}
