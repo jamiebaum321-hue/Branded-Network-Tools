@@ -42,7 +42,7 @@
 .map-branch:hover::before { border-color: var(--map-accent); }
 
 /* (i) button with a short explanation, on hover, keyboard focus or tap. */
-.map-branch header > .map-info { order: 3; position: relative; flex: none; display: inline-flex; min-width: 0; padding: 0; border: 0; background: none; }
+.map-branch header > .map-info { order: 3; position: relative; top: -5px; margin-left: -3px; flex: none; display: inline-flex; min-width: 0; padding: 0; border: 0; background: none; }
 .map-info-button { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none;
   color: #9fb3c4; cursor: help; transition: color var(--map-ease), background var(--map-ease); }
 .map-info-button .icon { width: 13px; height: 13px; margin: 0; }
