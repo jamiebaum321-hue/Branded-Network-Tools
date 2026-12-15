@@ -157,7 +157,7 @@ function fileList(files, download = true) {
 function uploadForm(id, external = false, purpose = external ? 'asset' : 'agreement') {
   return form(
     external ? 'ws-intake-file' : 'ws-file',
-    grid(
+    `<div class="form-grid upload-grid">${
       select(
         'File purpose',
         'purpose',
@@ -173,7 +173,7 @@ function uploadForm(id, external = false, purpose = external ? 'asset' : 'agreem
         ),purpose
       ) +
         `<label class="field"><span>Files · up to 25 MiB each</span><input required multiple type="file" name="file"></label>`
-    ) + submit('Upload file'),
+    }</div>` + submit('Upload file'),
     id
   );
 }

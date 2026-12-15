@@ -191,6 +191,8 @@ button:disabled { cursor: wait; opacity: .55; }
 .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 11px; }
 .filters .search, .wide { grid-column: 1 / -1; }
 .form-grid .actions { align-self: end; }
+.form-grid.upload-grid { grid-template-columns: minmax(0, 1fr); }
+.upload-grid input[type="file"] { width: 100%; }
 .workspace-toolbar > .filter-panel[open] > .filters { padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow-panel); }
 .stage-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 0 0 12px; }
 .stage-picker button { justify-content: space-between; font-size: .8rem; padding-inline: 10px; }
