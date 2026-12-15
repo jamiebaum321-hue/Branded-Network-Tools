@@ -32,20 +32,19 @@
 .map-branch { padding: 0 12px 6px; min-width: 0; }
 .map-branch::before, .map-branch::after { top: -22px; transition: border-color var(--map-ease); }
 .map-branch::before { height: 22px; }
-/* Header: title on the left; a right-hand column holds the (i) at the top and the count under it, centred on one line. */
-.map-branch header { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 26px; grid-template-rows: 24px auto; align-items: center;
-  column-gap: 10px; row-gap: 2px; min-height: 58px; padding: 6px 8px 8px 14px; border-radius: 9px;
+/* Header: the title and count share one centred line; the (i) sits small in the top-right corner, above the count. */
+.map-branch header { position: relative; display: flex; align-items: center; gap: 10px; min-height: 66px; padding: 11px 10px 11px 14px; border-radius: 9px;
   transition: border-color var(--map-ease), box-shadow var(--map-ease), transform var(--map-ease); }
-.map-branch header h2 { grid-column: 1; grid-row: 1 / span 2; min-width: 0; font-size: 14px; line-height: 1.25; }
-.map-branch header > .map-count { grid-column: 2; grid-row: 2; justify-self: center; align-self: start; }
+.map-branch header h2 { flex: 1; min-width: 0; font-size: 14px; line-height: 1.25; }
+.map-branch header > .map-count { flex: none; box-sizing: border-box; min-width: 26px; text-align: center; }
 .map-branch:hover header { border-color: var(--map-accent); box-shadow: var(--shadow-lift); }
 .map-branch:hover::before { border-color: var(--map-accent); }
 
 /* (i) button with a short explanation, on hover, keyboard focus or tap. */
-.map-branch header > .map-info { position: relative; grid-column: 2; grid-row: 1; justify-self: center; display: inline-flex; min-width: 0; padding: 0; border: 0; background: none; }
-.map-info-button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none;
+.map-branch header > .map-info { position: absolute; top: 2px; right: 13px; display: inline-flex; min-width: 0; padding: 0; border: 0; background: none; }
+.map-info-button { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none;
   color: #9fb3c4; cursor: help; transition: color var(--map-ease), background var(--map-ease); }
-.map-info-button .icon { width: 14px; height: 14px; margin: 0; }
+.map-info-button .icon { width: 13px; height: 13px; margin: 0; }
 .map-info-button:is(:hover, :focus-visible) { color: var(--blue-fg, var(--map-accent)); background: #ffffffb3; outline: none; }
 .map-info-button:focus-visible { box-shadow: 0 0 0 2px var(--map-accent); }
 .map-tooltip { position: absolute; z-index: 6; bottom: calc(100% + 10px); left: 50%; width: 240px; padding: 9px 11px; border-radius: 8px;
@@ -98,7 +97,7 @@
   .map-root { margin: 0 auto 22px 0; }
   .map-root::after { left: 10px; height: 22px; }
   .map-branch { padding: 0; max-width: 620px; }
-  .map-branch::before { inset: 29px auto auto -22px; width: 22px; height: 0; border: 0; border-top: 2px solid var(--tree-line); }
+  .map-branch::before { inset: 33px auto auto -22px; width: 22px; height: 0; border: 0; border-top: 2px solid var(--tree-line); }
   .map-branch::after { display: none; }
   .map-viewport { padding: 56px 14px 24px; }
 }
