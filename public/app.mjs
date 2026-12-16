@@ -4,6 +4,7 @@ import { createTutorials } from './tutorials.mjs';
 import { solutionController } from './solution-ui.mjs';
 import { workspaceController, intakeAssets, operations } from './workspace.mjs';
 import { connectBoardScrollbar } from './pipeline-editor.mjs';
+import { mapActions } from './map-actions.mjs';
 import { btn, emptyState, h, heading, icon, link, pathId, shell, stages } from './ui.mjs';
 import { brandedEmail, brandedText } from './email-brand.mjs';
 import { activityItems, adminPage, alertRows, auditRows, boardCard, cardPage, clientForm,
@@ -721,8 +722,9 @@ document.addEventListener('drop', async event => {
 const workspace=workspaceController({api,navigate,render,showDialog,notify,clipboard,getUser:()=>user,getZone:()=>zone,
   onIntakeUpload:(key,file)=>{if(wizard?.key!==key)return;if(!wizard.info.files.some((f)=>f.id===file.id))wizard.info.files.push(file);return wizard.info.files;}});
 const solutions=solutionController({api,navigate,render,showDialog,notify,getUser:()=>user,getZone:()=>zone,setUser:(value)=>{user=value;}});
-Object.assign(forms,workspace.forms,solutions.forms);
-Object.assign(actions,workspace.actions,solutions.actions);
+const map=mapActions({api,render,showDialog,notify});
+Object.assign(forms,workspace.forms,solutions.forms,map.forms);
+Object.assign(actions,workspace.actions,solutions.actions,map.actions);
 window.addEventListener('popstate', () => { if (dialog.open) dialog.close(); void render({ focus: true }); });
 document.addEventListener('visibilitychange', refreshAlertDot);
 setInterval(refreshAlertDot, 60000);

@@ -37,7 +37,7 @@ INSERT INTO delivery_stages VALUES
  ('weekly_draft','weekly-report','Report drafted','Preparation','week',4),
  ('weekly_review','weekly-report','Owner review complete','Delivery','week',5),
  ('weekly_sent','weekly-report','Weekly report delivered','Delivery','week',6),
- ('target_shortlist','introductions','Priority targets shortlisted','Preparation','once',1),
+ ('target_shortlist','introductions','ICP targets shortlisted','Preparation','once',1),
  ('channel_check','introductions','Channel partners reviewed','Preparation','once',2),
  ('intro_owner','introductions','Relationship owners confirmed','Preparation','once',3),
  ('icp','introductions','Initial contact sent to ICPs','Outreach','once',4),

@@ -148,7 +148,7 @@ function boardView(data, query, admin) {
 function unavailable(line) {
   return hero(lines[line].name,'Under construction',{eyebrow:lines[line].name+' workspace',extra:'construction-panel'});
 }
-const listTypes={priority_targets:'Priority target list',partnerships:'Strategic partner list',team:'Key team list'};
+const listTypes={priority_targets:'ICP target list',partnerships:'Strategic partner list',team:'Key team list'};
 function fileList(files, download = true) {
   return files.length
     ? `<ul class="ws-files">${files.map((f) => `<li>${download ? `<a href="/api/files/${h(f.id)}" target="_blank" rel="noopener">${h(f.name)}</a>` : h(f.name)} <small>${h(listTypes[f.purpose] || f.purpose)}${f.list_note?' · '+h(f.list_note):''}${f.size ? ' · ' + Math.ceil(f.size / 1024) + ' KB' : ''}</small></li>`).join('')}</ul>`
@@ -157,7 +157,7 @@ function fileList(files, download = true) {
 function uploadForm(id, external = false, purpose = external ? 'asset' : 'agreement') {
   return form(
     external ? 'ws-intake-file' : 'ws-file',
-    grid(
+    `<div class="form-grid upload-grid">${
       select(
         'File purpose',
         'purpose',
@@ -173,7 +173,7 @@ function uploadForm(id, external = false, purpose = external ? 'asset' : 'agreem
         ),purpose
       ) +
         `<label class="field"><span>Files · up to 25 MiB each</span><input required multiple type="file" name="file"></label>`
-    ) + submit('Upload file'),
+    }</div>` + submit('Upload file'),
     id
   );
 }
@@ -285,7 +285,7 @@ const profileGroups = {
     'exclusions',
   ],
   'Current customers': ['current_customers'],
-  'Priority targets': ['priority_targets'],
+  'ICP targets': ['priority_targets'],
   'Current sales pipeline': ['sales_pipeline'],
   'Channel and strategic partners': ['partnerships'],
   'Technology and integrations': ['current_integrations', 'desired_integrations'],

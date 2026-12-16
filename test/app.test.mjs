@@ -817,7 +817,7 @@ test('persistent store keeps accounts across restarts and only runs migrations o
     const reopened = openStore(file);
     try {
       assert.equal(reopened.get('SELECT email FROM users').email, adminEmail);
-      assert.equal(reopened.get('PRAGMA user_version').user_version, 8);
+      assert.equal(reopened.get('PRAGMA user_version').user_version, 9);
     } finally { reopened.db.close(); }
   } finally {
     for (const suffix of ['', '-wal', '-shm']) rmSync(`${file}${suffix}`, { force: true });
@@ -1226,4 +1226,48 @@ test('signed delivery, versioned intake review, shared introduction history and 
   assert.doesNotMatch(report.body,/Confidential call notes|Staff only note/);
   const isolated=await f.tokenFor(await f.addClient('Separate client'));
   assert.equal((await f.call(isolated,'record_introduction_activity',{...sent,client_id:cid})).status,404);
+});
+test('a connection deleted from the map stays off it and returns when added again', async t=>{
+  const f=await fixture(t);
+  const deal=await f.admin('/api/workspaces/solutions/engagements',{client_mode:'new',company:'Map Client'});
+  const cid=deal.client_id,root='/api/clients/'+cid;
+  await f.admin('/api/engagements/'+deal.id,{version:1,stage:'signed',details:{deal_value:0}},'PATCH');
+  const link=(await f.admin(root+'/form-link',{})).path;
+  await f.check('/api'+link+'/submit',{method:'POST',body:{company:'Map Client',contact_name:'Lee',contact_email:'lee@example.test',
+    priority_targets:[{company:'Harbor Group',contact:'Sam Target'},{company:'Keep Group'}]}});
+  const nodes=async()=>(await f.admin(root+'/workspace')).connections;
+  const target=(await nodes()).find(n=>n.company==='Harbor Group');
+  assert.equal(target.category,'priority');
+  await f.admin(root+'/introductions/activity',{key:target.key,kind:'sent',occurred_at:'2026-12-07T17:00:00Z',source_key:'intro-1'});
+  await f.admin(root+'/connections',{key:'0'.repeat(64)},'DELETE',404);
+  await f.admin(root+'/connections',{key:target.key},'DELETE');
+  // The intake still names the target, yet it stays off the map and the follow-up board.
+  assert.deepEqual((await nodes()).map(n=>n.company),['Keep Group']);
+  assert(!(await f.admin('/api/project-library/follow-ups')).targets.some(n=>n.key===target.key));
+  await f.admin(root+'/introductions/activity',{key:target.key,kind:'reply',occurred_at:'2026-12-08T17:00:00Z',source_key:'intro-2'},'POST',404);
+  // Adding the same name again brings it back with its history.
+  await f.admin(root+'/connections',{version:0,company:'Harbor Group',person:'Sam Target',category:'priority',health:'green',stage:'introduced'},'PUT');
+  const restored=(await nodes()).find(n=>n.key===target.key);
+  assert.equal(restored.health,'green');assert.equal(restored.events.length,1);
+  assert((await f.admin('/api/admin/audit?action=connection.removed')).items.length===1);
+});
+
+test('only the client owner or an admin can delete a connection from the map', async t=>{
+  const f=await fixture(t);
+  const account=async(email)=>{const {setup}=await f.admin('/api/admin/accounts',{name:email,email,role:'member',workspaces:['solutions']});return f.activate(setup.path);};
+  const helper=await account('helper@example.test'), owner=await account('owner@example.test');
+  const shared=await f.addClient('Shared Map',{member_ids:[helper.user.id]});
+  const owned=await f.addClient('Owned Map',{owner_id:owner.user.id});
+  const add=async(client,company)=>{
+    await f.admin('/api/clients/'+client.id+'/connections',{version:0,company,person:'',category:'priority',health:'unrated',stage:'identified'},'PUT');
+    return (await f.admin('/api/clients/'+client.id+'/workspace')).connections.find(n=>n.company===company).key;
+  };
+  const sharedKey=await add(shared,'Helper Target'), ownedKey=await add(owned,'Owner Target');
+  // A team member who doesn't own the client can see the map but can't delete from it.
+  await f.as(helper.cookie)('/api/clients/'+shared.id+'/connections',{key:sharedKey},'DELETE',403);
+  assert.equal((await f.admin('/api/clients/'+shared.id+'/workspace')).connections.length,1);
+  await f.as(owner.cookie)('/api/clients/'+owned.id+'/connections',{key:ownedKey},'DELETE');
+  assert.equal((await f.admin('/api/clients/'+owned.id+'/workspace')).connections.length,0);
+  await f.admin('/api/clients/'+shared.id+'/connections',{key:sharedKey},'DELETE');
+  assert.equal((await f.admin('/api/clients/'+shared.id+'/workspace')).connections.length,0);
 });

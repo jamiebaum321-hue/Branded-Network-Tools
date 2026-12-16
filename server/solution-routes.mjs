@@ -3,7 +3,7 @@ import { registerProjectLibrary } from './project-library.mjs';
 import { timeline } from './client-timeline.mjs';
 import { clientFor } from './store.mjs';
 import { checkLine, todayKey } from './engagements.mjs';
-import { clientWorkspace, recordIntroduction, saveClientNote, saveConnection, savePerson } from './solution-clients.mjs';
+import { clientWorkspace, recordIntroduction, removeConnection, saveClientNote, saveConnection, savePerson } from './solution-clients.mjs';
 import { projectGrid, saveBrief, saveStep } from './solution-projects.mjs';
 
 export function registerSolutionRoutes(route,s,config) {
@@ -28,7 +28,7 @@ export function registerSolutionRoutes(route,s,config) {
   route('PUT',root+'/project',({actor,ids,data})=>saveBrief(s,actor,ids[0],data));
   for (const [method,path,write] of [
     ['POST','introductions/activity',recordIntroduction],['POST','notes',saveClientNote],['PUT','connections',saveConnection],
-    ['PUT','people',savePerson],['PUT','milestones',saveStep],
+    ['PUT','people',savePerson],['PUT','milestones',saveStep],['DELETE','connections',removeConnection],
   ]) route(method,root+'/'+path,({actor,ids,data})=>{
     clientFor(s,actor,ids[0]);
     return write(s,actor,{...data,client_id:ids[0]});

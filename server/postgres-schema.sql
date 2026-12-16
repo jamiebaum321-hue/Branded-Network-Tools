@@ -503,7 +503,7 @@ INSERT INTO delivery_stages (id, project_id, name, phase, cadence, position, arc
   ('weekly_draft', 'weekly-report', 'Report drafted', 'Preparation', 'week', 4, 0),
   ('weekly_review', 'weekly-report', 'Owner review complete', 'Delivery', 'week', 5, 0),
   ('weekly_sent', 'weekly-report', 'Weekly report delivered', 'Delivery', 'week', 6, 0),
-  ('target_shortlist', 'introductions', 'Priority targets shortlisted', 'Preparation', 'once', 1, 0),
+  ('target_shortlist', 'introductions', 'ICP targets shortlisted', 'Preparation', 'once', 1, 0),
   ('channel_check', 'introductions', 'Channel partners reviewed', 'Preparation', 'once', 2, 0),
   ('intro_owner', 'introductions', 'Relationship owners confirmed', 'Preparation', 'once', 3, 0),
   ('icp', 'introductions', 'Initial contact sent to ICPs', 'Outreach', 'once', 4, 0),

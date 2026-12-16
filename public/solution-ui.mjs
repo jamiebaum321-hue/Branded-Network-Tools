@@ -3,7 +3,7 @@ import { btn, emptyState, field, formatDate, h, hero, hidden, icon, initials, li
 import { lines, stages } from './business-lines.mjs';
 import { clientForm } from './views.mjs';
 import { overview, profileView, reportsView, workView } from './workspace.mjs';
-import { departments, groups, healthStates, introKinds, introOrigins, relationshipStages } from './solution-model.mjs';
+import { departments, groupInfo, groups, healthStates, introKinds, introOrigins, relationshipStages } from './solution-model.mjs';
 
 const choices = (values) => Object.entries(values).map(([id,name])=>({id,name}));
 const primary = (label) => btn(label,{type:'submit',kind:'primary'});
@@ -18,7 +18,10 @@ const sourceLink = (client,source) => {
   if (source.type==='card') return link('/pipeline/cards/'+encodeURIComponent(source.id),source.label,'network');
   return h(source.label);
 };
-function mapView(data,query) {
+// Map zoom is kept for the browser tab, so it stays put while moving between clients and tabs.
+export const zoomSteps=[0.5,0.67,0.8,0.9,1,1.1,1.25,1.5];
+export function mapZoom() { const value=Number(sessionStorage.getItem('map-zoom')); return zoomSteps.includes(value)?value:1; }
+function mapView(data,query,canDelete) {
   const id=data.client.id,health=query.get('health')||'',sort=query.get('sort')||'latest',since=query.get('since')||'',until=query.get('until')||'';
   const visible=data.connections.filter(n=>{
     const date=n.added_at?.slice(0,10)||'';
@@ -30,14 +33,22 @@ function mapView(data,query) {
     <form class="stack" data-form="filter">${hidden('tab','map')}${select('Relationship health','health',choices(healthStates),health,'All connections')}
     ${select('Sort by','sort',[{id:'latest',name:'Latest added'},{id:'oldest',name:'Oldest added'},{id:'name',name:'Name A–Z'}],sort)}
     ${field('Added from','since',since,{type:'date'})}${field('Added through','until',until,{type:'date'})}<div class="actions">${primary('Apply filters')}${link(clientUrl(id,'map'),'Reset')}</div></form></details></div>
-    <section class="relationship-map" aria-label="Client introduction map"><div class="map-root">${icon('network')}<strong>${h(data.client.name)}</strong><span>${data.connections.length} connections</span></div>
+    <section class="relationship-map" aria-label="Client introduction map">
+      <div class="map-zoom" role="group" aria-label="Map zoom">${btn('',{action:'map-zoom',data:'data-step="-1" aria-label="Zoom out" title="Zoom out"',glyph:'minus'})}
+        <button type="button" class="button map-zoom-level" data-action="map-zoom" data-step="0" title="Reset zoom">${Math.round(mapZoom()*100)}%</button>${btn('',{action:'map-zoom',data:'data-step="1" aria-label="Zoom in" title="Zoom in"',glyph:'plus'})}</div>
+      <div class="map-viewport"><div class="map-canvas" data-zoom="${mapZoom()}"><div class="map-root">${icon('network')}<strong>${h(data.client.name)}</strong><span>${data.connections.length} connections</span></div>
       <div class="map-branches">${Object.entries(groups).map(([key,label])=>{
-        const children=visible.filter((node)=>node.category===key);
-        return `<section class="map-branch"><header><h2>${h(label)}</h2><span>${children.length}</span></header>
-          ${children.map((node)=>`<button type="button" class="map-node" data-action="sol-connection" data-key="${h(node.key)}"><span class="node-title">${h(node.company || node.person)}${icon('chevron')}</span>
+        const children=visible.filter((node)=>node.category===key), tip='map-tip-'+key;
+        return `<section class="map-branch"><header><h2>${h(label)}</h2>
+          <span class="map-info"><button type="button" class="map-info-button" aria-label="About ${h(label)}" aria-describedby="${tip}">${icon('info')}</button><span class="map-tooltip" role="tooltip" id="${tip}">${h(groupInfo[key])}</span></span>
+          <span class="map-count">${children.length}</span></header>
+          ${children.map((node)=>{const name=node.company || node.person;
+            return `<div class="map-item"><button type="button" class="map-node" data-action="sol-connection" data-key="${h(node.key)}" data-menu="connection" data-name="${h(name)}"${canDelete?' data-can-delete="1"':''}
+            title="Open ${h(name)}. Right-click for more options."><span class="node-title">${h(name)}${icon('chevron')}</span>
           ${node.company && (node.contact_name||node.person)?`<span>${h(node.contact_name||node.person)}${node.title?' · '+h(node.title):''}</span>`:''}<span class="node-state"><i class="health-dot health-${h(node.health)}"></i>${h(healthStates[node.health])} · ${h(relationshipStages[node.stage])}</span>
-          ${node.unanswered?'<small>Awaiting reply</small>':''}${node.next_action?`<small>${h(node.next_action)}</small>`:''}</button>`).join('') || '<p class="map-empty">No matching connections</p>'}</section>`;
-      }).join('')}</div></section>`;
+          ${node.unanswered?'<small>Awaiting reply</small>':''}${node.next_action?`<small>${h(node.next_action)}</small>`:''}</button>
+          <button type="button" class="map-more" data-action="map-item-menu" aria-label="More actions for ${h(name)}">${icon('more')}</button></div>`;}).join('') || '<p class="map-empty">No matching connections</p>'}</section>`;
+      }).join('')}</div></div></div></section>`;
 }
 
 function peopleView(data) {
@@ -116,7 +127,7 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
     const engagements=info.engagements.length>1?`<nav class="engagement-list" aria-label="Client engagements">${info.engagements.map(e=>
       `<a href="${clientUrl(c.id,'account')}&amp;engagement=${h(e.id)}" ${selected===e.id?'aria-current="page"':''}><strong>${h(e.title)}</strong><small>${h(stageName(e.stage))} · ${h(formatDate(e.created_at,zone))}</small></a>`).join('')}</nav>`:'';
     const views={
-      map:()=>mapView(data,query),people:()=>peopleView(data),notes:()=>notesView(feed,c.id,zone,detail,owners),
+      map:()=>mapView(data,query,getUser()?.role==='admin'||data.client.owner_id===getUser()?.id),people:()=>peopleView(data),notes:()=>notesView(feed,c.id,zone,detail,owners),
       intake:()=>`${complete?'':intakeActions}${detail?profileView({...detail,files}):''}${complete?intakeActions:''}`,
       reports:()=>reportsView(weekly,c.id),
       account:()=>`${engagements}${detail?`<div class="actions">${action('Edit SCA and billing','ws-edit','','edit')}

@@ -1,5 +1,5 @@
 export const milestoneStates = { pending:'Not started', working:'In progress', waiting:'Waiting', done:'Done' };
-export const groups = {priority:'Priority targets', strategic:'Strategic and channel partners', technology:'Technology partners', other:'Other introductions'};
+export const groups = {priority:'Ideal Customer Profile (ICP)', strategic:'Strategic and channel partners', technology:'Technology partners', other:'Other introductions'};
 export const healthStates = {unrated:'Unrated', green:'Strong', yellow:'Developing', red:'At risk'};
 export const relationshipStages = {identified:'Identified', planning:'Planning introduction', contacted:'Contacted', introduced:'Introduced', followup:'Following up', closed:'Closed'};
 export const departments = ['Leadership','Sales','Business development','Marketing','Partnerships','Other'];
@@ -19,3 +19,10 @@ export const introKinds = {
 export const introOrigins = {intake:'Client intake',network:'Branded network',hubspot:'HubSpot',client:'Client recommendation',other:'Other'};
 export const feeTypes = { referral:'Referral',assist:'Assist',success:'Success',other:'Other' };
 export const rateUnits = { percent:'Percent',order:'USD per order',fixed:'Fixed USD',discretionary:'Discretionary',external:'Separate agreement' };
+// Short explanations shown by the (i) button on each Introduction map box.
+export const groupInfo = {
+  priority:'Companies that fit the client’s ideal customer profile, which we aim to introduce them to.',
+  strategic:'Resellers, referral partners and distributors who can bring the client to buyers.',
+  technology:'Platforms the client integrates with, or wants to.',
+  other:'Useful contacts that don’t fit the other three boxes.',
+};

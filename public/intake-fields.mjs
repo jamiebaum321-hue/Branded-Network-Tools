@@ -18,8 +18,8 @@ export const sections = [
       { key: 'notes', label: 'Notes', max: 600 },
     ] },
   ] },
-  { title: '3. Priority Targets', description:'Top 10 to 20 companies you’d most like to engage, including existing relationships or contacts.', fields: [
-    { key: 'priority_targets', label: 'Priority targets', add: 'Add target', rows: [
+  { title: '3. ICP Targets', description:'Top 10 to 20 companies you’d most like to engage, including existing relationships or contacts.', fields: [
+    { key: 'priority_targets', label: 'ICP targets', add: 'Add target', rows: [
       { key: 'company', label: 'Company', max: 180 }, { key: 'contact', label: 'Person', max: 150 },
       { key: 'title', label:'Contact title', max:150 }, { key:'email', label:'Contact email', type:'email', max:254 },
       { key: 'link', label: 'List link', type: 'url', max: 600 }, { key: 'notes', label: 'Reason or priority', max: 600 },
