@@ -22,6 +22,7 @@ let demo = false;
 let zone = 'America/New_York';
 let context = null;
 let revision = 0;
+let shownPath = null;
 let stage = 'to_contact';
 let wizard = null;
 let imported = null;
@@ -128,6 +129,9 @@ function show(html, focus, hash, tutorial) {
   const selectedStage = main.querySelector('.deal-board > .chosen');
   if (selectedStage) selectedStage.parentElement.scrollLeft = selectedStage.offsetLeft;
   main.setAttribute('aria-busy', 'false');
+  // Switching tabs within the same page (only ?tab= or other query changes) keeps your scroll position.
+  const samePage = shownPath === location.pathname;
+  shownPath = location.pathname;
   const guide = tutorial || main.querySelector('[data-tutorial-page]')?.dataset.tutorialPage
     || guideFor(location.pathname, queryHere(), Boolean(user));
   const publicPage = /^\/(?:setup|onboard|inquire)\//.test(location.pathname) || location.pathname === '/forgot-password';
@@ -143,7 +147,7 @@ function show(html, focus, hash, tutorial) {
       return;
     }
   }
-  if (focus) { window.scrollTo(0, 0); main.focus({ preventScroll: true }); }
+  if (focus) { if (!samePage) window.scrollTo(0, 0); main.focus({ preventScroll: true }); }
 }
 
 function updateDot(data) {
@@ -180,7 +184,9 @@ async function render({ focus = false } = {}) {
   const publicRoute = path === '/forgot-password' || path.startsWith('/setup/') || path.startsWith('/onboard/') || path.startsWith('/inquire/');
   chrome.innerHTML = publicRoute ? '' : shell(user, path, zone);
   main.setAttribute('aria-busy', 'true');
-  if (focus) main.innerHTML = '<p class="loading" role="status">Loading…</p>';
+  // Keep the current page on screen while the next one loads, so switching pages doesn't flash blank.
+  // Only swap in the Loading message if the load is slow.
+  if (focus) setTimeout(() => { if (current === revision && main.getAttribute('aria-busy') === 'true') main.innerHTML = '<p class="loading" role="status">Loading…</p>'; }, 400);
   try {
     let html;
     if (path === '/forgot-password') html = forgotPasswordPage();
