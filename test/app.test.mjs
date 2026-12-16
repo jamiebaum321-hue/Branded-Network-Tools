@@ -1316,3 +1316,44 @@ test('a won engagement can leave Won for any stage without an agreement, and win
   await f.admin('/api/engagements/'+media.id,{version:1,stage:'signed'},'PATCH');
   await f.admin('/api/engagements/'+media.id,{version:2,stage:'outreach'},'PATCH',400);
 });
+
+test('deleting a client needs the word DELETE, hides it everywhere and can be undone', async t=>{
+  const f=await fixture(t);
+  const {setup}=await f.admin('/api/admin/accounts',{name:'Owner',email:'owner@example.test',role:'member',workspaces:['solutions']});
+  const member=await f.activate(setup.path),mine=f.as(member.cookie);
+  const other=await f.admin('/api/admin/accounts',{name:'Teammate',email:'mate@example.test',role:'member',workspaces:['solutions']});
+  const mate=await f.activate(other.setup.path),theirs=f.as(mate.cookie);
+  const deal=await mine('/api/workspaces/solutions/engagements',{client_mode:'new',company:'Mistake Foods'});
+  const cid=deal.client_id,root='/api/clients/'+cid;
+  await f.admin(root,{member_ids:[mate.user.id]},'PATCH');
+  const link=(await mine(root+'/form-link',{})).path;
+
+  // The owner can fix the name. A teammate with access cannot rename or delete.
+  assert.equal((await mine(root,{name:'Mistake Foods Inc'},'PATCH')).client.name,'Mistake Foods Inc');
+  await mine(root,{owner_id:f.owner.user.id},'PATCH',403);
+  await theirs(root,{name:'Renamed'},'PATCH',403);
+  await theirs(root,{confirm:'DELETE'},'DELETE',403);
+  await mine(root,{confirm:'delete'},'DELETE',400);
+  await mine(root,{},'DELETE',400);
+  assert.equal((await mine(root,{confirm:'DELETE'},'DELETE')).name,'Mistake Foods Inc');
+
+  for(const who of [mine,f.admin]) {
+    await who(root,undefined,'GET',404);
+    assert(!(await who('/api/clients')).items.some(c=>c.id===cid));
+    assert(!(await who('/api/workspaces/solutions')).deals.some(d=>d.id===deal.id));
+    await who('/api/engagements/'+deal.id,undefined,'GET',404);
+  }
+  await f.check('/api'+link,{},410);
+  // The name is free again, and the deleted record is untouched.
+  const again=await mine('/api/workspaces/solutions/engagements',{client_mode:'new',company:'Mistake Foods Inc'});
+  await mine('/api/admin/deleted-clients',undefined,'GET',403);
+  assert.deepEqual((await f.admin('/api/admin/deleted-clients')).items.map(c=>[c.id,c.name]),[[cid,'Mistake Foods Inc']]);
+  await f.admin('/api/admin/deleted-clients/'+cid+'/restore',{},'POST',409);
+  await mine('/api/clients/'+again.client_id,{name:'Mistake Foods Two'},'PATCH');
+  await f.admin('/api/admin/deleted-clients/'+cid+'/restore',{});
+  assert.equal((await mine(root)).client.name,'Mistake Foods Inc');
+  assert((await mine('/api/workspaces/solutions')).deals.some(d=>d.id===deal.id));
+  const actions=(await f.admin('/api/admin/audit')).items.map(r=>r.action);
+  assert(actions.includes('client.deleted') && actions.includes('client.restored'));
+});
+

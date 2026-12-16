@@ -4,6 +4,7 @@ import {
   audit,
   clientFor,
   clientScope,
+  liveClient,
   canAccessClient,
   decode,
   encode,
@@ -128,11 +129,12 @@ export function provisionClient(s, client, link = true) {
 const from = 'FROM engagements e JOIN companies c ON c.id=e.company_id JOIN users u ON u.id=e.owner_id';
 const cols = 'e.*,c.name AS company,u.name AS owner';
 function scope(a) {
-  if (a.kind === 'user' && a.role === 'admin') return ['1=1', []];
+  const live = liveClient('e.client_id');
+  if (a.kind === 'user' && a.role === 'admin') return [live, []];
   const [cx, args] = clientScope(a, 'e.client_id');
   if (a.kind === 'claude') return ['e.client_id IS NOT NULL AND (' + cx + ')', args];
   return [
-    `EXISTS(SELECT 1 FROM workspace_members w WHERE w.line=e.line AND w.user_id=?) AND
+    `${live} AND EXISTS(SELECT 1 FROM workspace_members w WHERE w.line=e.line AND w.user_id=?) AND
     (e.owner_id=? OR EXISTS(SELECT 1 FROM engagement_members m WHERE m.engagement_id=e.id AND m.user_id=?) OR (e.client_id IS NOT NULL AND (${cx})))`,
     [a.id, a.id, a.id, ...args],
   ];

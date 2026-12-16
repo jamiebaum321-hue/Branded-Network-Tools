@@ -54,10 +54,17 @@ export function createClient(store, actor, input) {
 }
 
 export function updateClient(store, actor, clientId, input) {
-  requireAdmin(actor);
+  requireHuman(actor);
   const data = validate(object(clientFields, []), input);
   return store.tx(() => {
     const previous = clientFor(store, actor, clientId);
+    // The client owner may correct the name. Ownership and access stay with admins.
+    if (actor.role !== 'admin' && (previous.owner_id !== actor.id || data.owner_id !== undefined || data.member_ids !== undefined))
+      throw new AppError(403, 'An admin or the client owner can edit this client.');
+    const [visible, visibleArgs] = clientScope(actor, 'c.id');
+    if (data.name && data.name.trim().toLowerCase() !== previous.name.trim().toLowerCase()
+      && store.get(`SELECT 1 FROM clients c WHERE (${visible}) AND c.id<>? AND lower(trim(c.name))=lower(trim(?))`, ...visibleArgs, clientId, data.name))
+      throw new AppError(409, 'Another client already has this name.');
     const owner = data.owner_id ?? previous.owner_id;
     ensureActive(store, owner);
     store.run('UPDATE clients SET name=?,owner_id=? WHERE id=?', data.name ?? previous.name, owner, clientId);
@@ -264,4 +271,40 @@ export function getSubmission(store, actor, clientId, submissionId) {
   const review=store.get('SELECT checklist FROM intake_reviews WHERE client_id=? AND submission_id=?',clientId,row.id);
   return { ...row, client_name: client.name, answers: decode(row.answers),review:review?decode(review.checklist):[],
     files:store.all('SELECT id,name,purpose,mime,length(bytes) AS size FROM attachments WHERE submission_id=? ORDER BY created_at',row.id) };
+}
+
+// Deleting hides the client and everything attached to it. Nothing is erased, so an admin can restore it.
+export function deleteClient(store, actor, clientId, input) {
+  requireHuman(actor);
+  const { confirm } = validate(object({ confirm: str(10) }), input);
+  if (confirm !== 'DELETE') throw new AppError(400, 'Type DELETE to confirm.');
+  return store.tx(() => {
+    const client = clientFor(store, actor, clientId);
+    if (actor.role !== 'admin' && client.owner_id !== actor.id) throw new AppError(403, 'An admin or the client owner can delete this client.');
+    const at = iso();
+    store.run('UPDATE clients SET deleted_at=? WHERE id=?', at, clientId);
+    store.run("UPDATE form_links SET revoked=1,draft='{}' WHERE client_id=? AND revoked=0 AND submission_id IS NULL", clientId);
+    store.run("DELETE FROM dispatches WHERE status='queued' AND engagement_id IN (SELECT id FROM engagements WHERE client_id=?)", clientId);
+    audit(store, actor, 'client.deleted', 'client', clientId, clientId, { name: client.name });
+    return { ok: true, name: client.name, deleted_at: at };
+  });
+}
+
+export function deletedClients(store, actor) {
+  requireAdmin(actor);
+  return { items: store.all(`SELECT c.id,c.name,c.deleted_at,u.name AS owner_name FROM clients c JOIN users u ON u.id=c.owner_id
+    WHERE c.deleted_at IS NOT NULL ORDER BY c.deleted_at DESC LIMIT 200`) };
+}
+
+export function restoreClient(store, actor, clientId) {
+  requireAdmin(actor);
+  return store.tx(() => {
+    const client = store.get('SELECT id,name FROM clients WHERE id=? AND deleted_at IS NOT NULL', clientId);
+    if (!client) throw new AppError(404, 'Deleted client not found.');
+    if (store.get('SELECT 1 FROM clients WHERE deleted_at IS NULL AND lower(trim(name))=lower(trim(?))', client.name))
+      throw new AppError(409, 'A client with this name exists. Rename it before restoring this one.');
+    store.run('UPDATE clients SET deleted_at=NULL WHERE id=?', clientId);
+    audit(store, actor, 'client.restored', 'client', clientId, clientId, { name: client.name });
+    return { ok: true, id: clientId };
+  });
 }

@@ -5,6 +5,7 @@ import { solutionController } from './solution-ui.mjs';
 import { workspaceController, intakeAssets, operations } from './workspace.mjs';
 import { connectBoardScrollbar } from './pipeline-editor.mjs';
 import { mapActions } from './map-actions.mjs';
+import { clientActions } from './client-actions.mjs';
 import { btn, emptyState, h, heading, icon, link, pathId, shell, stages } from './ui.mjs';
 import { brandedEmail, brandedText } from './email-brand.mjs';
 import { activityItems, adminPage, alertRows, auditRows, boardCard, cardPage, clientForm,
@@ -370,6 +371,7 @@ const forms = {
   },
   async 'client-edit'(form, data) {
     await api(`/api/clients/${pathId(form.dataset.id)}`, 'PATCH', { name: data.get('name'), owner_id: data.get('owner_id'), member_ids: data.getAll('member_ids') });
+    if (dialog.open) dialog.close();
     notify('Client settings saved.');
     await render();
   },
@@ -723,8 +725,9 @@ const workspace=workspaceController({api,navigate,render,showDialog,notify,clipb
   onIntakeUpload:(key,file)=>{if(wizard?.key!==key)return;if(!wizard.info.files.some((f)=>f.id===file.id))wizard.info.files.push(file);return wizard.info.files;}});
 const solutions=solutionController({api,navigate,render,showDialog,notify,getUser:()=>user,getZone:()=>zone,setUser:(value)=>{user=value;}});
 const map=mapActions({api,render,showDialog,notify});
-Object.assign(forms,workspace.forms,solutions.forms,map.forms);
-Object.assign(actions,workspace.actions,solutions.actions,map.actions);
+const clientMenu=clientActions({api,navigate,render,showDialog,notify,getUser:()=>user,getContext,getZone:()=>zone});
+Object.assign(forms,workspace.forms,solutions.forms,map.forms,clientMenu.forms);
+Object.assign(actions,workspace.actions,solutions.actions,map.actions,clientMenu.actions);
 window.addEventListener('popstate', () => { if (dialog.open) dialog.close(); void render({ focus: true }); });
 document.addEventListener('visibilitychange', refreshAlertDot);
 setInterval(refreshAlertDot, 60000);

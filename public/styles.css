@@ -290,6 +290,19 @@ progress::-moz-progress-bar { border-radius: 999px; background: linear-gradient(
 .client-search .actions { gap: 5px; }
 .client-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; }
 .client-grid > .panel { grid-column: 1 / -1; }
+/* Client card ⋯ button and the admin list of deleted clients (Client Portal). */
+.client-wrap { position: relative; display: grid; min-width: 0; }
+.client-wrap .client-facts { padding-right: 38px; }
+.card-more { position: absolute; right: 9px; bottom: 9px; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+.card-more .icon { width: 18px; height: 18px; margin: 0; }
+.card-more:is(:hover, :focus-visible) { background: var(--hover-wash); border-color: var(--line); color: var(--ink); }
+.menu-hint { margin-top: 12px; font-size: 12.5px; }
+.deleted-clients { margin-top: 18px; }
+.deleted-clients > summary { font-weight: 600; cursor: pointer; }
+.deleted-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
+.deleted-row:first-child { border-top: 0; }
+.deleted-row strong, .deleted-row small { display: block; }
+.deleted-row small { color: var(--muted); font-size: 12.5px; }
 .client-card { --client-wash: #eae4ff; --client-ink: #493bb4; --client-rim: #d9d0fa;
   position: relative; isolation: isolate; display: grid; align-content: space-between; gap: 15px; min-height: 126px; min-width: 0;
   padding: 15px; border: 1px solid var(--line); border-radius: var(--radius);
