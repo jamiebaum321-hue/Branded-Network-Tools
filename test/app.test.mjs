@@ -1357,3 +1357,35 @@ test('deleting a client needs the word DELETE, hides it everywhere and can be un
   assert(actions.includes('client.deleted') && actions.includes('client.restored'));
 });
 
+
+test('hand-picked project boards keep their own list when a client leaves Won and is won again', async t=>{
+  const f=await fixture(t);
+  const deal=await f.admin('/api/workspaces/solutions/engagements',{client_mode:'new',company:'Return Table',details:{monthly:500000,term:'12 months'}});
+  const path='/api/engagements/'+deal.id,cid=deal.client_id;
+  let version=1;
+  const move=async stage=>f.admin(path,{version:version++,stage},'PATCH');
+  const board=async(name,clients)=>(await f.admin('/api/project-library',{name,cadence:'once',stages:['Brief'],clients})).id;
+  const onBoard=async key=>Boolean((await f.admin('/api/project-library/'+key)).projects[0].rows.find(c=>c.id===cid));
+  // Taking the client off a board on purpose is the normal Edit project save with them unticked.
+  const removeFrom=async key=>{
+    const p=(await f.admin('/api/project-library/'+key)).projects[0];
+    await f.admin('/api/project-library/'+key,{name:p.name,description:p.description,icon:p.icon,cadence:p.cadence,all_clients:false,
+      version:p.version,stages:p.stages.map(x=>({id:x.id,name:x.name})),clients:p.rows.map(c=>c.id).filter(x=>x!==cid)},'PATCH');
+  };
+  const picked=await board('Launch plan',[cid]),other=await board('Other client plan',[]);
+  const removedWhileOut=await board('Removed while out of Won',[cid]),removedWhileWon=await board('Removed while Won',[cid]);
+
+  await move('signed');
+  await removeFrom(removedWhileWon);
+  await move('first_engagement');
+  // Leaving Won does not take anyone off a hand-picked board, so there is nothing to restore later.
+  assert(await onBoard(picked));assert(await onBoard(removedWhileOut));assert(!await onBoard('onboarding'));
+  await removeFrom(removedWhileOut);
+  await move('signed');
+
+  assert(await onBoard('onboarding'));
+  assert(await onBoard(picked),'still on the board they were on');
+  assert(!await onBoard(other),'never added to a board they were not on');
+  assert(!await onBoard(removedWhileOut),'removed on purpose while out of Won stays removed');
+  assert(!await onBoard(removedWhileWon),'removed on purpose while Won stays removed');
+});
