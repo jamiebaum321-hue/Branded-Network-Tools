@@ -555,3 +555,5 @@ dialog::backdrop { background: linear-gradient(145deg, #2319486b, #17152d69); ba
   .stage-picker button[aria-pressed="true"] { border-color: Highlight; }
   .board-column.drag-over { outline-color: Highlight; }
 }
+/* A hand-picked project board keeps a client who has left Won; this tag says so. */
+.project-client .badge { display: flex; width: fit-content; margin-block: 4px; }

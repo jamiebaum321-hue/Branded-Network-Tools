@@ -1,4 +1,4 @@
-import { btn, emptyState, field, h, hero, hidden, icon, initials, link, metricStrip, select } from './ui.mjs';
+import { badge, btn, emptyState, field, h, hero, hidden, icon, initials, link, metricStrip, select } from './ui.mjs';
 import { submittedAnswer } from './views.mjs';
 import { sections } from './intake-fields.mjs';
 import { introKinds, relationshipStages } from './solution-model.mjs';
@@ -94,7 +94,7 @@ function boardView(result,query) {
       <a href="${shift(result,p,cadence,1)}" aria-label="Next period">${icon('arrow')}</a></nav>`:''}
     <div class="project-layout${active?' with-sheet':''}"><section class="project-grid-wrap" tabindex="0" aria-label="Project milestones"><table class="project-grid">
     <thead><tr><th class="pinned">Client</th>${p.stages.map(t=>`<th class="phase-label" scope="col"><small>${h(t.phase)}</small>${h(t.name)}</th>`).join('')}</tr></thead><tbody>
-    ${p.rows.map(c=>`<tr><th scope="row" class="pinned"><div class="project-client"><span aria-hidden="true" class="bp-initials">${h(initials(c.name))}</span><div>${link(boardUrl(p.id,result.date,c.id),c.name)}<small>${h(c.owner)}</small>${percent(c.percent,c.name+' progress')}${['introductions','follow-ups'].includes(p.id)?link('/clients/'+c.id+'?tab=map','Introduction map'):p.id==='weekly-report'?link('/clients/'+c.id+'?tab=reports&start_day='+result.week,'Weekly update'):''}</div></div></th>
+    ${p.rows.map(c=>`<tr><th scope="row" class="pinned"><div class="project-client"><span aria-hidden="true" class="bp-initials">${h(initials(c.name))}</span><div>${link(boardUrl(p.id,result.date,c.id),c.name)}<small>${h(c.owner)}</small>${!p.all_clients && !c.delivery_ready?badge('Not currently won','amber','clock'):''}${percent(c.percent,c.name+' progress')}${['introductions','follow-ups'].includes(p.id)?link('/clients/'+c.id+'?tab=map','Introduction map'):p.id==='weekly-report'?link('/clients/'+c.id+'?tab=reports&start_day='+result.week,'Weekly update'):''}</div></div></th>
       ${p.stages.map(t=>`<td>${cell(c,t)}</td>`).join('')}</tr>`).join('')}</tbody></table>${p.rows.length?'':emptyState('No clients in this project yet.')}</section>
     ${active?`<aside class="project-sheet panel stack"><div class="section-toolbar"><h2>${h(active.name)}</h2>${link(boardUrl(p.id,result.date),'Close','close')}</div>${percent(active.percent,'Client completion')}
       <h3>Growth goals</h3><p class="multiline">${h(active.goals||'Awaiting goals')}</p><h3>Agreed deliverables</h3><p class="multiline">${h(active.deliverables||'Awaiting deliverables')}</p>
