@@ -1,0 +1,91 @@
+/* Modals: roomier, lighter and evenly aligned.
+   Every popup in the app opens in the one #dialog element, so these rules restyle all of them
+   without touching forms on the pages behind. Loaded last so it wins over blueprint.css. */
+
+#dialog {
+  width: min(100% - 32px, 680px); max-height: min(90vh, 780px);
+  border: 1px solid #e2e8ee; border-radius: 14px;
+  box-shadow: 0 24px 64px #0b172630, 0 2px 8px #0b172614;
+  /* Keep a field that scrolls into view (keyboard Tab, validation errors) clear of the sticky header. */
+  scroll-padding-top: 88px; scroll-padding-bottom: 16px;
+}
+#dialog .dialog-head { gap: 14px; padding: 18px 28px; background: #f5f8fb; border-bottom: 1px solid #e6ecf1; }
+#dialog .dialog-head h2 { font-size: 1.2rem; font-weight: 650; letter-spacing: -.01em; }
+#dialog .dialog-icon { width: 36px; height: 36px; border-radius: 10px; border-color: #d5e2ee; }
+#dialog .dialog-head .icon-button { border-radius: 8px; }
+#dialog .dialog-body { padding: 26px 28px 28px; }
+#dialog .dialog-body.flush { padding: 0; }
+
+/* Spacing: one rhythm between groups, one between fields. */
+#dialog .stack { gap: 20px; }
+#dialog .form-grid { column-gap: 20px; row-gap: 18px; align-items: start; }
+/* Keep fields side by side lined up even when one label wraps onto two lines:
+   each field shares the row's label, control and hint tracks with its neighbour. */
+@supports (grid-template-rows: subgrid) {
+  #dialog .form-grid { row-gap: 11px; }
+  #dialog .form-grid > .field { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 7px; }
+  #dialog .form-grid > .field > span:first-child { align-self: end; }
+  #dialog .form-grid > .field > :nth-child(2) { align-self: start; }
+}
+
+/* Labels: smaller and calmer, so the eye lands on the values. */
+#dialog .field { gap: 7px; font-size: 13px; font-weight: 600; color: #34475a; line-height: 1.35; }
+#dialog .field small { color: var(--muted); font-weight: 400; }
+
+/* Inputs: thin light border, soft corners, one height for every single-line control. */
+#dialog .field :is(input, select, textarea) {
+  min-height: 42px; padding: 9px 12px; font-size: 14.5px;
+  border: 1px solid #dfe6ec; border-radius: 8px; background-color: white;
+}
+#dialog .field select:not([multiple]) { padding-inline-end: 36px; }
+#dialog .field-control input { padding-inline-start: 36px; }
+#dialog .field textarea { min-height: 96px; line-height: 1.45; }
+#dialog .field :is(input, textarea)::placeholder { color: #9aa8b5; }
+#dialog .field :is(input, select, textarea):focus { border-color: var(--focus); box-shadow: 0 0 0 3px #2575b81f; }
+@media (hover: hover) and (pointer: fine) {
+  #dialog .field :is(input, select, textarea):not(:disabled):not(:focus):hover { border-color: #b3c3d1; background-color: #fbfcfd; }
+}
+
+/* Sections ("Commercial terms", "Agreement and billing" and so on): a thin rule and a clear heading. */
+#dialog details.ws-fold { border-top: 1px solid #e6ecf1; padding-top: 18px; }
+#dialog details.ws-fold > summary {
+  display: flex; align-items: center; gap: 10px; list-style: none;
+  font-size: 15px; font-weight: 650; color: var(--ink); min-height: 28px;
+}
+#dialog details.ws-fold > summary::-webkit-details-marker { display: none; }
+#dialog details.ws-fold > summary::before {
+  content: ''; flex: 0 0 auto; width: 7px; height: 7px; margin: 0 3px 0 2px;
+  border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg); transition: transform var(--fast, 120ms) ease;
+}
+#dialog details.ws-fold[open] > summary::before { transform: rotate(45deg) translate(-2px, -2px); }
+#dialog details.ws-fold > summary:hover { color: var(--blue-fg); }
+#dialog details.ws-fold[open] > summary { margin-bottom: 18px; }
+#dialog details.ws-fold > :is(h3, .sca-fees, .button) { margin-top: 18px; }
+#dialog details.ws-fold > h3 { font-size: 13px; font-weight: 650; color: #34475a; text-transform: uppercase; letter-spacing: .04em; }
+#dialog details.ws-fold > h3 + .sca-fees { margin-top: 10px; }
+#dialog details.ws-fold > h3 + .sca-fees:empty { display: none; }
+#dialog details.ws-fold > h3 + .sca-fees:empty + .button { margin-top: 10px; }
+
+/* Grouped boxes inside a modal (fee rules, review sections). */
+#dialog :is(.review-section, .sca-fee-row) { padding: 16px 18px; gap: 14px; border-color: #e2e8ee; border-radius: 10px; background: #fafcfd; }
+
+/* Buttons: same corner and height as the inputs. */
+#dialog .button { min-height: 42px; border-radius: 8px; }
+/* The main Save / Add button spans the modal in every form, whichever way the form wraps it. */
+#dialog form.stack > .button[type="submit"], #dialog form.stack > div:has(> .button[type="submit"]:only-child) { margin-top: 6px; }
+#dialog form.stack > div:has(> .button[type="submit"]:only-child) > .button { width: 100%; }
+
+/* Checkbox groups ("Additional client access"): a label like the others and a quiet bordered list. */
+#dialog .repeater legend { font-size: 13px; font-weight: 600; color: #34475a; margin-bottom: 7px; }
+#dialog .check-list { gap: 0; margin: 0; padding: 4px 12px; border: 1px solid #dfe6ec; border-radius: 8px; }
+#dialog .check { min-height: 38px; font-size: 14.5px; }
+
+@media (max-width: 560px) {
+  #dialog .dialog-head { padding: 14px 18px; }
+  #dialog .dialog-body { padding: 20px 18px 22px; }
+}
+
+/* Project icon picker: let the invisible radio fill its tile, so a click anywhere on the tile lands on it
+   (a 1px radio can fall between pixels once the modal's padding changes). */
+#dialog .project-icons input { inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }

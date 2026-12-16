@@ -36,6 +36,7 @@ const assets = new Map(Object.entries({
   '/studio.css': ['studio.css','text/css; charset=utf-8'],
   '/blueprint.css': ['blueprint.css','text/css; charset=utf-8'],
   '/map.css': ['map.css','text/css; charset=utf-8'],
+  '/modals.css': ['modals.css','text/css; charset=utf-8'],
   '/map-actions.mjs': ['map-actions.mjs','text/javascript; charset=utf-8'],
   '/client-actions.mjs': ['client-actions.mjs','text/javascript; charset=utf-8'],
   '/email-brand.mjs': ['email-brand.mjs','text/javascript; charset=utf-8'],
