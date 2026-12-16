@@ -1380,11 +1380,15 @@ test('hand-picked project boards keep their own list when a client leaves Won an
   await move('first_engagement');
   // Leaving Won does not take anyone off a hand-picked board, so there is nothing to restore later.
   assert(await onBoard(picked));assert(await onBoard(removedWhileOut));assert(!await onBoard('onboarding'));
+  // The board marks them as out of Won (the "Not currently won" tag reads these two fields).
+  const pickedBoard=(await f.admin('/api/project-library/'+picked)).projects[0];
+  assert(!pickedBoard.all_clients);assert.equal(pickedBoard.rows.find(c=>c.id===cid).delivery_ready,false);
   await removeFrom(removedWhileOut);
   await move('signed');
 
   assert(await onBoard('onboarding'));
   assert(await onBoard(picked),'still on the board they were on');
+  assert.equal((await f.admin('/api/project-library/'+picked)).projects[0].rows.find(c=>c.id===cid).delivery_ready,true);
   assert(!await onBoard(other),'never added to a board they were not on');
   assert(!await onBoard(removedWhileOut),'removed on purpose while out of Won stays removed');
   assert(!await onBoard(removedWhileWon),'removed on purpose while Won stays removed');
