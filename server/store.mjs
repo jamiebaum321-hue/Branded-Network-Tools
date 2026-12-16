@@ -126,16 +126,20 @@ export function requireHuman(actor) {
   if (actor.kind !== 'user' || actor.readOnly) throw new AppError(403, 'Use a manager account to make this change.');
 }
 
+// A deleted client is hidden from everyone, along with its engagements, cards and files.
+export const liveClient = (column) => `NOT EXISTS (SELECT 1 FROM clients gone WHERE gone.id=${column} AND gone.deleted_at IS NOT NULL)`;
+
 // The expression is supplied by callers, never interpolated from a request.
 export function clientScope(actor, column) {
-  if (actor.kind === 'user' && actor.role === 'admin') return ['1=1', []];
+  const live = liveClient(column);
+  if (actor.kind === 'user' && actor.role === 'admin') return [live, []];
   if (actor.kind === 'claude') {
-    return actor.all_clients ? ['1=1', []] : [
-      `EXISTS (SELECT 1 FROM mcp_clients access WHERE access.client_id=${column} AND access.token_id=?)`, [actor.id],
+    return actor.all_clients ? [live, []] : [
+      `${live} AND EXISTS (SELECT 1 FROM mcp_clients access WHERE access.client_id=${column} AND access.token_id=?)`, [actor.id],
     ];
   }
   if (actor.kind === 'user') return [
-    `EXISTS (SELECT 1 FROM workspace_members w WHERE w.user_id=? AND w.line='solutions') AND
+    `${live} AND EXISTS (SELECT 1 FROM workspace_members w WHERE w.user_id=? AND w.line='solutions') AND
       (EXISTS (SELECT 1 FROM clients owner WHERE owner.id=${column} AND owner.owner_id=?)
       OR EXISTS (SELECT 1 FROM client_members member WHERE member.client_id=${column} AND member.user_id=?))`,
     [actor.id, actor.id, actor.id],
