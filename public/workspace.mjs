@@ -111,7 +111,7 @@ function detailValue(key, value) {
 }
 function boardCard(row) {
   const d=row.details, contact=d.contact || row.intake_contact || '', note=d.pipeline_note || row.card_note || d.next_action || '';
-  return `<a class="deal-card" draggable="true" data-deal="${h(row.id)}" data-version="${row.version}" data-stage="${h(row.stage)}" href="${base(row.line,row.id)}" title="${h([row.title,contact,note].filter(Boolean).join(' · '))}">
+  return `<a class="deal-card" draggable="true" data-deal="${h(row.id)}" data-version="${row.version}" data-stage="${h(row.signed_at?'signed':row.stage)}" data-company="${h(row.company)}" href="${base(row.line,row.id)}" title="${h([row.title,contact,note].filter(Boolean).join(' · '))}">
     <span class="card-top" aria-hidden="true"><span class="bp-initials">${h(initials(row.company))}</span>${icon('diagonal')}</span>
     <strong>${h(row.company)}</strong>${contact?`<span class="lead-contact">${h(contact)}</span>`:''}${note?`<span class="lead-note">${h(note)}</span>`:''}</a>`;
 }
@@ -837,12 +837,13 @@ async function uploadFiles(f,values,external) {
         showDialog(stage === 'signed' ? 'Record signed agreement' : stage==='dead'?'Record loss':'Schedule first meeting', stageForm(deal, stage,(await api('/api/workspaces/solutions')).stages));
         return;
       }
+      const leavingWon = card.dataset.stage === 'signed';
       await api('/api/engagements/' + card.dataset.deal, 'PATCH', {
         stage,
         version: Number(card.dataset.version),
       });
       await render();
-      notify('Stage updated.');
+      notify(leavingWon ? card.dataset.company + ' moved out of Won and off the project boards. Their milestones, files and intake are kept.' : 'Stage updated.');
     } catch (err) {
       notify(err.message);
     }

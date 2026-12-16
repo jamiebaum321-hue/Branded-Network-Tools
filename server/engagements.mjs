@@ -429,8 +429,14 @@ function applyDealChange(s, a, key, input, config) {
       !s.get("SELECT id FROM attachments WHERE engagement_id=? AND purpose='agreement'", key)
     )
       throw new AppError(400, 'Attach the signed agreement or enter its link.');
-    if ((row.signed_at || def.delivery.includes(row.stage)) && !def.delivery.includes(next))
+    // A Solutions engagement can leave Won for any open stage or Lost, with or without an agreement on file.
+    // Its client then drops off the project boards until it is won again; milestones, files and intake are kept.
+    const wasWon = Boolean(row.signed_at || def.delivery.includes(row.stage));
+    const reopened = row.line === 'solutions' && wasWon && !def.delivery.includes(next);
+    if (wasWon && !def.delivery.includes(next) && !reopened)
       throw new AppError(400, 'Use Completed to close a signed engagement.');
+    if (reopened) d.unwon_at = iso();
+    if (won) delete d.unwon_at;
     let client = row.client_id;
     const owner = data.owner_id || row.owner_id;
     if (won && row.line === 'solutions' && !client) {
@@ -471,11 +477,17 @@ function applyDealChange(s, a, key, input, config) {
       owner,
       next,
       client,
-      won ? at : row.signed_at,
+      won ? at : reopened ? null : row.signed_at,
       encode(d),
       at,
       key
     );
+    if (reopened) {
+      // An accounting email that has not gone out yet no longer applies. One that was sent stays on record,
+      // so winning this engagement again does not email accounting a second time (see accounting()).
+      s.run("DELETE FROM dispatches WHERE engagement_id=? AND kind='agreement_signed' AND status='queued'", key);
+      audit(s, a, 'engagement.reopened', 'engagement', key, client, { from: row.stage, to: next, signed_at: row.signed_at });
+    }
     if (next !== row.stage)
       addItem(
         s,
@@ -485,12 +497,15 @@ function applyDealChange(s, a, key, input, config) {
           kind: 'note',
           title: names[row.stage] + ' → ' + names[next],
           status: 'done',
-          notes: next === 'dead' ? d.outcome : next === 'cold' ? 'Revisit ' + d.due : '',
+          notes: next === 'dead' ? d.outcome || '' : next === 'cold' ? 'Revisit ' + d.due : '',
         },
         at
       );
     const updated = { ...row, details: d, title: data.title || row.title };
     if (won) {
+      // Winning the same engagement again never repeats the win's follow-ups: the accounting email is keyed to
+      // this engagement (queueMail skips a key already sent) and the tasks are keyed by source_key (addItem skips
+      // ones the engagement already has, even if they were completed).
       accounting(s, updated, 'agreement_signed', config);
       if (!d.billing_email)
         addItem(s, a, key, {

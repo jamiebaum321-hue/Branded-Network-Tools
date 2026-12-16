@@ -1271,3 +1271,48 @@ test('only the client owner or an admin can delete a connection from the map', a
   await f.admin('/api/clients/'+shared.id+'/connections',{key:sharedKey},'DELETE');
   assert.equal((await f.admin('/api/clients/'+shared.id+'/workspace')).connections.length,0);
 });
+
+test('a won engagement can leave Won for any stage without an agreement, and winning again repeats nothing', async t=>{
+  const f=await fixture(t);
+  const deal=await f.admin('/api/workspaces/solutions/engagements',{client_mode:'new',company:'Return Table',details:{monthly:500000,term:'12 months'}});
+  const path='/api/engagements/'+deal.id,cid=deal.client_id;
+  const onBoard=async()=>Boolean((await f.admin('/api/project-library/onboarding')).projects[0].rows.find(c=>c.id===cid));
+  const mails=()=>f.store.all("SELECT status FROM dispatches WHERE engagement_id=? AND kind='agreement_signed'",deal.id).map(r=>r.status);
+  const tasks=()=>f.store.get("SELECT count(*) n FROM work_items WHERE engagement_id=? AND source_key IN ('billing-contact','advisory-intake')",deal.id).n;
+  assert.equal(f.store.get("SELECT count(*) n FROM attachments WHERE engagement_id=? AND purpose='agreement'",deal.id).n,0);
+
+  await f.admin(path,{version:1,stage:'signed'},'PATCH');
+  assert(await onBoard());
+  assert.deepEqual(mails(),['queued']);assert.equal(tasks(),2);
+  await f.admin('/api/clients/'+cid+'/milestones',{step:'kickoff',status:'done',version:0,notes:'Kickoff held'},'PUT');
+
+  // Out of Won with no agreement on file: the unsent accounting email is cancelled and the client leaves the boards.
+  await f.admin(path,{version:2,stage:'first_engagement'},'PATCH');
+  let row=(await f.admin(path)).deal;
+  assert.equal(row.signed_at,null);assert.equal(row.stage,'first_engagement');assert(row.details.unwon_at);
+  assert(!await onBoard());
+  assert.deepEqual(mails(),[]);
+  assert.equal(f.store.get('SELECT status FROM project_steps WHERE client_id=? AND step=?',cid,'kickoff').status,'done');
+  assert.equal(f.store.get("SELECT count(*) n FROM audit_log WHERE action='engagement.reopened'").n,1);
+
+  // Won again before accounting was emailed: the email is queued again (otherwise accounting would never hear), tasks are not duplicated.
+  await f.admin(path,{version:3,stage:'signed'},'PATCH');
+  assert(await onBoard());
+  assert.deepEqual(mails(),['queued']);assert.equal(tasks(),2);
+  assert.equal((await f.admin(path)).deal.details.unwon_at,undefined);
+
+  // Once accounting has been emailed, leaving and re-entering Won sends nothing new.
+  f.store.run("UPDATE dispatches SET status='accepted' WHERE engagement_id=?",deal.id);
+  await f.admin(path,{version:4,stage:'dead'},'PATCH');
+  assert(!await onBoard());assert.deepEqual(mails(),['accepted']);
+  await f.admin(path,{version:5,stage:'outreach'},'PATCH');
+  await f.admin(path,{version:6,stage:'signed'},'PATCH');
+  assert.deepEqual(mails(),['accepted']);assert.equal(tasks(),2);
+  assert.equal(f.store.get('SELECT status FROM project_steps WHERE client_id=? AND step=?',cid,'kickoff').status,'done');
+
+  // Media and Capital keep their rule.
+  f.store.run("INSERT INTO workspace_members VALUES(?,'media') ON CONFLICT DO NOTHING",f.owner.user.id);
+  const media=await f.admin('/api/workspaces/media/engagements',{company:'Studio Group',details:{agreement_url:'https://example.com/a'}});
+  await f.admin('/api/engagements/'+media.id,{version:1,stage:'signed'},'PATCH');
+  await f.admin('/api/engagements/'+media.id,{version:2,stage:'outreach'},'PATCH',400);
+});
