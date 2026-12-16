@@ -110,9 +110,6 @@ body { background: var(--soft); color: var(--ink); font-size: 15px; line-height:
 .compact-filter input, .compact-filter .field select, .compact-filter .button { min-height: 40px; font-size: 13px; border-radius: 5px; }
 .compact-filter input { width: 240px; }
 .compact-filter .field select { width: 135px; }
-/* Owner filter: draw the dropdown arrow ourselves and reserve room for it, so it always sits inside the box at any toolbar width and in every browser. */
-.compact-filter .field select { max-width: 100%; appearance: none; -webkit-appearance: none; padding-inline-end: 30px; text-overflow: ellipsis;
-  background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23162432' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E") no-repeat right 10px center / 12px 12px; }
 .density-switch { min-height: 40px; font-size: 12px; font-weight: 400; color: var(--muted); }
 .density-switch i { width: 29px; height: 17px; background: #b3beca; border-color: #b3beca; }
 .density-switch i::after { width: 11px; height: 11px; top: 2px; left: 2px; }
