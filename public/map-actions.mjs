@@ -9,7 +9,7 @@ export function closeMenu() { menu?.remove(); menu = null; }
 const data = values => Object.entries(values).filter(([, value]) => value).map(([key, value]) => `data-${key}="${h(value)}"`).join(' ');
 
 // items: [{label, action, glyph, danger, data:{...}}]. Each item is a button that the page's own click handler runs.
-function openMenu(items, x, y, label) {
+export function openMenu(items, x, y, label) {
   closeMenu();
   menu = document.createElement('div');
   menu.className = 'context-menu';
@@ -52,7 +52,7 @@ export function mapActions({ api, render, showDialog, notify }) {
     show(el, event.clientX, event.clientY);
   });
   // Registered after the page's own click handler, so a chosen item runs before the menu goes away.
-  document.addEventListener('click', event => { if (menu && !event.target.closest('[data-action="map-item-menu"]')) closeMenu(); });
+  document.addEventListener('click', event => { if (menu && !event.target.closest('[data-action="map-item-menu"], [data-action="client-menu"]')) closeMenu(); });
   document.addEventListener('keydown', event => {
     if (!menu) return;
     const items = [...menu.querySelectorAll('button')], index = items.indexOf(document.activeElement);

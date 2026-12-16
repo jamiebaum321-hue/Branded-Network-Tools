@@ -4,6 +4,7 @@ import { timeline } from './client-timeline.mjs';
 import { clientFor } from './store.mjs';
 import { checkLine, todayKey } from './engagements.mjs';
 import { clientWorkspace, recordIntroduction, removeConnection, saveClientNote, saveConnection, savePerson } from './solution-clients.mjs';
+import { deleteClient, deletedClients, restoreClient } from './clients.mjs';
 import { projectGrid, saveBrief, saveStep } from './solution-projects.mjs';
 
 export function registerSolutionRoutes(route,s,config) {
@@ -15,6 +16,9 @@ export function registerSolutionRoutes(route,s,config) {
     const month=url.searchParams.get('month') || todayKey(config.timeZone).slice(0,7);
     return {month,projects:projectGrid(s,actor,month)};
   });
+  route('DELETE',root,({actor,ids,data})=>deleteClient(s,actor,ids[0],data));
+  route('GET','/api/admin/deleted-clients',({actor})=>deletedClients(s,actor));
+  route('POST','/api/admin/deleted-clients/([\\w-]{1,80})/restore',({actor,ids})=>restoreClient(s,actor,ids[0]));
   route('GET',root+'/timeline',({actor,ids,url})=>timeline(s,actor,ids[0],url.searchParams.get('before')));
   route('GET',root+'/workspace',({actor,ids})=>clientWorkspace(s,actor,ids[0]));
   route('GET',root+'/intake-review',({actor,ids})=>{
