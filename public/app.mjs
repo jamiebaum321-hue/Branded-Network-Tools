@@ -187,8 +187,6 @@ async function render({ focus = false } = {}) {
   chrome.innerHTML = publicRoute ? '' : shell(user, path, zone);
   main.setAttribute('aria-busy', 'true');
   // Keep the current page on screen while the next one loads, so switching pages doesn't flash blank.
-  // Only swap in the Loading message if the load is slow.
-  if (focus) setTimeout(() => { if (current === revision && main.getAttribute('aria-busy') === 'true') main.innerHTML = '<p class="loading" role="status">Loading…</p>'; }, 400);
   try {
     let html;
     if (path === '/forgot-password') html = forgotPasswordPage();
