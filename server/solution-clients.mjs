@@ -265,6 +265,8 @@ export function recordIntroduction(s,a,input) {
   const d=validate(introEventSchema,input);
   clientFor(s,a,d.client_id);
   const occurred=time(d.occurred_at),at=iso();
+  // A new introduction gets a follow-up two days later unless a date was given.
+  if(d.kind==='sent' && !d.due) d.due=new Date(Date.parse(occurred)+2*86400000).toISOString().slice(0,10);
   if(d.recipient_email) d.recipient_email=email(d.recipient_email);
   if(d.meeting_at) d.meeting_at=time(d.meeting_at);
   if(d.due) day(d.due);

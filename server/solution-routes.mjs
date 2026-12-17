@@ -6,7 +6,7 @@ import { checkLine, todayKey } from './engagements.mjs';
 import { clientWorkspace, recordIntroduction, removeConnection, saveClientNote, saveConnection, savePerson } from './solution-clients.mjs';
 import { deleteClient, deletedClients, restoreClient } from './clients.mjs';
 import { projectGrid, saveBrief, saveStep } from './solution-projects.mjs';
-import { introductionTracker } from './intro-tracker.mjs';
+import { addIntroduction, introductionTracker } from './intro-tracker.mjs';
 
 export function registerSolutionRoutes(route,s,config) {
   registerProjectLibrary(route,s,config);
@@ -18,6 +18,7 @@ export function registerSolutionRoutes(route,s,config) {
     return {month,projects:projectGrid(s,actor,month)};
   });
   route('GET','/api/introductions',({actor})=>introductionTracker(s,actor,config));
+  route('POST','/api/introductions',({actor,data})=>addIntroduction(s,actor,data));
   route('DELETE',root,({actor,ids,data})=>deleteClient(s,actor,ids[0],data));
   route('GET','/api/admin/deleted-clients',({actor})=>deletedClients(s,actor));
   route('POST','/api/admin/deleted-clients/([\\w-]{1,80})/restore',({actor,ids})=>restoreClient(s,actor,ids[0]));
