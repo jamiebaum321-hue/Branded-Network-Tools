@@ -240,6 +240,8 @@ await intakeUpload.locator('select').selectOption('logo');
 await page.locator('.map-filter summary').click();
   await page.getByLabel('Relationship health').selectOption('green');
   await button(page,'Apply filters').click();
+  // The old page stays on screen while the filtered one loads, so wait for the load to finish.
+  await page.locator('#main[aria-busy="false"]').waitFor();
   await node('Harbor Kitchens').waitFor();
   assert.equal(await node('North Bay').count(),0);
   await page.locator('.map-filter summary').click(); await page.getByRole('link',{name:'Reset'}).click();
