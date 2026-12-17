@@ -1,0 +1,66 @@
+/* Slim page headers, shared by every page (hero() in ui.mjs) and the Introductions Summary title.
+   Loaded last so it wins over blueprint.css and intro-tracker.css. */
+
+/* Slim dark band */
+.bluehero, .intro-page > .intro-title {
+  position: relative; overflow: hidden; isolation: isolate; display: flex; align-items: center;
+  min-height: 0; margin: 0 0 16px; padding: 18px 26px;
+  background: var(--hero); color: white; border: 1px solid #182e46; border-radius: 7px;
+}
+.bluehero::before { inset: 0 0 0 60%; }
+.bluehero .heroText {
+  flex: 1; max-width: none; display: grid; grid-template-columns: minmax(0,1fr) auto;
+  align-items: center; column-gap: 16px; padding-right: 90px;
+}
+.bluehero .heroText > :not(.hero-actions) { grid-column: 1; }
+.bluehero .eyebrow, .intro-page > .intro-title > div > span {
+  font: 400 11px/1.4 var(--mono, monospace); letter-spacing: .14em; text-transform: uppercase; color: #99c6e9;
+}
+.bluehero .eyebrow::before { display: none; }
+.bluehero h1, .intro-page > .intro-title h1 {
+  font: 400 34px/1.1 Anton, 'Arial Narrow', sans-serif; letter-spacing: .02em; text-transform: uppercase; color: white; margin: 3px 0 0;
+}
+.bluehero p { font-size: 13.5px; margin-top: 4px; }
+.bluehero .hero-actions { grid-column: 2; grid-row: 1 / span 3; margin: 0; justify-content: flex-end; }
+.bluehero .orbitart { right: -130px; opacity: .5; transform: translateY(-50%) scale(.42); }
+.bluehero + :where(div,section,nav,.panel,form) { margin-top: 0; }
+
+/* Intro Summary has no orbit art, so draw the same grid and monogram with CSS. */
+.intro-page > .intro-title { justify-content: space-between; gap: 16px; padding-right: 116px; }
+.intro-page > .intro-title::before {
+  content: ''; position: absolute; z-index: -1; inset: 0 0 0 60%;
+  background-image: linear-gradient(#6796bf24 1px, transparent 1px), linear-gradient(90deg,#6796bf24 1px,transparent 1px);
+  background-size: 27px 27px; mask-image: linear-gradient(90deg, transparent, #000 40%);
+}
+.intro-page > .intro-title::after {
+  content: ''; position: absolute; z-index: -1; right: 28px; top: 50%; width: 47px; height: 47px; transform: translateY(-50%) rotate(-7deg);
+  background: url('/assets/brand/monogram.png') center / contain no-repeat; filter: brightness(1.9) saturate(.66); opacity: .35;
+}
+
+/* Same blue full stop as the other page titles. */
+.intro-page > .intro-title h1::after { content: '.'; color: #6aa4db; }
+
+/* Form pages (public intake) keep their own, slightly larger band. */
+.form-page .bluehero { padding: 20px 24px; }
+
+/* Stat row: separate count cards, like the Introductions Summary tiles. */
+.metric-strip { gap: 12px; margin: 0 0 22px; padding: 0; border: 0; background: none; box-shadow: none; }
+.metric-strip > div, .metric-strip > div + div {
+  flex-direction: column-reverse; justify-content: flex-end; gap: 2px; padding: 14px 16px;
+  background: var(--surface, #fff); border: 1px solid var(--line-card, var(--line)); border-radius: 7px;
+}
+.metric-strip dd { font-size: 30px; letter-spacing: -.03em; line-height: 1.1; margin: 0; }
+.metric-strip dt { font: 400 13px/1.4 Inter, sans-serif; letter-spacing: 0; text-transform: none; color: var(--muted); }
+
+@media (max-width: 600px) {
+  .bluehero, .form-page .bluehero, .intro-page > .intro-title { padding: 14px 16px; }
+  .bluehero .heroText { grid-template-columns: minmax(0,1fr); padding-right: 40px; }
+  .bluehero .hero-actions { grid-column: 1; grid-row: auto; justify-content: flex-start; margin-top: 10px; }
+  .bluehero h1, .form-page .bluehero h1, .intro-page > .intro-title h1 { font-size: 28px; }
+  .bluehero .eyebrow, .intro-page > .intro-title > div > span { font-size: 9px; }
+  .bluehero .orbitart, .form-page .bluehero .orbitart { right: -150px; transform: translateY(-50%) scale(.36); opacity: .35; }
+  .intro-page > .intro-title::after { display: none; }
+  .metric-strip { gap: 8px; }
+  .metric-strip > div, .metric-strip > div + div, .metric-strip > div:nth-child(n+3) { padding: 10px 12px; border: 1px solid var(--line-card, var(--line)); }
+  .metric-strip dd { font-size: 22px; }
+}
