@@ -259,11 +259,18 @@ export function clientsPage(data, query, user, zone) {
 const checkboxes = (label, key, rows, selected = []) => `<fieldset class="repeater"><legend>${h(label)}</legend><div class="check-list">${rows.map(row =>
   `<label class="check"><input type="checkbox" name="${h(key)}" value="${h(row.id)}"${selected.includes(row.id) ? ' checked' : ''}>${h(row.name)}</label>`).join('')}</div></fieldset>`;
 
+// Collapsed by default: a row showing how many are picked; click to open the checklist.
+const accessFold = (label, key, rows, selected = []) => {
+  const count = rows.filter(row => selected.includes(row.id)).length;
+  return `<details class="access-fold"><summary>${h(label)} <span class="pill" data-access-count>${count} selected</span></summary><div class="check-list">${rows.map(row =>
+    `<label class="check"><input type="checkbox" name="${h(key)}" value="${h(row.id)}"${selected.includes(row.id) ? ' checked' : ''}>${h(row.name)}</label>`).join('')}</div></details>`;
+};
+
 export function clientForm(context, data, pipelineStages=[]) {
   const client = data?.client;
   const owners = context.owners.filter(row => row.enabled || row.id === client?.owner_id);
   return subjectForm(client ? 'client-edit' : 'add-client', client?.id, `${field('Client name', 'name', client?.name, { required: true, max: 180 })}
-    ${select('Client owner', 'owner_id', names(owners), client?.owner_id ?? context.user.id)}${checkboxes('Additional client access', 'member_ids', owners, data?.member_ids)}
+    ${select('Client owner', 'owner_id', names(owners), client?.owner_id ?? context.user.id)}${accessFold('Additional client access', 'member_ids', owners, data?.member_ids)}
     ${client?'':field('Contact name','contact','',{max:150})+field('Contact email','contact_email','',{type:'email',max:254})+
       select('Add to pipeline','pipeline_stage',pipelineStages.filter(s=>!['signed','dead'].includes(s.id)),'','Add later')}
     <div>${btn(client ? 'Save client' : 'Add client', { kind: 'primary', type: 'submit' })}</div>`);

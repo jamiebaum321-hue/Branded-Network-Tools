@@ -334,8 +334,9 @@ export function reportsView(report,clientId) {
       <h4>Social media activity</h4><p>Published the product demo on LinkedIn. The post received 1,240 impressions and 18 clicks.</p>
       <h4>Press activity</h4><p>The client appeared in the hospitality newsletter. The team also confirmed a conference panel for next month.</p>
       <h4>Next actions</h4><p>Follow up with two operators who have yet to reply, and send procurement the pilot one-pager.</p></details>
-    <article class="panel weekly-preview" aria-label="Weekly update preview"><h3>${h(report.client)} · Weekly update</h3><p>${h(report.start_day)} to ${h(report.end_day)}</p>
-    ${report.sections.map(s=>`<section><h4>${h(s.title)}</h4>${s.items.length?`<ul>${s.items.map(item=>`<li class="multiline">${h(item)}</li>`).join('')}</ul>`:'<p>No items recorded.</p>'}</section>`).join('')}</article>
+    <article class="panel weekly-preview" aria-label="Weekly update preview"><h3>${h(report.client)} · Weekly update</h3><p class="weekly-range">${h(report.start_day)} to ${h(report.end_day)}</p>
+    ${report.sections.filter(s=>s.items.length).map(s=>`<section><h4>${h(s.title)}<span class="weekly-count" aria-label="${s.items.length} item${s.items.length===1?'':'s'}">${s.items.length}</span></h4><ul>${s.items.map(item=>`<li class="multiline">${h(item)}</li>`).join('')}</ul></section>`).join('')}
+    ${(empty=>empty.length?`<div class="weekly-empty"><b>Nothing this week</b>${empty.map(s=>`<span>${h(s.title)}</span>`).join('')}</div>`:'')(report.sections.filter(s=>!s.items.length))}</article>
     ${report.saved.length?`<details class="panel"><summary>Previously saved updates</summary>${report.saved.map(r=>`<details><summary>${h(r.start_day)} to ${h(r.end_day)} · Revision ${r.version}</summary><p class="multiline">${h(r.body)}</p><div class="actions">${downloads('/api/engagements/'+encodeURIComponent(r.engagement_id)+'/reports/'+encodeURIComponent(r.id)+'/','?version='+r.version)}</div></details>`).join('')}</details>`:''}</section>`;
 }
 function detailView(columns, data, owners, user, query, zone) {

@@ -693,6 +693,8 @@ document.addEventListener('click', async event => {
 });
 
 document.addEventListener('change', event => {
+  const fold = event.target.closest('details.access-fold');
+  if (fold) fold.querySelector('[data-access-count]').textContent = fold.querySelectorAll('input:checked').length + ' selected';
   const form = event.target.closest('form[data-form]');
   if (!form) return;
   if (form.dataset.form === 'card-edit' && event.target.name === 'stage') form.querySelector('[data-outcome]').hidden = event.target.value !== 'closed';
