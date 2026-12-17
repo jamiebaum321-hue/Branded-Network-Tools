@@ -147,7 +147,7 @@ export function shell(user, location, zone) {
     ['/work/solutions','Pipelines','board',location==='/' || location.startsWith('/work')],
     ['/projects','Project management','folder',location==='/projects'],
     ['/clients','Client Portal','team',location.startsWith('/clients') || location.startsWith('/pipeline')],
-    ['/introductions','Introductions','network',location==='/introductions'],
+    ['/introductions','Introductions Summary','network',location==='/introductions'],
   ] : [];
   if (user.role==='admin') sections.push(['/admin','Settings','settings',location==='/admin'||location==='/operations']);
   const current = sections.find(section => section[3]);

@@ -1,101 +1,95 @@
-// Introductions tracker page: a summary, what needs the signed-in person, then one section per client
-// with introductions grouped by the company the client was introduced to.
-import { badge, btn, emptyState, formatDate, h, hero, icon, link, metricStrip, select } from './ui.mjs';
-import { groups, introKinds, relationshipStages } from './solution-model.mjs';
+// Introductions tracker page: counts that filter the list, people grouped by company (or client),
+// and a side panel with one person's update timeline.
+import { btn, emptyState, formatDate, h, icon, select } from './ui.mjs';
+import { introKinds } from './solution-model.mjs';
 
-const stageTone = { identified:'neutral', planning:'blue', contacted:'amber', introduced:'violet', followup:'amber', closed:'green' };
-const views = { all:'All introductions', action:'Needs action', moved:'Moved this week' };
-const needsAction = i => i.stage !== 'closed' && (i.needs_followup || i.overdue || i.bcc);
+export const statuses = { followup:'Needs follow-up', bcc:'Moved to BCC', waiting:'Waiting', replied:'Replied', closed:'Closed' };
+const tones = { followup:'red', bcc:'violet', waiting:'amber', replied:'green', closed:'neutral' };
+const day = 86400000;
 
-function flags(i) {
-  return [
-    i.bcc ? badge('Moved to BCC · check in', 'red', 'flag') : '',
-    i.overdue ? badge('Overdue', 'red', 'clock') : '',
-    i.unanswered ? badge('Awaiting reply', 'amber', 'mail') : '',
-    i.moved ? badge('Moved this week', 'blue', 'arrow') : '',
-  ].join('');
+const pill = status => `<span class="intro-pill ${tones[status]}">${h(statuses[status])}</span>`;
+const ago = days => days == null ? '' : days <= 0 ? 'today' : days + 'd ago';
+const href = (query, changes) => {
+  const next = new URLSearchParams(query);
+  for (const [key, value] of Object.entries(changes)) value ? next.set(key, value) : next.delete(key);
+  const text = next.toString();
+  return '/introductions' + (text ? '?' + text : '');
+};
+const openKey = i => i.client_id + '~' + i.key;
+
+function followUp(i, today, zone) {
+  if (!i.due) return '<span class="muted">—</span>';
+  const late = i.due < today, days = Math.round((Date.parse(today) - Date.parse(i.due)) / day);
+  const label = i.due === today ? 'Today' : late ? `Overdue ${days}d` : formatDate(i.due + 'T12:00:00Z', 'UTC', { year: undefined });
+  return `<span class="${late || i.due === today ? 'late' : ''}">${h(label)}</span>`;
+}
+function lastActivity(i) {
+  if (!i.latest) return '<span class="muted">No activity yet</span>';
+  const label = introKinds[i.latest.kind] || i.latest.kind;
+  const note = i.latest.notes.split('\n')[0].trim();
+  return `${h(note || label)}<small>${h(ago(i.idle_days))}${note ? ' · ' + h(label) : ''}</small>`;
 }
 
-function latest(i, zone) {
-  if (!i.latest) return `<span class="muted">Status set to ${h(relationshipStages[i.stage] || i.stage)}</span>`;
-  const e = i.latest;
-  return `<strong>${h(introKinds[e.kind] || e.kind)}</strong><small>${h(formatDate(e.at, zone))} · ${h(e.author)}</small>${e.notes ? `<p class="intro-note">${h(e.notes)}</p>` : ''}`;
+function row(i, data, query, zone, open) {
+  return `<a class="intro-row${open ? ' selected' : ''}${['followup','bcc'].includes(i.status) ? ' urgent' : ''}" href="${h(href(query, { open: openKey(i) }))}">
+    <span class="intro-who"><b>${h(i.person || i.company)}</b>${i.title ? `<small>${h(i.title)}</small>` : ''}</span>
+    <span class="intro-client">${h(i.client)}</span>${pill(i.status)}
+    <span class="intro-last">${lastActivity(i)}</span>
+    <span class="intro-due">${followUp(i, data.today, zone)}<small>${h(i.owner || 'Unassigned')}</small></span></a>`;
 }
 
-function row(i, client, zone) {
-  const name = i.person || i.company;
-  return `<tr${needsAction(i) ? ' class="needs-action"' : ''}><td><strong>${h(name)}</strong>${i.title ? `<small>${h(i.title)}</small>` : ''}</td>
-    <td>${badge(relationshipStages[i.stage] || i.stage, stageTone[i.stage] || 'neutral')}<div class="intro-flags">${flags(i)}</div></td>
-    <td>${latest(i, zone)}</td>
-    <td>${h(i.next_action || '—')}${i.due ? `<small>Due ${h(i.due)}</small>` : ''}</td>
-    <td>${h(i.owner || 'Unassigned')}</td>
-    <td>${btn('Log activity', { action:'intro-log', data:`data-client="${h(client.id)}" data-key="${h(i.key)}"` })}</td></tr>`;
-}
-
-function companyGroups(client, intros, zone) {
-  const byCompany = new Map();
-  for (const i of intros) {
-    const company = i.company || 'No company recorded';
-    if (!byCompany.has(company)) byCompany.set(company, []);
-    byCompany.get(company).push(i);
+function groups(list, by) {
+  const map = new Map();
+  for (const i of list) {
+    const name = (by === 'client' ? i.client : i.company) || 'No company recorded';
+    if (!map.has(name)) map.set(name, []);
+    map.get(name).push(i);
   }
-  return [...byCompany].sort(([a], [b]) => a.localeCompare(b)).map(([company, list]) =>
-    `<tbody class="intro-company"><tr class="company-row"><th colspan="6" scope="rowgroup">${icon('building')}${h(company)}
-      <small>${h(groups[list[0].category] || '')} · ${list.length} ${list.length === 1 ? 'contact' : 'contacts'}</small></th></tr>
-      ${list.map(i => row(i, client, zone)).join('')}</tbody>`).join('');
+  return [...map].sort(([a], [b]) => a.localeCompare(b));
 }
 
-const table = body => `<div class="tracking-table"><table class="intro-table"><thead><tr><th>Contact</th><th>Status</th><th>Latest update</th>
-  <th>Next action</th><th>Branded owner</th><th></th></tr></thead>${body}</table></div>`;
-
-function needsYou(data, user, zone) {
-  const mine = data.clients.flatMap(c => c.intros.filter(i => i.owner_id === user.id && needsAction(i)).map(i => ({ ...i, client: c })));
-  const unassigned = data.clients.reduce((n, c) => n + c.intros.filter(i => !i.owner_id && needsAction(i)).length, 0);
-  const items = mine.sort((a, b) => Number(b.bcc) - Number(a.bcc) || Number(b.overdue) - Number(a.overdue) || (a.due || '9').localeCompare(b.due || '9'));
-  return `<section class="panel intro-needs-you"><div class="section-toolbar"><h2>Needs you · ${items.length}</h2>
-    ${unassigned ? `<a class="text-link" href="/introductions?owner=unassigned&amp;view=action">${unassigned} unassigned ${unassigned === 1 ? 'introduction needs' : 'introductions need'} an owner</a>` : ''}</div>
-    ${items.length ? `<ul class="needs-list">${items.map(i => `<li><div><strong>${h(i.client.name)} → ${h(i.company || i.person)}</strong>
-      ${i.company && i.person ? `<small>${h(i.person)}</small>` : ''}</div><div class="intro-flags">${flags(i)}${!i.bcc && !i.overdue && !i.unanswered ? badge('Follow up', 'amber', 'flag') : ''}</div>
-      <span>${h(i.next_action || (i.bcc ? 'Check in with both sides' : 'Decide the next step'))}${i.due ? `<small>Due ${h(i.due)}</small>` : ''}</span>
-      ${btn('Log activity', { action:'intro-log', data:`data-client="${h(i.client.id)}" data-key="${h(i.key)}"` })}</li>`).join('')}</ul>`
-      : '<p class="muted">Nothing is waiting on you. Introductions you own appear here when they need a reply, a check-in or are past due.</p>'}</section>`;
+function panel(i, data, query, user, zone) {
+  const first = (i.person || '').split(/\s+/)[0] || 'there';
+  const subject = `Following up: ${i.client} and ${i.company || i.person}`;
+  const body = `Hi ${first},\n\nI wanted to check in on my introduction to ${i.client}. Is there anything I can do to help move things forward?\n\nBest,\n${user.name}`;
+  const mail = `mailto:${encodeURIComponent(i.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  return `<aside class="intro-panel" aria-label="${h(i.person || i.company)} introduction">
+    <header><div><h2>${h(i.person || i.company)}</h2><small>${h([i.title, i.company].filter(Boolean).join(' · '))}</small></div>
+      <a class="intro-close" href="${h(href(query, { open: '' }))}" aria-label="Close">${icon('close')}</a></header>
+    <div class="intro-meta"><span>Introduced <b>${h(i.client)}</b>${i.introduced_at ? ' on ' + h(formatDate(i.introduced_at, zone, { year: undefined })) : ''}</span>${pill(i.status)}</div>
+    <div class="intro-next"><span>Next follow-up</span><b>${i.due ? followUp(i, data.today, zone) : 'Not set'}${i.owner ? ' · ' + h(i.owner) : ''}</b></div>
+    ${i.next_action ? `<p class="intro-action">${icon('flag')}${h(i.next_action)}</p>` : ''}
+    <h3>Updates</h3>
+    ${i.events.length ? `<ol class="intro-timeline">${i.events.map((e, n) => `<li${n === 0 ? ' class="latest"' : ''}><b>${h(introKinds[e.kind] || e.kind)}</b>
+      ${e.notes ? `<p>${h(e.notes)}</p>` : ''}<small>${h(formatDate(e.at, zone, { year: undefined }))} · ${h(e.author)}</small></li>`).join('')}</ol>` : '<p class="muted">No updates logged yet.</p>'}
+    <div class="intro-actions"><a class="button primary" href="${h(mail)}">${icon('mail')}Draft follow-up email</a>
+      ${btn('Log update', { action: 'intro-log', data: `data-client="${h(i.client_id)}" data-key="${h(i.key)}"` })}</div>
+    <a class="text-link" href="/clients/${h(i.client_id)}">Open ${h(i.client)} profile ${icon('arrow')}</a></aside>`;
 }
 
 export function introductionsPage(data, query, user, zone) {
-  const view = Object.hasOwn(views, query.get('view')) ? query.get('view') : 'all';
-  const owner = query.get('owner') || '';
-  const all = data.clients.flatMap(c => c.intros);
-  const ownerMatch = i => !owner || (owner === 'unassigned' ? !i.owner_id : i.owner_id === owner);
-  const viewMatch = i => view === 'action' ? needsAction(i) : view === 'moved' ? i.moved : true;
-  const active = all.filter(i => i.stage !== 'closed');
-  const summary = metricStrip([
-    ['Introductions', all.length, 'Every target that has moved past Identified, across your clients'],
-    ['Active', active.length, 'Not closed'],
-    ['Awaiting reply', all.filter(i => i.unanswered).length],
-    ['Needs action', all.filter(needsAction).length, 'Awaiting reply, follow-up due, overdue or moved to BCC'],
-    ['Moved to BCC', all.filter(i => i.bcc).length, 'Branded was moved to BCC and nobody has checked in since'],
-    ['Moved this week', all.filter(i => i.moved).length, `Activity logged or status changed in the last ${data.moved_days} days`],
-  ], 'Introductions summary', 'intro-metrics');
-  const owners = [{ id:'', name:'Everyone' }, ...data.owners, { id:'unassigned', name:'Unassigned' }];
-  const filters = `<form class="intro-filters" data-form="filter"><input type="hidden" name="view" value="${h(view === 'all' ? '' : view)}">
-    ${select('Branded owner', 'owner', owners, owner)}${btn('Apply', { type:'submit' })}</form>
-    <nav class="tracking-filters" aria-label="Show">${Object.entries(views).map(([k, v]) =>
-      `<a href="/introductions?${new URLSearchParams({ ...(owner ? { owner } : {}), ...(k === 'all' ? {} : { view:k }) })}"${view === k ? ' aria-current="page"' : ''}>${h(v)}</a>`).join('')}</nav>`;
-  const sections = data.clients.map(c => {
-    const shown = c.intros.filter(i => ownerMatch(i) && viewMatch(i));
-    if (!shown.length && (owner || view !== 'all')) return '';
-    const counts = c.intros.length ? [
-      `${c.intros.filter(i => i.stage !== 'closed').length} active`,
-      `${c.intros.filter(i => i.unanswered).length} awaiting reply`,
-      `${c.intros.filter(needsAction).length} need action`,
-      c.not_started ? `${c.not_started} not started yet` : '',
-    ].filter(Boolean).join(' · ') : 'No introductions yet' + (c.not_started ? ` · ${c.not_started} targets not started` : '');
-    // Clients with nothing to show stay folded so the ones with introductions are easy to scan.
-    return `<details class="panel intro-client"${shown.length ? ' open' : ''}><summary><div class="intro-client-head"><h2>${h(c.name)}</h2>
-      <small>Client owner: ${h(c.owner)} · ${h(counts)}</small></div>${link('/clients/' + c.id + '?tab=map', 'Open map', 'network')}</summary>
-      ${shown.length ? table(companyGroups(c, shown, zone)) : '<p class="muted">No introductions yet. Targets on the map show here once their status moves past Identified or activity is logged.</p>'}</details>`;
-  }).join('');
-  return `${hero('Introductions', 'Every introduction across your clients: what needs you, what moved, and where each one stands.')}
-    ${summary}${needsYou(data, user, zone)}<div class="intro-toolbar">${filters}</div>
-    ${sections || emptyState('No matching introductions.', data.clients.length ? 'Try another filter.' : 'Add a client to start tracking introductions.')}`;
+  const status = Object.hasOwn(statuses, query.get('status')) ? query.get('status') : '';
+  const group = query.get('group') === 'client' ? 'client' : 'company';
+  const owner = query.get('owner') || '', q = (query.get('q') || '').trim().toLowerCase();
+  const ownerMatch = i => !owner || (owner === 'unassigned' ? !i.owner_id : i.owner_id === (owner === 'me' ? user.id : owner));
+  const textMatch = i => !q || [i.person, i.company, i.client, i.title].join(' ').toLowerCase().includes(q);
+  const scoped = data.intros.filter(i => ownerMatch(i) && textMatch(i));
+  const shown = scoped.filter(i => !status || i.status === status);
+  const count = key => scoped.filter(i => i.status === key).length;
+  const tiles = `<nav class="intro-tiles" aria-label="Filter by status">${[['', 'Total', scoped.length], ...Object.entries(statuses).map(([k, v]) => [k, v, count(k)])]
+    .map(([k, label, n]) => `<a class="intro-tile ${tones[k] || ''}" href="${h(href(query, { status: k, open: '' }))}"${status === k ? ' aria-current="true"' : ''}><b>${n}</b><span>${h(label)}</span></a>`).join('')}</nav>`;
+  const owners = [{ id: '', name: 'Everyone' }, { id: 'me', name: 'Mine' }, ...data.owners.filter(o => o.id !== user.id), { id: 'unassigned', name: 'Unassigned' }]
+    .map(o => ({ ...o, name: 'Owner: ' + o.name }));
+  const filters = `<form class="intro-filters" data-form="filter">${status ? `<input type="hidden" name="status" value="${h(status)}">` : ''}
+    <label class="intro-search">${icon('search')}<input type="search" name="q" value="${h(query.get('q') || '')}" placeholder="Search person, company or client" aria-label="Search"></label>
+    ${select('Group by', 'group', [{ id: 'company', name: 'Group by company' }, { id: 'client', name: 'Group by client' }], group)}
+    ${select('Owner', 'owner', owners, owner)}${btn('Apply', { type: 'submit' })}</form>`;
+  const head = `<div class="intro-row intro-head" aria-hidden="true"><span>Person</span><span>Client</span><span>Status</span><span>Last activity</span><span>Follow-up</span></div>`;
+  const opened = data.intros.find(i => openKey(i) === query.get('open'));
+  const list = groups(shown, group).map(([name, items]) => `<section class="intro-group"><header>${icon(group === 'client' ? 'team' : 'building')}<b>${h(name)}</b>
+    <small>${items.length} ${items.length === 1 ? 'intro' : 'intros'}</small></header>${head}
+    ${items.map(i => row(i, data, query, zone, opened === i)).join('')}</section>`).join('');
+  return `<div class="intro-page"><header class="intro-title"><span>Solutions</span><h1>Introductions Summary</h1></header>${tiles}${filters}
+    ${list || emptyState('No matching introductions.', data.intros.length ? 'Try another filter.' : 'Introductions appear here once a target on a client’s map moves past Identified.')}</div>
+    ${opened ? panel(opened, data, query, user, zone) : ''}`;
 }
