@@ -32,7 +32,6 @@
 #tutorial-steps { gap: 3px; }
 #tutorial-steps i { width: 12px; height: 4px; border-radius: 4px; background: #d3dfd9; }
 #tutorial-steps .done { background: #378362; }
-.tutorial-target { outline: 3px solid #319575 !important; outline-offset: 3px; }
 .tutorial-help button:focus-visible { outline: 3px solid #16745c; outline-offset: 3px; }
 .tutorial-help[data-placement="top"] .tutorial-panel { position: fixed; top: max(12px, env(safe-area-inset-top)); right: var(--help-inset); }
 .tutorial-panel.tutorial-inline {

@@ -11,7 +11,7 @@
   --blue-fg: #204e80; --blue-bg: #e3edf6; --iris-wash: #edf4f9; --iris-line: #b9d0e4;
   --hover-wash: #eff5fa; --tree-line: #a9c2d6; --violet-fg: #425579; --violet-bg: #e9edf5;
   --radius: 6px; --rail-width: 208px; --mono: 'IBM Plex Mono', monospace;
-  --shadow-panel: none; --shadow-control: 0 1px 2px #122b460a; --shadow-card: 0 1px 2px #122b4610;
+  --shadow-panel: 0 1px 2px #10253d0d, 0 3px 10px #10253d0a; --radius-card: 12px; --line-card: #e2e8ee; --shadow-control: 0 1px 2px #122b460a; --shadow-card: 0 1px 2px #122b4610;
   --shadow-lift: 0 4px 12px #122b4620; --shadow-action: none; --shadow-action-hover: 0 2px 7px #122b4624;
   --shadow-overlay: 0 16px 45px #0b172635;
   font-family: Inter, Arial, sans-serif;
@@ -197,9 +197,11 @@ body { background: var(--soft); color: var(--ink); font-size: 15px; line-height:
 .form-page .heroText { max-width: calc(100% - 100px); }
 .form-page.narrow .bluehero .heroText { max-width: 100%; }
 .form-page.narrow .bluehero .orbitart { opacity: .14; }
-.panel, .project-tile, .project-grid-wrap, .map-filter .stack, .project-menu > div, .workspace-menu, .period-nav,
-.intake-share, .map-node, .relationship-map, .project-icons, .project-stages, .project-icons label, .client-picks,
-.engagement-list a, .ws-tabs, .subnav, .note, .queue-row, .client-card, .onboarding-entry { border-radius: 6px; }
+.map-filter .stack, .project-menu > div, .workspace-menu, .period-nav, .map-node, .project-icons, .project-stages,
+.project-icons label, .client-picks, .engagement-list a, .ws-tabs, .subnav, .queue-row { border-radius: 6px; }
+/* Cards/boxes: rounder corners, lighter border, soft shadow */
+.panel, .project-tile, .project-grid-wrap, .intake-share, .relationship-map, .note, .client-card, .onboarding-entry,
+.metric-strip, .construction-panel, .sales-board .deal-column { border-radius: var(--radius-card); border-color: var(--line-card); box-shadow: var(--shadow-panel); }
 .project-tile { border-color: var(--line); }
 .project-tile .tile-cover { height: 105px; background: var(--hero); border-color: #29435d; }
 .project-tile .tile-cover::before { background: linear-gradient(#5580a62c 1px,transparent 1px),linear-gradient(90deg,#5580a62c 1px,transparent 1px); background-size: 19px 19px; }
@@ -245,7 +247,7 @@ dialog::backdrop { background: #10253d65; }
 .tutorial-top > span, .tutorial-panel button { color: var(--blue-fg); }
 .tutorial-panel button:hover { background: var(--hover-wash); }
 #tutorial-steps i { background: #d7e2ec; } #tutorial-steps .done { background: var(--primary); }
-.tutorial-target, .tutorial-help button:focus-visible { outline-color: var(--focus) !important; }
+.tutorial-help button:focus-visible { outline-color: var(--focus) !important; }
 .feed-entry:first-child { border-radius: 6px 6px 0 0; } .feed-entry:last-child { border-radius: 0 0 6px 6px; }
 
 @media (max-width: 900px) {

@@ -1,0 +1,83 @@
+/* Introductions tracker page (/introductions). */
+.intro-title { margin: 0 0 18px; }
+.intro-title span { font: 400 11px/1.4 var(--mono, monospace); letter-spacing: .14em; text-transform: uppercase; color: var(--primary); }
+.intro-title h1 { font: 400 44px/1.1 Anton, 'Arial Narrow', sans-serif; text-transform: uppercase; margin: 4px 0 0; color: var(--hero); }
+
+.intro-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.intro-tile { display: grid; gap: 2px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 7px; color: var(--ink); text-decoration: none; }
+.intro-tile:hover { background: var(--hover-wash); }
+.intro-tile b { font-size: 30px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
+.intro-tile span { color: var(--muted); font-size: 13px; }
+.intro-tile.red b { color: #b3261e; } .intro-tile.violet b { color: #5b3fb0; } .intro-tile.amber b { color: #a0620c; } .intro-tile.green b { color: #2f7a52; } .intro-tile.neutral b { color: var(--muted); }
+.intro-tile[aria-current] { border-color: var(--primary); box-shadow: inset 0 -3px 0 var(--primary); }
+
+.intro-filters { display: flex; align-items: end; gap: 10px; margin: 18px 0 16px; }
+.intro-filters { align-items: center; }
+.intro-filters .field { margin: 0; min-width: 11rem; }
+/* The option text names each filter, so the visible label is hidden but kept for screen readers. */
+.intro-filters .field > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.intro-search { flex: 1; display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 0 12px; }
+.intro-search .icon { width: 15px; height: 15px; color: var(--muted); }
+.intro-search input { border: 0; flex: 1; min-height: 42px; background: transparent; outline: none; }
+.intro-search:focus-within { box-shadow: 0 0 0 3px #2575b833; border-color: var(--focus); }
+
+.intro-group { background: var(--surface); border: 1px solid var(--line); border-radius: 7px; overflow: hidden; margin-bottom: 12px; }
+.intro-group > header { display: flex; align-items: center; gap: 8px; padding: 12px 18px; background: #f3f6f9; border-bottom: 1px solid var(--line); }
+.intro-group > header .icon { width: 15px; height: 15px; color: var(--primary); }
+.intro-group > header b { flex: 1; font-size: 15px; }
+.intro-group > header small { color: var(--muted); font-weight: 600; }
+
+.intro-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1.5fr 1fr; gap: 14px; align-items: center; padding: 12px 18px; border-top: 1px solid #eef2f5; color: var(--ink); text-decoration: none; font-size: 14px; }
+a.intro-row:hover { background: var(--hover-wash); }
+.intro-head { border-top: 0; padding: 8px 18px 4px; font: 400 10.5px var(--mono, monospace); letter-spacing: .1em; text-transform: uppercase; color: #7a8b99; }
+.intro-head + .intro-row { border-top: 0; }
+.intro-row.urgent { box-shadow: inset 3px 0 0 #c0392b; }
+.intro-row.selected { background: var(--blue-bg); box-shadow: inset 3px 0 0 var(--primary); }
+.intro-row small { display: block; color: var(--muted); font-size: 12px; }
+.intro-who b { font-weight: 600; }
+.intro-client { color: var(--blue-fg); font-weight: 600; }
+.intro-last { min-width: 0; overflow: hidden; }
+.intro-last, .intro-last small { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.intro-due { font-weight: 600; }
+.intro-due .late, .intro-next .late { color: #b3261e; }
+
+.intro-pill { font-weight: 600; font-size: 12px; padding: 3px 10px; border-radius: 99px; width: fit-content; white-space: nowrap; }
+.intro-pill.red { background: #fde8e8; color: #a32020; } .intro-pill.violet { background: #ece6fb; color: #5b3fb0; }
+.intro-pill.amber { background: #fdf1dc; color: #82500b; } .intro-pill.green { background: #e2f3ea; color: #22603f; } .intro-pill.neutral { background: #eef1f4; color: var(--muted); }
+
+.intro-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 30; width: min(420px, 100vw); overflow-y: auto; background: var(--surface); border-left: 1px solid var(--line);
+  box-shadow: -12px 0 32px #0b17261f; padding: 26px; display: flex; flex-direction: column; gap: 16px; }
+.intro-panel > header { display: flex; justify-content: space-between; gap: 12px; }
+.intro-panel h2 { margin: 0; font-size: 24px; }
+.intro-panel header small { color: var(--muted); }
+.intro-close { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); }
+.intro-close .icon { width: 16px; height: 16px; }
+.intro-meta { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; }
+.intro-next { display: flex; justify-content: space-between; gap: 10px; background: #f3f6f9; border-radius: 7px; padding: 12px 14px; font-size: 14px; }
+.intro-next span { color: var(--muted); }
+.intro-action { display: flex; gap: 8px; margin: 0; font-size: 14px; }
+.intro-action .icon { width: 15px; height: 15px; color: var(--primary); flex: none; margin-top: 2px; }
+.intro-panel h3 { margin: 4px 0 -4px; font: 400 11px var(--mono, monospace); letter-spacing: .14em; text-transform: uppercase; color: #495c70; }
+.intro-timeline { list-style: none; margin: 0; padding: 0 0 0 16px; border-left: 2px solid var(--blue-bg); display: grid; gap: 14px; }
+.intro-timeline li { position: relative; font-size: 14px; }
+.intro-timeline li::before { content: ''; position: absolute; left: -23px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: #b9c9d8; border: 2px solid var(--surface); }
+.intro-timeline li.latest::before { background: var(--primary); }
+.intro-timeline p { margin: 2px 0; color: #2b3b4a; overflow-wrap: anywhere; }
+.intro-timeline small { color: var(--muted); font-size: 12.5px; }
+.intro-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.intro-actions .button { display: inline-flex; align-items: center; gap: 7px; }
+.intro-actions .icon { width: 15px; height: 15px; }
+
+@media (max-width: 1100px) { .intro-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .intro-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .intro-filters { flex-wrap: wrap; }
+  .intro-search { flex-basis: 100%; }
+  .intro-head { display: none; }
+  .intro-row { grid-template-columns: 1fr auto; row-gap: 6px; }
+  .intro-client, .intro-last { grid-column: 1 / -1; }
+  .intro-title h1 { font-size: 36px; }
+}
+
+/* "Introductions Summary" is the longest menu label: let it wrap instead of spilling past the sidebar item. */
+@media (min-width: 761px) { .bp-rail .main-nav a[href="/introductions"] { white-space: normal; line-height: 1.25; } }
