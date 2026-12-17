@@ -434,24 +434,24 @@ details.panel[open] > summary {
 }
 
 /* Weekly update preview: title + count on the left, items on the right; empty sections fold into one row */
-.weekly-preview { padding: 0; gap: 0; overflow: hidden; }
-.weekly-preview > h3 { padding: 22px 28px 2px; font-size: 18px; }
-.weekly-preview > .weekly-range {
+article.weekly-preview { padding: 0; gap: 0; overflow: hidden; }
+article.weekly-preview > h3 { padding: 22px 28px 2px; font-size: 18px; }
+article.weekly-preview > .weekly-range {
   padding: 0 28px 18px; border-bottom: 1px solid #eef1f4; color: #5b6878;
   font: 500 12px/1.4 'IBM Plex Mono', monospace; letter-spacing: 0.04em; text-transform: uppercase;
 }
-.weekly-preview > section {
+article.weekly-preview > section {
   display: grid; grid-template-columns: minmax(160px, 240px) minmax(0, 1fr); align-items: start; gap: 20px;
   padding: 16px 28px; border-top: 0; border-bottom: 1px solid #eef1f4;
 }
-.weekly-preview > section h4 { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+article.weekly-preview > section h4 { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .weekly-count {
   padding: 4px 7px; border-radius: 20px; background: #e7f0f8; color: #25639d;
   font: 600 11px/1 'IBM Plex Mono', monospace;
 }
-.weekly-preview > section ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.weekly-preview > section li { position: relative; padding-left: 16px; font-size: 14px; color: #10253d; }
-.weekly-preview > section li::before {
+article.weekly-preview > section ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+article.weekly-preview > section li { position: relative; padding-left: 16px; font-size: 14px; color: #10253d; }
+article.weekly-preview > section li::before {
   content: ''; position: absolute; left: 0; top: 0.55em; width: 6px; height: 6px; border-radius: 50%; background: #6bace7;
 }
 .weekly-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 16px 28px 22px; background: #fafbfc; }
@@ -460,8 +460,8 @@ details.panel[open] > summary {
 }
 .weekly-empty span { padding: 4px 10px; border: 1px solid #e2e8ee; border-radius: 20px; background: white; color: #6b7a8a; font-size: 12.5px; }
 @media (max-width: 640px) {
-  .weekly-preview > section { grid-template-columns: 1fr; gap: 10px; padding: 14px 18px; }
-  .weekly-preview > h3, .weekly-preview > .weekly-range, .weekly-empty { padding-inline: 18px; }
+  article.weekly-preview > section { grid-template-columns: 1fr; gap: 10px; padding: 14px 18px; }
+  article.weekly-preview > h3, article.weekly-preview > .weekly-range, .weekly-empty { padding-inline: 18px; }
 }
 
 /* "Additional client access": collapsed row with a count */
