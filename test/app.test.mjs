@@ -1504,6 +1504,11 @@ test('Claude full workspace manages sales, notes, card activity, files, projects
   assert.equal((await call('search_notes')).items.length,0);
   await call('restore_client',{client_id});
   assert.equal((await call('search_notes',{client_id})).items.length,4);
+  const intake={client_id,previous_version:0,answers:{company:'Slate',contact_name:'Avery',contact_email:'avery@example.test',
+    priority_targets:[{company:'Bay Group',notes:'Focus on the Atlantic coast'}]}};
+  assert.equal((await call('record_onboarding_submission',intake)).version,1);
+  assert.equal((await f.call(token,'record_onboarding_submission',intake)).status,409);
+  assert.equal((await call('search_notes',{q:'Atlantic'})).items[0].source,'intake');
   f.config.mail={tenant:'test',app:'test',secret:'test',sender:'staff@example.test'};
   const invite=await call('invite_team_member',{name:'Staff',email:'staff@example.test',role:'member',workspaces:['solutions']});
   assert(!invite.setup && !JSON.stringify(invite).includes('/setup/'));

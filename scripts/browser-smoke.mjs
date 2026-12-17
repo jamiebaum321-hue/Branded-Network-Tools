@@ -427,6 +427,7 @@ assert.equal(await page.locator('.deal-column:visible').count(),5);
   await consent.goto(endpoint('/oauth/authorize?'+params));
   await button(consent,'Sign in').click();
   await heading(consent,'Connect Claude');
+  assert.equal(await consent.getByRole('complementary',{name:'Page tutorial'}).count(),0);
   await checkWidth(consent);
   await capture(consent,'claude-consent');
   await button(consent,'Allow access').click();

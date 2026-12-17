@@ -110,7 +110,7 @@ export const workspaceTools = {
   record_onboarding_submission: {
     workspace: true, write: true, external: true,
     description: 'Record a full authorized staff intake, including any billing details. Use previous_version 0 for first intake. Creates a new version and triggers normal onboarding alerts.',
-    schema: object({ client_id: id, previous_version: int(0,2147483647), answers: intakeSchema }),
+    schema: object({ client_id: id, previous_version: int(0,2147483647), answers: object(intakeSchema.properties, ['company','contact_name','contact_email']) }),
     run(s, a, d, config) {
       clientFor(s, a, d.client_id);
       const answers = intakeAnswers(d.answers, { complete: true });

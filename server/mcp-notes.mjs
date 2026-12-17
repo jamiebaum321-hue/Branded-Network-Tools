@@ -1,6 +1,13 @@
 import { AppError, audit, clientFor, clientScope } from './store.mjs';
 import { engagementScope } from './engagements.mjs';
 import { int, object, str } from './validation.mjs';
+import { sections } from '../public/intake-fields.mjs';
+
+// Build SQL only from the built-in intake definition, never from a caller's field names.
+const intakeSources = sections.flatMap(section => section.fields)
+  .filter(field => field.rows?.some(child => child.key === 'notes'))
+  .map(field => `SELECT client_id,id,submitted_at,'${field.key}' category,json_extract(answers,'$.${field.key}') entries FROM submissions`)
+  .join(' UNION ALL ');
 
 // A campaign may have no Solutions client. Use its own membership predicate for work and sales notes.
 export const searchNotes = {
@@ -10,8 +17,21 @@ export const searchNotes = {
     if (client_id) clientFor(s, a, client_id);
     const [clients, clientArgs] = clientScope(a, 'c.id');
     const [deals, dealArgs] = engagementScope(a);
-    const items = s.all(`WITH notes(client_id,source,record_id,context,body,author,noted_at) AS (
+    const items = s.all(`WITH intake AS (
+        ${intakeSources}
+        UNION ALL SELECT coalesce(e.client_id,f.client_id),f.id,f.created_at,f.purpose,l.rows
+          FROM attachments f JOIN attachment_lists l ON l.file_id=f.id LEFT JOIN engagements e ON e.id=f.engagement_id
+          WHERE e.client_id IS NOT NULL OR f.submission_id IS NOT NULL
+      ), notes(client_id,source,record_id,context,body,author,noted_at) AS (
         SELECT client_id,'client',id,company||' '||person,body,author,created_at FROM client_notes
+        UNION ALL SELECT i.client_id,'intake',i.id,i.category||' '||coalesce(json_extract(item.value,'$.company'),
+            json_extract(item.value,'$.email'),json_extract(item.value,'$.first_name'),''),
+            json_extract(item.value,'$.notes'),'',i.submitted_at FROM intake i CROSS JOIN json_each(i.entries) item
+        UNION ALL SELECT r.client_id,'review',r.submission_id,json_extract(item.value,'$.section'),
+            json_extract(item.value,'$.notes'),'',s.submitted_at FROM intake_reviews r JOIN submissions s ON s.id=r.submission_id
+            CROSS JOIN json_each(r.checklist) item
+        UNION ALL SELECT s.client_id,'research',s.id,s.company,r.research,'',s.created_at
+            FROM suggestions s JOIN introduction_research r ON r.suggestion_id=s.id
         UNION ALL SELECT client_id,'milestone',step,period,notes,'',updated_at FROM project_steps
         UNION ALL SELECT client_id,'card',id,card_id,body,actor,occurred_at FROM activity WHERE kind='note'
         UNION ALL SELECT client_id,'introduction',id,node_key,notes,author,occurred_at FROM connection_events
@@ -29,7 +49,7 @@ export const searchNotes = {
           FROM visible_deals e
       ) SELECT * FROM visible WHERE body<>'' ${client_id ? 'AND client_id=?' : ''}
         AND instr(lower(company||' '||context||' '||body||' '||author),lower(?))>0
-        ORDER BY coalesce(noted_at,'') DESC,source,record_id,client_id,context LIMIT ? OFFSET ?`,
+        ORDER BY coalesce(noted_at,'') DESC,source,record_id,client_id,context,body LIMIT ? OFFSET ?`,
       ...dealArgs, ...clientArgs, ...(client_id ? [client_id] : []), q, limit + 1, offset);
     return { items: items.slice(0, limit), next_offset: items.length > limit ? offset + limit : null };
   },

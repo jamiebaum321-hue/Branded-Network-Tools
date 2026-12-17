@@ -135,7 +135,8 @@ function show(html, focus, hash, tutorial) {
   const guide = tutorial || main.querySelector('[data-tutorial-page]')?.dataset.tutorialPage
     || guideFor(location.pathname, queryHere(), Boolean(user));
   const publicPage = /^\/(?:setup|onboard|inquire)\//.test(location.pathname) || location.pathname === '/forgot-password';
-  tutorials.visit(guide, publicPage ? null : user);
+  // Keep the OAuth handoff focused on sign-in and the actual permission request.
+  tutorials.visit(location.pathname === '/oauth/authorize' ? null : guide, publicPage ? null : user);
   if (hash) {
     let target;
     try { target = document.getElementById(decodeURIComponent(hash.slice(1))); } catch { /* invalid anchor */ }
