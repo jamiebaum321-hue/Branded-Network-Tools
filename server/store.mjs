@@ -29,7 +29,7 @@ export function openStore(path) {
   const db = new DatabaseSync(file, { timeout: 5000, enableForeignKeyConstraints: true });
   db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA trusted_schema=OFF;');
   const version = db.prepare('PRAGMA user_version').get().user_version;
-  if (version > 9) {
+  if (version > 10) {
     db.close();
     throw new Error('The database requires a newer app version.');
   }
@@ -107,6 +107,12 @@ export function openStore(path) {
       db.exec('PRAGMA user_version=9');
     }
   });
+  if (version < 10) store.tx(() => {
+    if (store.get('PRAGMA user_version').user_version < 10) {
+      db.exec(readFileSync(new URL('./claude-access.sql', import.meta.url), 'utf8'));
+      db.exec('PRAGMA user_version=10');
+    }
+  });
   return store;
 }
 
@@ -115,7 +121,8 @@ export const actorName = (actor) => actor.kind === 'claude' ? 'claude' : actor.n
 
 export function audit(store, actor, action, entity, entityId = null, clientId = null, details = {}) {
   store.run(`INSERT INTO audit_log(actor,actor_id,action,entity,entity_id,client_id,details,at)
-    VALUES(?,?,?,?,?,?,?,?)`, actorName(actor), actor.id, action, entity, entityId, clientId, encode(details), iso());
+    VALUES(?,?,?,?,?,?,?,?)`, actorName(actor), actor.id, action, entity, entityId, clientId,
+    encode(actor.connectionId ? { ...details, via: 'Claude', connection: actor.connectionId } : details), iso());
 }
 
 export function requireAdmin(actor) {

@@ -6,7 +6,7 @@ import { registerWorkspaceRoutes } from './workspace-routes.mjs';
 import { workspaceLines } from './engagements.mjs';
 import { readFileSync } from 'node:fs';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
-import { AppError, audit, clientScope, digest } from './store.mjs';
+import { AppError, audit, clientScope, digest, requireAdmin, requireHuman } from './store.mjs';
 import { auditPage, changeAccount, cleanExpired, createJobToken, finishSetup, inviteAccount, listAccounts, listJobTokens, rateLimit,
   requestPasswordReset, resetAccount, revokeJobToken, sessionUser, setupInfo, signIn, signOut } from './accounts.mjs';
 import { guides } from '../public/tutorial-content.mjs';
@@ -16,6 +16,7 @@ import { clientDetail, queueIntakeEmail, copyFormLink, createClient, getSubmissi
 import { acknowledgeToday, metrics, today } from './dashboard.mjs';
 import { alerts, seeAlerts } from './events.mjs';
 import { metadata, mcpHttp } from './mcp.mjs';
+import { authorizationMetadata, connectionList, oauthEndpoint, registerClaudeRoutes } from './claude-oauth.mjs';
 import { attachMailId, board, cardDetail, completeFollowup, createCard, decideSuggestion, listActivity, listCards,
   listSuggestions, manualActivity, refreshDue, reviewDraft, staffDraft, stages, suggestionFor, updateCard } from './pipeline.mjs';
 import { submissionPdf } from './pdf.mjs';
@@ -73,7 +74,7 @@ const imageAssets = [
     .map(name => [`artwork/${name}.webp`, 'image/webp']),
 ];
 for (const [path, type] of imageAssets) assets.set(`/assets/${path}`, [`assets/${path}`, type]);
-const shellPath = /^(?:\/|\/work(?:\/(?:solutions|media|capital)(?:\/[\w-]+)?)?|\/inquire\/[\w-]+|\/projects|\/profile|\/operations|\/today|\/signin|\/forgot-password|\/pipeline(?:\/(?:metrics|cards\/[\w-]+|suggestions(?:\/[\w-]+)?))?|\/clients(?:\/[\w-]+(?:\/submissions\/[\w-]+)?)?|\/admin|\/setup\/[\w-]+|\/onboard\/[\w.-]+)$/;
+const shellPath = /^(?:\/|\/work(?:\/(?:solutions|media|capital)(?:\/[\w-]+)?)?|\/inquire\/[\w-]+|\/oauth\/authorize|\/projects|\/profile|\/operations|\/today|\/signin|\/forgot-password|\/pipeline(?:\/(?:metrics|cards\/[\w-]+|suggestions(?:\/[\w-]+)?))?|\/clients(?:\/[\w-]+(?:\/submissions\/[\w-]+)?)?|\/admin|\/setup\/[\w-]+|\/onboard\/[\w.-]+)$/;
 const ident = '([a-zA-Z0-9_-]{1,80})';
 const options = { public: true };
 
@@ -107,6 +108,7 @@ export function createApp(store, config) {
   const route = (method, path, handle, policy = {}) => routes.push({ method, regex: new RegExp(`^${path}$`), handle, policy });
   registerWorkspaceRoutes(route,store,config);
   registerSolutionRoutes(route,store,config);
+  registerClaudeRoutes(route,store,config);
   const staticFiles = new Map([...assets].map(([path, [name, type]]) => [path, {
     bytes: readFileSync(new URL(`../public/${name}`, import.meta.url)), type,
   }]));
@@ -241,7 +243,7 @@ export function createApp(store, config) {
   route('POST', '/api/admin/accounts', ({ actor, data }) => inviteAccount(store, actor, data, config));
   route('PATCH', `/api/admin/accounts/${ident}`, ({ actor, ids, data }) => ({ user: changeAccount(store, actor, ids[0], data) }));
   route('POST', `/api/admin/accounts/${ident}/setup`, ({ actor, ids, data }) => resetAccount(store, actor, ids[0], data, config));
-  route('GET', '/api/admin/job-tokens', ({ actor }) => ({ items: listJobTokens(store, actor) }));
+  route('GET', '/api/admin/job-tokens', ({ actor }) => ({ items: listJobTokens(store, actor), ...connectionList(store,actor,config,true) }));
   route('POST', '/api/admin/job-tokens', ({ actor, data }) => createJobToken(store, actor, data));
   route('POST', `/api/admin/job-tokens/${ident}/revoke`, ({ actor, ids }) => revokeJobToken(store, actor, ids[0]));
   route('GET', '/api/admin/audit', ({ actor, url }) => auditPage(store, actor, {
@@ -250,6 +252,31 @@ export function createApp(store, config) {
   }));
   route('POST', '/api/admin/import/(preview|apply)', ({ actor, ids, data }) => importSeed(store, actor, data, ids[0] === 'preview'),
     { bodyLimit: 5 * 1024 * 1024 });
+
+  async function deliverQueuedMail(response) {
+    if (!config.serverless || !config.mail?.resendKey || !mailReady(config)) return;
+    try {
+      await drainMail(store, config, undefined, fetch, 2, response?.dispatch_id);
+      if (response?.dispatch_id) {
+        const current = store.get('SELECT status FROM dispatches WHERE id=?', response.dispatch_id)?.status;
+        if (current && response.status === 'queued') response.status = current;
+        if (current && response.delivery === 'queued') response.delivery = current;
+      }
+    } catch (error) { console.error('Email queue:', error.code || error.name); }
+  }
+
+  // MCP tools choose the route from a fixed catalog. The model only supplies validated fields.
+  async function workspaceAction(actor, method, path, input) {
+    const entry = routes.find(row => row.method === method && row.regex.test(path));
+    if (!entry || entry.policy.public) throw new AppError(404, 'Workspace action unavailable.');
+    if (path.startsWith('/api/admin/')) requireAdmin(actor);
+    if (method !== 'GET') requireHuman(actor);
+    const url = new URL(path, config.origin);
+    if (method === 'GET') url.search = new URLSearchParams(input).toString();
+    const result = await entry.handle({ actor, ids: entry.regex.exec(path).slice(1), data: input, url });
+    if (method !== 'GET') await deliverQueuedMail(result);
+    return result;
+  }
 
   const server = createServer({ requestTimeout: 30000, headersTimeout: 10000, maxHeaderSize: 16384 }, async (req, res) => {
     protect(res, config);
@@ -270,8 +297,14 @@ export function createApp(store, config) {
         await scheduledMail(store, config, cleanExpired);
         return json(res, 200, { ok: true });
       }
-      if (path === '/mcp') return await mcpHttp(req, res, store, config);
-      if (config.oauth && ['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(path)
+      if (path === '/mcp') return await mcpHttp(req, res, store, config, workspaceAction);
+      if (path === '/.well-known/oauth-authorization-server' && req.method === 'GET')
+        return json(res, 200, authorizationMetadata(config));
+      if (['/oauth/register','/oauth/token','/oauth/revoke'].includes(path)) {
+        const peer = config.serverless && req.headers['x-vercel-forwarded-for']?.split(',')[0].trim();
+        return await oauthEndpoint(req, res, store, config, path, peer && isIP(peer) ? peer : req.socket.remoteAddress);
+      }
+      if (['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(path)
         && req.method === 'GET') return json(res, 200, metadata(config));
       if (path.startsWith('/api/')) {
         const candidates = routes.filter(row => row.regex.test(path));
@@ -294,16 +327,8 @@ export function createApp(store, config) {
         const edgeIp = config.serverless && req.headers['x-vercel-forwarded-for']?.split(',')[0].trim();
         const response = await found.handle({ res, actor: current, data, session, url,
           ids: found.regex.exec(path).slice(1), ip: edgeIp && isIP(edgeIp) ? edgeIp : req.socket.remoteAddress ?? 'unknown' });
-        if (isWrite && !path.startsWith('/api/profile/tutorials/') && path !== '/api/password-reset'
-          && config.serverless && config.mail?.resendKey && mailReady(config)) {
-          try {
-            await drainMail(store, config, undefined, fetch, 2, response?.dispatch_id);
-            if(response?.status==='queued' && response.dispatch_id) response.status=store.get('SELECT status FROM dispatches WHERE id=?',response.dispatch_id).status;
-            if (response?.delivery === 'queued' && response.dispatch_id)
-              response.delivery = store.get('SELECT status FROM dispatches WHERE id=?', response.dispatch_id).status;
-          }
-          catch (error) { console.error('Email queue:', error.code || error.name); }
-        }
+        if (isWrite && !path.startsWith('/api/profile/tutorials/') && path !== '/api/password-reset' && !path.startsWith('/api/claude/'))
+          await deliverQueuedMail(response);
         if (!res.headersSent && !res.writableEnded) json(res, 200, response);
         return;
       }

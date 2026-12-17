@@ -12,10 +12,10 @@ export function empty(res, status, headers = {}) {
   res.end();
 }
 
-export function readJson(req, limit = 262144) {
-  if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+export function readBody(req, type, limit) {
+  if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== type) {
     req.resume();
-    throw new AppError(415, 'Use application/json.');
+    throw new AppError(415, 'Use ' + type + '.');
   }
   if (Number(req.headers['content-length']) > limit) {
     req.resume();
@@ -30,12 +30,17 @@ export function readJson(req, limit = 262144) {
     });
     req.on('end', () => {
       if (bytes > limit) return reject(new AppError(413, 'The request is too large.'));
-      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
-      catch { reject(new AppError(400, 'Invalid JSON.')); }
+      resolve(Buffer.concat(chunks).toString('utf8'));
     });
     req.on('error', reject);
     req.on('aborted', () => reject(new AppError(400, 'Request interrupted.')));
   });
+}
+
+export async function readJson(req, limit = 262144) {
+  const body = await readBody(req, 'application/json', limit);
+  try { return JSON.parse(body); }
+  catch { throw new AppError(400, 'Invalid JSON.'); }
 }
 
 export function protect(res, config) {

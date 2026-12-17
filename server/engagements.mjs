@@ -41,7 +41,7 @@ Object.assign(detailFields, {
   billing_state: choice(...Object.keys(billingStates)),
 });
 const detailsSchema = object(detailFields, []);
-const editorFields = {
+export const editorFields = {
   title: str(240),
   owner_id: str(80),
   stage: str(80),
@@ -128,7 +128,7 @@ export function provisionClient(s, client, link = true) {
 }
 const from = 'FROM engagements e JOIN companies c ON c.id=e.company_id JOIN users u ON u.id=e.owner_id';
 const cols = 'e.*,c.name AS company,u.name AS owner';
-function scope(a) {
+export function engagementScope(a) {
   const live = liveClient('e.client_id');
   if (a.kind === 'user' && a.role === 'admin') return [live, []];
   const [cx, args] = clientScope(a, 'e.client_id');
@@ -140,7 +140,7 @@ function scope(a) {
   ];
 }
 export function engagement(s, a, key) {
-  const [filter, args] = scope(a);
+  const [filter, args] = engagementScope(a);
   const row = s.get(`SELECT ${cols} ${from} WHERE e.id=? AND (${filter})`, key, ...args);
   if (!row) throw new AppError(404, 'Engagement not found.');
   return { ...row, details: decode(row.details) };
@@ -153,7 +153,7 @@ const contactTimes = `SELECT w.id,w.engagement_id,w.kind,w.title,
     AND w.status<>'planned' AND (w.kind<>'meeting' OR w.status='done')`;
 
 function unansweredMedia(s, a, config) {
-  const [filter, args] = scope(a);
+  const [filter, args] = engagementScope(a);
   const rows = s.all(
     `WITH touches AS (${contactTimes})
       SELECT * FROM (SELECT e.id,c.name company,max(CASE WHEN t.kind='sent' THEN unixepoch(t.at,'subsec') END) last_sent,
@@ -179,7 +179,7 @@ function unansweredMedia(s, a, config) {
 
 export function deals(s, a, line, config) {
   checkLine(s, a, line);
-  const [filter, args] = scope(a);
+  const [filter, args] = engagementScope(a);
   const reminders = line === 'media'
     ? new Map(unansweredMedia(s, a, config).map((item) => [item.id, item]))
     : new Map();
@@ -203,7 +203,7 @@ export function deals(s, a, line, config) {
     .map((row) => ({ ...row, details: decode(row.details), reply_followup: reminders.get(row.id) || null }));
 }
 export function dueWork(s, a, config) {
-  const [filter, args] = scope(a),
+  const [filter, args] = engagementScope(a),
     today = todayKey(config.timeZone);
   const followups = s.all(
     `SELECT e.id,e.line,c.name company,json_extract(e.details,'$.due') due,

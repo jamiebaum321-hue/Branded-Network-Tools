@@ -8,11 +8,11 @@ const cardFields = {
   company: str(180), person: str(150, 0), title: str(160, 0), email: str(254, 0), owner_id: str(80),
   stage: stageSchema, next_step: str(300, 0), outcome: str(300, 0), due_at: str(40, 0), branded_relationship: str(600, 0),
 };
-const cardCreate = object({ client_id: str(80), ...cardFields }, ['client_id', 'company']);
-const cardUpdate = object({ ...cardFields, version: int(1, 1000000000) }, ['version']);
+export const cardCreate = object({ client_id: str(80), ...cardFields }, ['client_id', 'company']);
+export const cardUpdate = object({ ...cardFields, version: int(1, 1000000000) }, ['version']);
 const bodyText = str(12000, 0);
-const draftFields = { subject: str(300), body: str(12000), recipient: str(254, 0) };
-const staffActivity = object({ kind: choice('sent', 'reply', 'note','introduction'), subject: str(300, 0), body: bodyText,
+export const draftFields = { subject: str(300), body: str(12000), recipient: str(254, 0) };
+export const staffActivity = object({ kind: choice('sent', 'reply', 'note','introduction'), subject: str(300, 0), body: bodyText,
   occurred_at: str(40), mailbox_scope: str(160), outlook_message_id: str(1000), draft_id: str(80) }, ['kind']);
 
 export const mailToolFields = {
@@ -284,7 +284,7 @@ export function attachMailId(store, actor, cardId, activityId, input) {
 }
 
 function mcpWrite(store, actor, operation, key, clientId, target, work) {
-  if (actor.kind !== 'claude') throw new AppError(403, 'The Claude job credential is required.');
+  if (actor.kind !== 'claude' && !(actor.connectionId && actor.canWrite)) throw new AppError(403, 'A Claude writer is required.');
   const hashed = digest(encode([operation, ...key]));
   const stored = store.get('SELECT client_id,target,result FROM mcp_writes WHERE key=?', hashed);
   if (stored) {

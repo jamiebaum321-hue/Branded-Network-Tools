@@ -38,7 +38,7 @@ export function configuration(env, { demo = false } = {}) {
     oauth = { issuer: env.MCP_ISSUER, introspection: webUrl(env.MCP_INTROSPECTION_URL, 'MCP_INTROSPECTION_URL', true),
       clientId: env.MCP_INTROSPECTION_CLIENT_ID, secret: env.MCP_INTROSPECTION_CLIENT_SECRET };
   }
-  const mcpOrigins = new Set([origin.origin]);
+  const mcpOrigins = new Set([origin.origin, 'https://claude.ai']);
   const appHosts = new Set([origin.host.toLowerCase()]);
   const serverless = Boolean(env.VERCEL || env.BRANDED_SERVERLESS === '1');
   if (serverless && !demo) {

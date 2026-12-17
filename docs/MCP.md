@@ -1,10 +1,37 @@
-# MCP and the Claude job
+# Connect Claude to Branded Tools
 
-The app exposes an authenticated Streamable HTTP endpoint at `https://<app-host>/mcp`. Use the app URL as the resource identifier, including `/mcp`. A client-scoped integration job uses an app-issued bearer credential. A staff member's Claude connection uses their OAuth identity, workspace membership and engagement permissions.
+1. Open **My profile** or **Settings → MCP access**. Copy the connector URL. Production uses `https://brandedprojecttools.store/mcp`.
+2. In [Claude Connectors](https://claude.ai/customize/connectors) choose **+ Add → Add custom connector**. Paste the URL and continue. Use the name **Branded Tools**, **OAuth** and **Automatic registration (DCR)**. Leave client credentials blank.
+3. Add and connect. Sign in with your Branded Tools account. Check the account, permissions and callback host before selecting **Allow access**. For hosted Claude the host is `claude.ai`. Only approve a localhost callback if you started a Claude Code connection on this computer.
+4. Ask Claude “Check my Branded Tools connection and list my workspaces. Read only.” The `get_connection_status` tool returns the account, role, write access and whether it stays connected until revoked.
+
+If an older connector used a job credential, add the OAuth connection above to get your full account permissions. Existing jobs retain their client scope and expiration. On a managed Claude plan the organization owner may need to add the connector first. [Claude setup guide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
+
+## Access and renewal
+
+Each person signs in with their own account. Members retain their client and workspace assignments. Administrators can manage the full workspace and team. The app checks permissions on every request. Viewed documents and notes are data. Ask before sending emails, changing roles, recording signed agreements, updating billing or removing records.
+
+Branded Tools handles OAuth registration and approval directly. The one-time authorization code uses S256 PKCE and lasts five minutes. Access tokens last one hour. Claude requests `offline_access` and renews access with rotating refresh tokens that have no scheduled expiration. Signing out of the website does not disconnect Claude. Disconnect from **My profile** or manage all team connections in **Settings → MCP access**. Password changes, password resets, disabling an account and detected refresh-token reuse revoke access. Reconnect if Claude loses its saved credential. [Claude authentication](https://claude.com/docs/connectors/building/authentication)
+
+An optional personal API key has your account's full permissions until revoked. Create one in **My profile → Use a personal API key instead**. In Claude select **API key** and **Authorization Bearer**. Paste only the key into that credential field. Never put it in a conversation or URL. Passwords and creation of credentials remain in the signed-in web app. Invitations and setup links go directly to the user's email.
+
+## Working with the connector
+
+Use `tools/list` for the current role’s exact tools and fields. The server records the user and connection in the audit log. Use the latest version when saving. A conflict requires reading the record again. Reuse source keys and request IDs on retries.
+
+| Area | Starting points |
+| --- | --- |
+| Clients and notes | `find_clients`, `search_notes`, `get_client_timeline`, `get_client_workspace`, `get_client`. Read intake versions and files, manage people and introductions, add or correct notes, archive and restore clients. |
+| Sales | `get_workspace`, `create_engagement`, `update_engagement`. Use USD cents for amounts. Read current terms before replacing SCA rules. Signing can trigger accounting notifications. Admins can change pipeline stages. |
+| Projects | `list_projects`, `get_project`, `get_client_project`, `update_project_milestone`. Manage schedules, stages, participation, notes, checklists and briefs. |
+| Reports and files | `get_weekly_update`, `get_client_asset`, `upload_engagement_file`. Download links require sign-in. Report delivery requires an explicit recipient. |
+| Operations | `get_operations`, `list_team`, `get_audit_log`, `list_mcp_connections`. Manage staff, workspace permissions, inquiries, delivery issues, imports and revocations. |
+
+Follow list cursors until the next cursor is null. When a large read returns `json_chunk`, repeat the same call with `result_offset` set to `next_result_offset`, concatenate the chunks and parse once. Keep filters unchanged. If records changed, restart the read.
 
 ## Configure the scheduled job
 
-In **Admin → MCP access**, create a credential with access to the clients the job manages. Save the displayed token in the job’s secret store. It is shown once. Send it as `Authorization: Bearer <token>` on each MCP request. Create a new credential before expiration and revoke the old one when the replacement works. MCP writes identify the credential as `claude` in audit records.
+In **Settings → MCP access**, leave expiration blank for access until revoked or choose 1–365 days. Create a credential with access to the clients the job manages. Save the displayed token in the job’s secret store. It is shown once. Send it as `Authorization: Bearer <token>` on each MCP request. For time-limited jobs, create a new credential before expiration and revoke the old one when the replacement works. MCP writes identify the credential as `claude` in audit records.
 
 For optional introduction discovery and follow-up collection, keep that job’s timing, mailbox cursor, event cursor and receipts in its own storage. The separate personal morning briefing is configured in Branded’s Claude.
 
@@ -49,13 +76,15 @@ curl --request POST "$APP_ORIGIN/mcp" \
 
 Use the negotiated `MCP-Protocol-Version` header on subsequent requests. Send the `notifications/initialized` notification and then use `tools/list` for input schemas and `tools/call` to invoke a tool. Inspect the returned `isError` and status as well as the HTTP response. This endpoint returns JSON responses and works without a persistent transport session.
 
-## Configure a staff connection
+## Optional external OAuth provider for existing integrations
+
+The built-in Claude connection needs no external identity provider. Only follow these steps to maintain a separate provider.
 
 1. Register this MCP resource with a team-owned OAuth authorization server that provides client registration or pre-registration supported by the chosen Claude or ChatGPT client, authorization-code flow with PKCE, and token introspection. Configure `MCP_ISSUER`, `MCP_INTROSPECTION_URL`, `MCP_INTROSPECTION_CLIENT_ID` and `MCP_INTROSPECTION_CLIENT_SECRET` in the app. The authorization server must issue `pipeline:read` tokens with the exact MCP resource URL as their audience and a stable `sub`.
-2. In **Admin → Accounts**, bind the person's stable OAuth subject to their active account. `pipeline:read` grants scoped reads. The issuer can also grant `pipeline:write` for research, activity, sales-stage and follow-up updates, campaign targets and report drafts. Account and workspace permissions are evaluated on every call. Staff approve introductions, sign contracts and release client communications in the app.
+2. In **Settings → Team → External OAuth provider**, bind the person's stable OAuth subject to their active account. `pipeline:read` grants scoped reads. The issuer can also grant `pipeline:write` for research, activity, sales-stage and follow-up updates, campaign targets and report drafts. Account and workspace permissions are evaluated on every call. Staff approve introductions, sign contracts and release client communications in the app.
 3. Add the deployed HTTPS `/mcp` URL in the chosen client and authorize the approved reader. Verify `tools/list`, one permitted card, and denial of access to an unassigned client. If the client sends an `Origin` header, allow its exact trusted origin in `MCP_ALLOWED_ORIGINS`.
 
-The application exposes OAuth protected resource metadata at `/.well-known/oauth-protected-resource/mcp` when enabled. Configure authorization and registration on the OAuth server. Connector rollout and available authentication settings depend on the workspace. [Claude custom connector setup](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) · [OpenAI custom MCP guide](https://developers.openai.com/api/docs/guides/custom-mcp-server) · [MCP authorization specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
+The application exposes OAuth protected resource metadata at `/.well-known/oauth-protected-resource/mcp`. Configure authorization and registration on the OAuth server. Connector rollout and available authentication settings depend on the workspace. [Claude custom connector setup](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) · [OpenAI custom MCP guide](https://developers.openai.com/api/docs/guides/custom-mcp-server) · [MCP authorization specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
 
 ## Business tools
 

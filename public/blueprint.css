@@ -344,3 +344,17 @@ dialog::backdrop { background: #10253d65; }
 @media (prefers-reduced-motion: reduce) {
   .button:not(:disabled):hover { transform: none !important; }
 }
+
+.claude-connect { margin-block: 16px; min-width: 0; }
+.claude-connect .connector-url { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; background: #eef4fa; border: 1px solid #d3e1ee; border-radius: 6px; padding: 12px 16px; }
+.connector-url code { color: #123756; overflow-wrap: anywhere; }
+.claude-connect .connector-steps { padding-left: 22px; margin: 0; line-height: 1.7; }
+.connector-steps li::marker { color: #2266a5; font-weight: 700; }
+.claude-connect h3, .claude-connect details p { margin-block: 10px; }
+.claude-connect .admin-row { padding-inline: 0; grid-template-columns: minmax(0,1fr) auto; column-gap: 1rem; }
+.claude-connect .admin-row > div:last-child { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+.claude-consent { margin-top: 20px; line-height: 1.55; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .claude-connect .admin-row { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+  .claude-connect .admin-row > div:last-child { align-self: flex-start; }
+}

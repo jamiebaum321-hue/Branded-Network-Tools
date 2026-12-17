@@ -102,9 +102,9 @@ export const guides = {
     [['[data-action="apply-import"]', '[data-form="preview-import"]'], 'Apply the reviewed import', 'Correct any errors and preview again. Choose Apply import when the counts look right.'],
   ]),
   'settings-mcp': guide('MCP access', [
-    ['[data-action="new-job"]', 'Create a credential', 'Name the Claude job, choose an expiry and select which clients it can access.'],
-    ['.panel code', 'Connect the job', 'Copy the credential when it appears and use it with the MCP endpoint shown here.'],
-    ['.panel.flush', 'Manage access', 'Review each credential’s client scope and expiry. Use Revoke credential when the job no longer needs access.'],
+    ['.connector-url', 'Copy the connector URL', 'Add this address as a custom connector in Claude.'],
+    ['.connector-steps', 'Sign in once', 'Choose OAuth and automatic registration, then sign in with your Branded account. The connection renews automatically.'],
+    ['.claude-connect h3', 'Manage access', 'Disconnect a personal or team connection here. For a job limited to selected clients, create a separate credential below.'],
   ]),
   profile: guide('My profile', [
     ['[data-form="sol-profile"]', 'Update your details', 'Edit your name, title, phone number or bio and choose Save profile.'],
