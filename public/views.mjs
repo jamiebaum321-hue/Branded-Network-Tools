@@ -366,7 +366,7 @@ const adminSections = [['accounts', 'Team', 'team'], ['operations','Workspace se
 const roleOptions = [{ id: 'member', name: 'Team member' }, { id: 'admin', name: 'Admin' }];
 
 function accountList(rows, emailReady) {
-  return `<div class="panel flush admin-list">${rows.map(user => `<details><summary><strong>${h(user.name)}</strong><small>${h(user.role === 'admin' ? 'Admin' : 'Member')} · ${user.enabled ? user.has_password ? 'Active' : 'Invited' : 'Disabled'}</small></summary>
+  return `<div class="panel flush admin-list">${rows.map(user => `<details><summary><span class="account-avatar" aria-hidden="true">${h(initials(user.name))}</span><strong>${h(user.name)}</strong><span class="chip">${h(user.role === 'admin' ? 'Admin' : 'Member')}</span>${(([label, tone]) => `<span class="chip ${tone}">${label}</span>`)(user.enabled ? user.has_password ? ['Active', 'ok'] : ['Invited', 'wait'] : ['Disabled', 'off'])}</summary>
     <p class="muted wrap">${h(user.email)}</p>${subjectForm('edit-account', user.id, `${fieldset(`${field('Name', 'name', user.name, { max: 100, required: true })}
     ${select('Role', 'role', roleOptions, user.role)}${select('Status', 'enabled', [{ id: 'true', name: 'Enabled' }, { id: 'false', name: 'Disabled' }], user.enabled ? 'true' : 'false')}
     <details><summary>External OAuth provider</summary>${field('External subject', 'oauth_subject', user.oauth_subject, { max: 300 })}</details>`)}
@@ -385,11 +385,27 @@ export function inviteForm(emailReady) {
     <div>${btn('Invite person', { type: 'submit', kind: 'primary' })}</div>`);
 }
 
+// Audit log table: record + ID, module, action chip, who did it, and when. The eye button reveals the recorded details.
+const pretty = (text) => { const words = String(text).replaceAll('_', ' ').trim(); return words.charAt(0).toUpperCase() + words.slice(1); };
+const auditModuleIcon = { account: 'user', session: 'lock', client: 'building', intake: 'intake', card: 'board', engagement: 'stack', project: 'folder',
+  introduction: 'network', connection: 'network', draft: 'draft', activity: 'mail', research: 'shortlist', suggestion: 'shortlist', workspace: 'settings', file: 'upload' };
+const auditTone = (verb) => /created|added|submitted|saved|invited|uploaded|connected/.test(verb) ? ['add', 'plus']
+  : /deleted|removed|revoked|disabled|archived|failed/.test(verb) ? ['del', 'trash']
+  : /signed_in|signed_out|viewed|exported|opened/.test(verb) ? ['view', 'arrow'] : ['edit', 'edit'];
 export function auditRows(rows, zone) {
-  return rows.map(row => `<article class="admin-row"><strong>${h(row.action.replaceAll('.', ' · ').replaceAll('_', ' '))}</strong>
-    <span class="muted">${h(row.actor === 'claude' ? 'Claude' : row.actor)} · ${h(timeLabel(row.at, zone))}</span>
-    <small>${h(row.entity)}${row.entity_id ? ` · ${h(row.entity_id)}` : ''}</small>
-    ${Object.keys(row.details).length ? `<details><summary class="small">Details</summary><code class="multiline">${h(JSON.stringify(row.details, null, 2))}</code></details>` : ''}</article>`).join('');
+  return rows.map(row => {
+    const [module, ...rest] = row.action.split('.');
+    const verb = rest.join('.') || module;
+    const [tone, glyph] = auditTone(verb);
+    const actor = row.actor === 'claude' ? 'Claude' : row.actor;
+    const hasDetails = Object.keys(row.details).length > 0;
+    return `<tr><td><span class="audit-name">${h(pretty(row.entity))}</span>${row.entity_id ? `<span class="audit-sub" title="${h(row.entity_id)}">${h(row.entity_id)}</span>` : ''}</td>
+      <td><span class="audit-module">${icon(auditModuleIcon[module] || 'history')}${h(pretty(module))}</span></td>
+      <td><span class="audit-action ${tone}">${icon(glyph)}${h(pretty(verb.replaceAll('.', ' ')))}</span></td>
+      <td><span class="audit-who"><span class="audit-avatar${actor === 'System' ? ' system' : ''}" aria-hidden="true">${h(initials(actor))}</span>${h(actor)}</span></td>
+      <td>${h(formatDate(row.at, zone, { year: 'numeric' }))}<span class="audit-sub plain">at ${h(formatDate(row.at, zone, { month: undefined, day: undefined, hour: 'numeric', minute: '2-digit' }))}</span></td>
+      <td>${hasDetails ? `<details class="audit-details"><summary aria-label="View details">${icon('eye')}</summary><code class="multiline">${h(JSON.stringify(row.details, null, 2))}</code></details>` : ''}</td></tr>`;
+  }).join('');
 }
 
 export function importPreview(result) {
@@ -459,10 +475,19 @@ export function jobTokenForm(context) {
 export function adminPage(tab, data, context, query, zone, preview, workspaceSettings) {
   const nav = `<nav class="subnav admin-tabs" aria-label="Admin sections">${adminSections.map(([key, label, glyph]) => `<a href="/admin?tab=${key}"${key === tab ? ' aria-current="page"' : ''}>${icon(glyph)}${label}</a>`).join('')}</nav>`;
   let content;
-  if (tab === 'audit') content = `<form class="filters" data-form="filter">${hidden('tab', 'audit')}
-    ${select('User', 'user_id', names(data.users), query.get('user_id'), 'All actors')}${field('Action', 'action', query.get('action'), { placeholder: 'e.g. card.stage_changed', max: 100 })}
-    <div class="actions">${btn('Apply filters', { type: 'submit' })}</div></form>
-    <section class="panel flush"><div id="audit-list">${data.items.length ? auditRows(data.items, zone) : emptyState('No matching audit events.')}</div>${pageMore('more-audit', data.next)}</section>`;
+  if (tab === 'audit') {
+    const actions = data.actions || [];
+    const modules = [...new Set(actions.map(a => a.split('.')[0]))].map(id => ({ id, name: pretty(id) }));
+    const verbs = [...new Set(actions.map(a => a.split('.').slice(1).join('.')).filter(Boolean))].sort().map(id => ({ id, name: pretty(id.replaceAll('.', ' ')) }));
+    content = `<form class="audit-filters" data-form="filter">${hidden('tab', 'audit')}
+    ${field('Search', 'q', query.get('q'), { placeholder: 'Search by name or ID', max: 120, glyph: 'search' })}
+    ${select('User', 'user_id', names(data.users), query.get('user_id'), 'All users')}${select('Module', 'module', modules, query.get('module'), 'All modules')}
+    ${select('Action', 'verb', verbs, query.get('verb'), 'All actions')}${field('From', 'from', query.get('from'), { type: 'date' })}${field('To', 'to', query.get('to'), { type: 'date' })}
+    <div class="actions">${btn('Apply', { type: 'submit' })}${[...query.keys()].some(k => k !== 'tab') ? `<a class="button quiet" href="/admin?tab=audit">Clear</a>` : ''}</div></form>
+    <section class="panel flush audit-panel">${data.items.length ? `<div class="audit-scroll"><table class="audit-table"><thead><tr><th scope="col">Name</th><th scope="col">Module</th><th scope="col">Action</th>
+      <th scope="col">Done by</th><th scope="col">Date &amp; time</th><th scope="col"><span class="visually-hidden">Details</span></th></tr></thead><tbody id="audit-list">${auditRows(data.items, zone)}</tbody></table></div>`
+      : emptyState('No matching audit events.')}${pageMore('more-audit', data.next)}</section>`;
+  }
   else if (tab === 'operations') content = workspaceSettings;
   else if (tab === 'import') content = `<div class="stack"><section class="panel stack"><div><h2>Seed existing records</h2><p class="muted">Preview a version 1 JSON export, review its counts, then apply it.</p></div>
     ${subjectForm('preview-import', '', `<label class="field"><span>JSON export</span><input type="file" name="file" accept=".json,application/json" required></label><div>${btn('Preview import', { kind: 'primary', type: 'submit', glyph: 'upload' })}</div>`)}</section>${importPreview(preview)}</div>`;

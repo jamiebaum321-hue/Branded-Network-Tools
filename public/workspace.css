@@ -472,3 +472,35 @@ details.access-fold .pill {
 }
 details.access-fold[open] > summary { margin-bottom: 0; }
 details.access-fold .check-list { max-height: 240px; margin: 0; padding: 4px 14px 10px; border-top: 1px solid #eef1f4; }
+
+/* Settings > Audit log: filter row and table */
+.audit-filters { display: grid; grid-template-columns: minmax(200px, 1.6fr) repeat(3, minmax(130px, 1fr)) repeat(2, minmax(130px, .9fr)) auto; align-items: end; gap: 10px; margin: 4px 0 14px; }
+.audit-filters .field > span:first-child { color: #536575; font-size: 12px; font-weight: 500; }
+.audit-filters .actions { display: flex; gap: 6px; }
+@media (max-width: 1100px) { .audit-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .audit-filters .field:first-of-type { grid-column: 1 / -1; } }
+.audit-panel { overflow: hidden; }
+.audit-scroll { overflow-x: auto; }
+.audit-table { width: 100%; min-width: 860px; border-collapse: collapse; font-size: 13.5px; }
+.audit-table th { padding: 11px 16px; border-bottom: 1px solid #e6ecf1; background: #f5f8fb; color: #536575; font-size: 12.5px; font-weight: 500; text-align: left; }
+.audit-table td { padding: 11px 16px; border-bottom: 1px solid #eef1f4; color: #10253d; vertical-align: middle; }
+.audit-table tbody tr:last-child td { border-bottom: 0; }
+.audit-table tbody tr:hover td { background: #fafbfc; }
+.audit-sub { display: block; max-width: 280px; margin-top: 2px; overflow: hidden; color: #8a97a5; font: 11.5px 'IBM Plex Mono', monospace; text-overflow: ellipsis; white-space: nowrap; }
+.audit-sub.plain { font-family: Inter, Arial, sans-serif; }
+.audit-module { display: inline-flex; align-items: center; gap: 8px; color: #34475a; }
+.audit-module .icon { width: 22px; height: 22px; padding: 4px; border-radius: 6px; background: #eef3f8; color: #25639d; }
+.audit-action { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 20px; background: #e7f0f8; color: #25639d; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.audit-action .icon { width: 13px; height: 13px; }
+.audit-action.add { background: #e8f5ee; color: #1f7a4a; }
+.audit-action.del { background: #fdecec; color: #b3261e; }
+.audit-action.view { background: #f1edfb; color: #5b45a8; }
+.audit-who { display: inline-flex; align-items: center; gap: 9px; }
+.audit-avatar { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: #e7f0f8; color: #25639d; font: 600 11px Inter, Arial, sans-serif; }
+.audit-avatar.system { background: #eef1f4; color: #6b7a8a; }
+.audit-table td:last-child { width: 48px; text-align: right; }
+details.audit-details { position: relative; display: inline-block; }
+details.audit-details > summary { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: #8a97a5; list-style: none; cursor: pointer; }
+details.audit-details > summary::-webkit-details-marker { display: none; }
+details.audit-details > summary::after { content: none !important; }
+details.audit-details > summary:hover, details.audit-details[open] > summary { background: #eef3f8; color: #25639d; }
+details.audit-details > code { position: absolute; right: 0; top: 36px; z-index: 5; width: min(420px, 70vw); max-height: 280px; overflow: auto; padding: 12px; border: 1px solid #e2e8ee; border-radius: 10px; background: white; box-shadow: 0 8px 24px #10253d1f; font-size: 12px; text-align: left; }
