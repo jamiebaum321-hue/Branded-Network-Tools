@@ -1282,41 +1282,66 @@ test('the introductions tracker gives each introduction one status, flags a BCC 
     return (await f.admin('/api/clients/'+client.id+'/workspace')).connections.find(n=>n.person===person).key;
   };
   const harbor=await add(mine,'Harbor Group','Sam Target','planning');
-  const second=await add(mine,'Harbor Group','Alex Second','contacted');
+  const quiet=await add(mine,'Harbor Group','Alex Second','contacted');
   await add(mine,'Not Yet Co','Nobody Yet','identified');
   await add(mine,'Done Co','Dana Done','closed');
   await add(mine,'Late Co','Lee Late','contacted',{due:'2020-01-01'});
   await add(hidden,'Secret Co','Pat Secret','contacted');
+  const ago=n=>new Date(Date.now()-n*86400000).toISOString();
   const log=(key,kind,daysAgo,extra={})=>f.admin('/api/clients/'+mine.id+'/introductions/activity',
-    {key,kind,occurred_at:new Date(Date.now()-daysAgo*86400000).toISOString(),source_key:'tracker-'+key.slice(0,6)+kind+daysAgo,...extra});
+    {key,kind,occurred_at:ago(daysAgo),source_key:'tracker-'+key.slice(0,6)+kind+daysAgo,...extra});
   const read=async(as=f.as(saylor.cookie))=>(await as('/api/introductions'));
-  const status=async(key)=>(await read()).intros.find(i=>i.key===key).status;
+  const intro=async(key)=>(await read()).intros.find(i=>i.key===key);
 
-  // Nothing sent yet: Branded owes the next move.
-  assert.equal(await status(harbor),'followup');
-  await log(harbor,'sent',3);
-  assert.equal(await status(harbor),'waiting');
-  await log(harbor,'reply',2,{notes:'Happy to talk'});
-  assert.equal(await status(harbor),'replied');
-  await log(harbor,'bcc',1,{notes:'Moved us to BCC'});
-  let i=(await read()).intros.find(x=>x.key===harbor);
+  // Nothing sent yet.
+  assert.equal((await intro(harbor)).status,'notstarted');
+  // A sent intro waits for a reply and gets a follow-up date two days later.
+  await log(harbor,'sent',0);
+  let i=await intro(harbor);assert.equal(i.status,'waiting');assert.equal(i.due,ago(-2).slice(0,10));
+  await log(harbor,'reply',0,{notes:'Happy to talk'});
+  assert.equal((await intro(harbor)).status,'replied');
+  await log(harbor,'bcc',0,{notes:'Moved us to BCC'});
+  i=await intro(harbor);
   assert.equal(i.status,'bcc');assert.equal(i.latest.notes,'Moved us to BCC');assert.equal(i.events.length,3);assert(i.introduced_at);
-  // Checking in after the BCC move clears the flag and hands the move back to them.
   await log(harbor,'followup',0);
-  assert.equal(await status(harbor),'waiting');
-  // A sent intro with no activity for a week needs a follow-up.
-  await log(second,'sent',8);
-  assert.equal(await status(second),'followup');
+  assert.equal((await intro(harbor)).status,'waiting');
+  // The follow-up date passing with no activity since is what needs a follow-up; quiet time alone does not.
+  await log(quiet,'sent',10,{due:ago(8).slice(0,10)});
+  assert.equal((await intro(quiet)).status,'followup');
+  await log(quiet,'followup',1);
+  assert.equal((await intro(quiet)).status,'waiting');
 
   const data=await read();
-  // A member sees only their own clients; targets still at Identified are left out.
+  // A member sees only their own clients, including targets that haven't started yet.
   assert.deepEqual([...new Set(data.intros.map(x=>x.client))],['Tracker Client']);
-  assert.deepEqual(data.intros.map(x=>x.person).sort(),['Alex Second','Dana Done','Lee Late','Sam Target']);
+  assert.deepEqual(data.intros.map(x=>x.person).sort(),['Alex Second','Dana Done','Lee Late','Nobody Yet','Sam Target']);
   assert.equal(data.intros.find(x=>x.person==='Dana Done').status,'closed');
+  assert.equal(data.intros.find(x=>x.person==='Nobody Yet').status,'notstarted');
   const late=data.intros.find(x=>x.person==='Lee Late');assert(late.overdue);assert.equal(late.status,'followup');
   assert.deepEqual(data.owners,[{id:saylor.user.id,name:'saylor@example.test'}]);
+  assert.deepEqual(data.clients.map(c=>c.name),['Tracker Client']);
+  assert(data.clients[0].team.some(u=>u.id===saylor.user.id));
   assert.deepEqual([...new Set((await read(f.admin)).intros.map(x=>x.client))].sort(),['Hidden Client','Tracker Client']);
   await f.as(media.cookie)('/api/introductions',undefined,'GET',403);
+});
+
+test('adding an introduction puts the person on the client map as Waiting with a follow-up date', async t=>{
+  const f=await fixture(t);
+  const {setup}=await f.admin('/api/admin/accounts',{name:'Saylor',email:'saylor@example.test',role:'member',workspaces:['solutions']});
+  const saylor=await f.activate(setup.path), as=f.as(saylor.cookie);
+  const client=await f.addClient('Intro Client',{member_ids:[saylor.user.id]}), other=await f.addClient('Other Client');
+  const body={client_id:client.id,person:'Morgan Lee',company:'Harbor Group',email:'morgan@harbor.example',owner_id:saylor.user.id,due:'2030-01-05',source_key:'add-1'};
+  const added=await as('/api/introductions',body);
+  // Retrying the same form does not log the intro twice.
+  assert.deepEqual(await as('/api/introductions',body),added);
+  const node=(await f.admin('/api/clients/'+client.id+'/workspace')).connections.find(n=>n.key===added.key);
+  assert.equal(node.email,'morgan@harbor.example');assert.equal(node.owner_id,saylor.user.id);assert.equal(node.due,'2030-01-05');assert.equal(node.events.length,1);
+  const intro=(await as('/api/introductions')).intros.find(i=>i.key===added.key);
+  assert.equal(intro.status,'waiting');assert.equal(intro.client,'Intro Client');
+  // Owners must be on the client's team, and members can't add to clients they can't open.
+  await f.admin('/api/introductions',{...body,client_id:other.id,source_key:'add-2'},'POST',400);
+  await as('/api/introductions',{...body,client_id:other.id,source_key:'add-3',owner_id:''},'POST',404);
+  await as('/api/introductions',{client_id:client.id,source_key:'add-4'},'POST',400);
 });
 
 test('a won engagement can leave Won for any stage without an agreement, and winning again repeats nothing', async t=>{
