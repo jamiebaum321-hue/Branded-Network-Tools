@@ -245,7 +245,7 @@ dialog::backdrop { background: #10253d65; }
 .tutorial-top > span, .tutorial-panel button { color: var(--blue-fg); }
 .tutorial-panel button:hover { background: var(--hover-wash); }
 #tutorial-steps i { background: #d7e2ec; } #tutorial-steps .done { background: var(--primary); }
-.tutorial-target, .tutorial-help button:focus-visible { outline-color: var(--focus) !important; }
+.tutorial-help button:focus-visible { outline-color: var(--focus) !important; }
 .feed-entry:first-child { border-radius: 6px 6px 0 0; } .feed-entry:last-child { border-radius: 0 0 6px 6px; }
 
 @media (max-width: 900px) {
