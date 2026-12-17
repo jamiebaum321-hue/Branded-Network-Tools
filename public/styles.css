@@ -84,8 +84,6 @@ button:disabled { cursor: wait; opacity: .55; }
 #main { margin: auto; max-width: 1450px; padding: 20px 16px calc(86px + env(safe-area-inset-bottom)); min-height: 60vh; }
 #shell:empty + #main { padding-bottom: 35px; }
 #main:focus { outline: none; }
-/* While the next page loads, the old one stays visible and fades slightly (only if the load takes a moment). */
-#main[aria-busy="true"] > :not(.initial-loading, .loading) { opacity: .7; transition: opacity .15s ease .15s; }
 .heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 22px; }
 .heading > div { min-width: 0; }
 .heading p { color: var(--muted); margin-top: 7px; font-size: .94rem; }
