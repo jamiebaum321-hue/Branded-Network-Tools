@@ -1,0 +1,77 @@
+/* Engagement board: Advanced filters drawer, Sort menu and filter chips. Colors from blueprint.css. */
+
+/* Cards and panels set display, which would otherwise beat the hidden attribute. */
+.sales-screen [hidden], .filter-drawer [hidden] { display: none !important; }
+
+/* Toolbar buttons */
+.compact-filter .board-tool { gap: 7px; color: var(--ink); white-space: nowrap; }
+.compact-filter .board-tool:hover { background: var(--hover-wash); border-color: #b9c9d6; }
+.compact-filter .board-tool.is-on { border-color: #9dbbd6; background: var(--blue-bg); color: var(--blue-fg); }
+.board-tool .tool-count { display: inline-grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: var(--primary); color: #fff; font-size: 11px; font-weight: 700; }
+
+/* Chips for filters in use */
+.filter-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -8px 0 16px; }
+.filter-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 4px 4px 11px; border: 1px solid #c9d9e7; border-radius: 999px; background: var(--blue-bg); color: var(--blue-fg); font-size: 12.5px; }
+.filter-chip b { font-weight: 600; }
+.filter-chip a { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: var(--blue-fg); }
+.filter-chip a:hover { background: #cfe0ef; }
+.filter-chip .icon { width: 13px; height: 13px; }
+.filter-chips .text-link { font-size: 13px; }
+
+/* Drawer: slides in from the right */
+dialog.filter-drawer { position: fixed; inset: 0 0 0 auto; width: min(440px, 100vw); max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; border-left: 1px solid var(--line); border-radius: 14px 0 0 14px; background: #fff; color: var(--ink); box-shadow: -18px 0 48px rgb(11 23 38 / .18); overflow: hidden; }
+dialog.filter-drawer::backdrop { background: rgb(11 23 38 / .38); }
+dialog.filter-drawer[open] { animation: drawer-in .18s ease-out; }
+@keyframes drawer-in { from { transform: translateX(24px); opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { dialog.filter-drawer[open] { animation: none; } }
+.filter-drawer-form { display: grid; grid-template-rows: auto auto 1fr auto; height: 100%; }
+.filter-drawer .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; border-bottom: 1px solid #e6ecf1; }
+.filter-drawer .drawer-head h2 { margin: 0; font-size: 1.2rem; font-weight: 650; letter-spacing: -.01em; }
+.filter-drawer .drawer-head .icon-button { width: 36px; height: 36px; border-radius: 8px; background: #f5f8fb; }
+.filter-drawer .drawer-search { padding: 14px 20px 10px; }
+.filter-drawer .drawer-search .field { margin: 0; }
+.filter-drawer .drawer-search input { width: 100%; min-height: 42px; border-radius: 8px; }
+.filter-drawer .drawer-body { overflow-y: auto; padding: 4px 0 16px; }
+.filter-group > summary { display: flex; align-items: center; gap: 10px; padding: 12px 22px; background: #f5f8fb; border-block: 1px solid #e6ecf1; font-weight: 600; font-size: 14px; cursor: pointer; list-style: none; }
+.filter-group > summary::-webkit-details-marker, .filter-field > summary::-webkit-details-marker { display: none; }
+.filter-group > summary .icon { width: 16px; height: 16px; color: var(--muted); transition: transform .15s; }
+.filter-group:not([open]) > summary .icon { transform: rotate(-90deg); }
+.filter-field { border-bottom: 1px solid #edf1f4; }
+.filter-field > summary { display: flex; align-items: center; gap: 8px; padding: 13px 22px 13px 48px; font-size: 14px; cursor: pointer; list-style: none; }
+.filter-field > summary:hover { background: var(--hover-wash); }
+.filter-field > summary span { flex: 1; }
+.filter-field > summary .icon { width: 15px; height: 15px; color: var(--muted); transition: transform .15s; }
+.filter-field[open] > summary .icon { transform: rotate(90deg); }
+.filter-field[open] > summary { font-weight: 600; }
+.filter-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+.filter-control { padding: 2px 22px 16px 48px; }
+.filter-control .field { margin: 0; }
+.filter-control .field > span { font-size: 12px; font-weight: 600; color: var(--muted); }
+.filter-control input, .filter-control select { width: 100%; min-height: 38px; border-radius: 8px; font-size: 14px; }
+.filter-range { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.filter-picks { display: grid; gap: 2px; }
+.filter-pick { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 6px; font-size: 14px; cursor: pointer; }
+.filter-pick:hover { background: var(--hover-wash); }
+.filter-pick input { width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: var(--primary); }
+.filter-drawer .drawer-empty { padding: 18px 24px; }
+.filter-drawer .drawer-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid #e6ecf1; background: #fff; }
+.filter-drawer .drawer-foot .button { border-radius: 8px; }
+
+/* Sort menu */
+.sort-pop { position: fixed; inset: auto; margin: 0; width: 320px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); box-shadow: 0 14px 36px rgb(11 23 38 / .16); }
+.sort-pop .sort-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.sort-pop .sort-head strong { font-size: 15px; }
+.sort-pop .text-button { border: 0; background: none; padding: 2px 4px; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.sort-pop .text-button:hover { color: var(--primary); text-decoration: underline; }
+.sort-pop .sort-row { display: flex; align-items: center; gap: 8px; }
+.sort-pop .sort-row .field { flex: 1; margin: 0; }
+.sort-pop select { width: 100%; min-height: 40px; border-radius: 8px; font-size: 14px; }
+.sort-pop .sort-dir { width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 50%; background: var(--blue-bg); color: var(--blue-fg); }
+.sort-pop .sort-dir:disabled { opacity: .45; cursor: default; }
+.sort-pop .sort-dir .icon { width: 18px; height: 18px; }
+.sort-pop .sort-note { margin: 10px 0 0; font-size: 12px; }
+
+@media (max-width: 899px) {
+  .compact-filter { flex-wrap: wrap; }
+  dialog.filter-drawer { border-radius: 0; }
+}
