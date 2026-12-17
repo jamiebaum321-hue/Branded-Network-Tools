@@ -183,57 +183,63 @@ export function intakeAssets(info, token) {
   if (info.submitted) return '';
   return `<div class="form-page"><section class="panel stack"><h2>Logos and supporting files</h2><p class="quiet">Upload existing files in any format, including brand guidelines, decks, CRM exports and videos. Choose a target, partner or team list to add entries from a CSV or Excel workbook with column headers.</p><div id="intake-files">${fileList(info.files || [], false)}</div>${uploadForm(token, true)}</section></div>`;
 }
+// SCA tab card: filled fields show as label-above-value; empty ones fold into one "Not set yet" chip row.
+const factCard = (title, rows, extra = '') => {
+  const filled = rows.filter(([, v]) => v && v !== '—'), empty = rows.filter(([, v]) => !v || v === '—');
+  return `<section class="panel stack fact-card"><h2>${h(title)}<span class="fact-count">${filled.length} of ${rows.length} set</span></h2>` +
+    (filled.length ? fields(filled) : '') + extra +
+    (empty.length ? `<div class="fact-empty"><b>Not set yet</b>${empty.map(([k]) => `<span>${h(k)}</span>`).join('')}</div>` : '') + '</section>';
+};
+const billingTone = { pending: 'amber', set_up: 'blue', invoiced: 'blue', paid: 'green' };
+const pill = (text, tone) => `<span class="fact-pill ${tone}">${h(text)}</span>`;
 export function overview(data, owners, user, zone) {
   const e = data.deal,
     d = e.details;
   const business = workspaceKeys[e.line].map((k) => [labels[k], detailValue(k, d[k])]);
   if (e.line === 'capital' && d.raised != null && d.fee_percent != null)
     business.push(['Indicative fee on capital raised', h(money(Math.round((d.raised * d.fee_percent) / 100)))]);
-  return `<div class="ws-detail-grid">${panel(
-    'Engagement',
-    fields([
-      ['Owner', h(e.owner)],
-      ['Contact', h([d.contact, d.contact_email].filter(Boolean).join(' · ') || '—')],
-      ['Next action', h(d.next_action || '—')],
-      ['Follow-up date', stamp(e) || '—'],
-      ...(d.first_meeting_day ? [[labels.first_meeting_day, h(d.first_meeting_day)]] : []),
-      ...(e.line==='solutions' && d.direction ? [['Contact direction',h(d.direction)]]:[]),
-      ['Source', h(d.source || '—')],
-      ['Source link', detailValue('source_url', d.source_url)],
-      ['Outcome', h(d.outcome || '—')],
-      ['Signed', date(e.signed_at, zone)],
-    ])
-  )}${panel(e.line==='solutions'?'Strategic Collaboration Agreement':'Commercial terms', fields(business)+(e.line==='solutions'?scaSummary(d):''))}
-    ${panel(
-      'Accounting handoff',
-      fields(billingKeys.map((k) => [labels[k], detailValue(k, d[k])])) +
-        data.dispatches
-          .filter((x) => x.kind !== 'weekly_report')
-          .map(
-            (x) =>
-              `<p>${h(x.subject)} · ${h(x.recipient || 'Accounting recipient pending')} · ${h(mailStatus(x.status))}</p>`
-          )
-          .join('')
-    )}
-    ${panel('Agreement and files', fileList(data.files) + uploadForm(e.id))}
-    ${
-      user.role === 'admin'
-        ? panel(
-            'Engagement team',
-            form(
-              'ws-team',
-              `<div class="check-list">${owners
-                .filter((u) => u.id !== e.owner_id)
-                .map(
-                  (u) =>
-                    `<label class="check"><input type="checkbox" name="users" value="${h(u.id)}" ${data.team.includes(u.id) ? 'checked' : ''}>${h(u.name)}</label>`
-                )
-                .join('')}</div>` + submit('Save team'),
-              e.id
+  const billingState = d.billing_state || 'pending';
+  // Owner, signed status and invoice setup live in the summary strip, so the cards below don't repeat them.
+  const summary = `<div class="fact-summary">
+    <div><small>Owner</small><strong><span class="fact-avatar" aria-hidden="true">${h(initials(e.owner || ''))}</span>${h(e.owner || '—')}</strong></div>
+    <div><small>Agreement</small>${e.signed_at ? pill('Signed ' + formatDate(e.signed_at, zone), 'green') : pill('Not signed', 'gray')}</div>
+    <div><small>${h(labels.billing_state)}</small>${pill(billingStates[billingState] || billingState, billingTone[billingState] || 'gray')}</div>
+    ${e.line === 'solutions' ? `<div><small>${h(labels.deal_value)}</small><strong${d.deal_value == null ? ' class="empty-value"' : ''}>${d.deal_value == null ? 'Not set' : h(money(d.deal_value))}</strong></div>` : ''}
+    <div><small>Team</small><strong>${data.team.length} ${data.team.length === 1 ? 'member' : 'members'}</strong></div></div>`;
+  const engagement = factCard('Engagement', [
+    ['Contact', h([d.contact, d.contact_email].filter(Boolean).join(' · ') || '—')],
+    ['Next action', h(d.next_action || '—')],
+    ['Follow-up date', stamp(e) || '—'],
+    ...(d.first_meeting_day ? [[labels.first_meeting_day, h(d.first_meeting_day)]] : []),
+    ...(e.line==='solutions' && d.direction ? [['Contact direction',h(d.direction)]]:[]),
+    ['Source', h(d.source || '—')],
+    ['Source link', detailValue('source_url', d.source_url)],
+    ['Outcome', h(d.outcome || '—')],
+  ]);
+  const terms = factCard(e.line==='solutions'?'Strategic Collaboration Agreement':'Commercial terms', business, e.line==='solutions'?scaSummary(d):'');
+  const dispatches = data.dispatches
+    .filter((x) => x.kind !== 'weekly_report')
+    .map((x) => `<p class="fact-note">${h(x.subject)} · ${h(x.recipient || 'Accounting recipient pending')} · ${h(mailStatus(x.status))}</p>`)
+    .join('');
+  const accounting = factCard('Accounting handoff', billingKeys.filter((k) => k !== 'billing_state').map((k) => [labels[k], detailValue(k, d[k])]), dispatches);
+  const team = user.role === 'admin'
+    ? panel(
+        'Engagement team',
+        form(
+          'ws-team',
+          `<div class="check-list">${owners
+            .filter((u) => u.id !== e.owner_id)
+            .map(
+              (u) =>
+                `<label class="check"><input type="checkbox" name="users" value="${h(u.id)}" ${data.team.includes(u.id) ? 'checked' : ''}>${h(u.name)}</label>`
             )
-          )
-        : ''
-    }</div>`;
+            .join('')}</div>` + submit('Save team'),
+          e.id
+        )
+      )
+    : '';
+  return `<div class="sca-layout"><div class="sca-main">${summary}${engagement}${terms}${accounting}</div>
+    <div class="sca-side">${panel('Agreement and files', fileList(data.files) + uploadForm(e.id))}${team}</div></div>`;
 }
 export function workView(data, owners, zone, formOnly=false) {
   const e = data.deal;

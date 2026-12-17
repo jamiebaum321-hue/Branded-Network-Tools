@@ -504,3 +504,35 @@ details.audit-details > summary::-webkit-details-marker { display: none; }
 details.audit-details > summary::after { content: none !important; }
 details.audit-details > summary:hover, details.audit-details[open] > summary { background: #eef3f8; color: #25639d; }
 details.audit-details > code { position: absolute; right: 0; top: 36px; z-index: 5; width: min(420px, 70vw); max-height: 280px; overflow: auto; padding: 12px; border: 1px solid #e2e8ee; border-radius: 10px; background: white; box-shadow: 0 8px 24px #10253d1f; font-size: 12px; text-align: left; }
+
+/* SCA tab: summary strip, fact cards on the left, files and team on the right.
+   Filled fields show label above value; empty fields fold into one chip row per card. */
+.sca-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); align-items: start; gap: 20px; margin: 1rem 0; }
+.sca-main, .sca-side { display: grid; gap: 20px; align-content: start; min-width: 0; }
+.sca-layout .panel { margin: 0; }
+.sca-layout .panel > h2 { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; padding-bottom: 12px; border-bottom: 1px solid #eef1f4; }
+.fact-count { margin-left: auto; padding: 5px 9px; border-radius: 99px; background: #f1f4f7; color: #6b7a8a; font: 500 12px/1 Inter, sans-serif; white-space: nowrap; }
+.fact-card .deal-facts { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 18px 28px; padding-top: 4px; }
+.fact-card .deal-facts > div, .fact-card .deal-facts > div:first-child, .fact-card .deal-facts > div:last-child { display: block; padding: 0; border: 0; }
+.fact-card .deal-facts dt { font: 500 12px/16px Inter, sans-serif; color: #6b7a8a; letter-spacing: 0; text-transform: none; }
+.fact-card .deal-facts dd { margin-top: 5px; font-size: 14px; line-height: 20px; font-weight: 500; color: #10253d; }
+.fact-card h3 { margin: 8px 0 0; font-size: 14px; font-weight: 600; }
+.fact-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; border-radius: 10px; background: #f7f9fb; }
+.fact-empty b { margin-right: 4px; color: #6b7a8a; font: 500 12.5px/1 Inter, sans-serif; }
+.fact-empty span { padding: 4px 10px; border: 1px solid #e2e8ee; border-radius: 20px; background: white; color: #6b7a8a; font-size: 12.5px; }
+.fact-note { margin: 0; color: #536575; font-size: 13px; }
+.fact-summary { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 32px; padding: 16px 24px; background: var(--surface, #fff); border: 1px solid var(--line-card, var(--line)); border-radius: var(--radius-card, 12px); box-shadow: var(--shadow-panel, none); }
+.fact-summary > div { display: grid; gap: 6px; justify-items: start; }
+.fact-summary small { color: #6b7a8a; font: 500 12px/1 Inter, sans-serif; }
+.fact-summary strong { display: flex; align-items: center; min-height: 24px; color: #10253d; font-size: 14px; font-weight: 500; }
+.fact-summary strong.empty-value { color: #aab4bf; font-weight: 400; }
+.fact-avatar { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 50%; background: #e7f0f8; color: #25639d; font-size: 10px; font-weight: 600; }
+.fact-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 99px; font: 500 12px/1 Inter, sans-serif; }
+.fact-pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.fact-pill.amber { background: #fdf1dc; color: #a0620c; }
+.fact-pill.green { background: #e2f3ea; color: #2f7a52; }
+.fact-pill.blue { background: #e7f0f8; color: #25639d; }
+.fact-pill.gray { background: #eef1f4; color: #5b6878; }
+@media (max-width: 900px) {
+  .sca-layout { grid-template-columns: 1fr; }
+}

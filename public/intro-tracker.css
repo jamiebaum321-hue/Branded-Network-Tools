@@ -22,7 +22,9 @@
 .intro-tile:hover { background: var(--hover-wash); }
 .intro-tile b { font-size: 30px; font-weight: 600; letter-spacing: -.03em; line-height: 1.1; color: var(--tone); }
 .intro-tile span { color: var(--muted); font-size: 13px; }
-.intro-tile[aria-current] { border-color: var(--tone); box-shadow: inset 0 -3px 0 var(--tone); }
+/* Only the border and number carry the status colour: soft border, solid when selected. */
+.intro-tile { border-color: color-mix(in srgb, var(--tone) 28%, transparent); }
+.intro-tile[aria-current] { border-color: var(--tone); }
 
 .intro-filters { display: flex; align-items: end; gap: 10px; margin: 18px 0 16px; }
 .intro-filters { align-items: center; }
