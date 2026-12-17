@@ -362,7 +362,7 @@ function accountList(rows, emailReady) {
   return `<div class="panel flush admin-list">${rows.map(user => `<details><summary><strong>${h(user.name)}</strong><small>${h(user.role === 'admin' ? 'Admin' : 'Member')} · ${user.enabled ? user.has_password ? 'Active' : 'Invited' : 'Disabled'}</small></summary>
     <p class="muted wrap">${h(user.email)}</p>${subjectForm('edit-account', user.id, `${fieldset(`${field('Name', 'name', user.name, { max: 100, required: true })}
     ${select('Role', 'role', roleOptions, user.role)}${select('Status', 'enabled', [{ id: 'true', name: 'Enabled' }, { id: 'false', name: 'Disabled' }], user.enabled ? 'true' : 'false')}
-    ${field('Claude identity subject', 'oauth_subject', user.oauth_subject, { max: 300 })}`)}
+    <details><summary>External OAuth provider</summary>${field('External subject', 'oauth_subject', user.oauth_subject, { max: 300 })}</details>`)}
     <label class="check"><input type="checkbox" name="onboarding_alerts" ${user.onboarding_alerts ? 'checked' : ''}>Receive onboarding alerts</label>
     <div class="actions">${btn('Save account', { type: 'submit', kind: 'primary' })}
     ${user.enabled && emailReady ? btn(user.has_password ? 'Email password reset' : 'Resend invitation', { action: 'email-account', glyph: 'mail',
@@ -396,15 +396,55 @@ export function importPreview(result) {
       `<li>${h(error.set)} row ${error.row}: ${h(error.message)}</li>`).join('')}</ul></div>` : !result.applied ? `<div>${btn('Apply import', { action: 'apply-import', kind: 'primary' })}</div>` : ''}</section>`;
 }
 
+export function consentPage(info, user) {
+  const write = info.scope.split(' ').includes('pipeline:write');
+  const admin = user.role === 'admin';
+  return `<div class="auth-page"><div class="auth-content">${brand()}${heading('Connect Claude',user.email)}
+    <div class="stack claude-consent">
+      <p><strong>${info.local ? 'Claude Code' : 'Claude'}</strong> is requesting ${write ? 'read and write' : 'read-only'} access as ${admin ? 'a workspace administrator' : 'a team member'}.</p>
+      <p>Claude can read ${admin ? 'all' : 'your assigned'} clients, notes, agreements, files and projects.${write ? ' It can change records, delete clients you manage and send email.' : ''}
+      ${admin && write ? 'It can also invite people and manage team access.' : ''}</p>
+      <p class="muted">${info.scope.includes('offline_access') ? 'Access renews automatically until you disconnect in My profile.' : 'This connection lasts one hour.'}
+        Return to <strong>${h(info.host)}</strong>.${info.local ? ' Continue only if you started this connection on this computer.' : ''}</p>
+      <div class="actions">${btn('Allow access',{kind:'primary',action:'authorize-claude',data:'data-allow="yes"'})}
+      ${btn('Cancel',{action:'authorize-claude'})}</div>
+    </div></div><div class="auth-art" aria-hidden="true">${orbitArt()}</div></div>`;
+}
+
+export function claudePanel(data, zone, team = false) {
+  return `<section class="panel stack claude-connect">
+    <div class="section-head">${sectionLabel('Connect Claude','network')}
+      <a class="button" href="https://claude.ai/customize/connectors" target="_blank" rel="noopener noreferrer">Open Claude ${icon('arrow')}</a></div>
+    <div class="connector-url"><code>${h(data.endpoint)}</code>${btn('Copy connector URL',{action:'copy-connector',kind:'primary',glyph:'copy'})}</div>
+    <ol class="connector-steps">
+      <li>In Claude, choose <strong>+ Add → Add custom connector</strong>. Paste this URL and continue.</li>
+      <li>Name it <strong>Branded Tools</strong>. Choose <strong>OAuth</strong> and <strong>Automatic registration (DCR)</strong>.</li>
+      <li>Choose <strong>Add</strong>, then connect. Sign in to Branded Tools and select <strong>Allow access</strong>.</li>
+    </ol>
+    <p class="muted">Claude uses your permissions and stays connected until revoked. Password resets and account deactivation disconnect it.</p>
+    <div><h3>${team ? 'Team connections' : 'My connections'}</h3>
+      ${data.connections.length ? data.connections.map(row => `<div class="admin-row">
+        <div><strong>${h(row.label)}</strong>${team ? ' · ' + h(row.name) : ''} · ${row.method === 'key' ? 'Personal key' : 'OAuth'}</div>
+        <span class="muted">${row.scope.includes('pipeline:write') ? 'Read and write' : 'Read only'} · ${row.expires_at ? 'Expires ' + h(timeLabel(row.expires_at,zone)) : 'Until revoked'} · ${row.last_used_at ? 'Last used ' + h(timeLabel(row.last_used_at,zone)) : 'Awaiting first use'}</span>
+        <div>${btn('Disconnect',{kind:'danger',action:'disconnect-claude',data:'data-id="'+h(row.id)+'"'})}</div>
+      </div>`).join('') : '<p class="muted">No active connections yet.</p>'}
+    </div>
+    <details><summary class="disclosure">${icon('lock')} Use a personal API key instead</summary>
+      <p class="muted">For a connector using API key and Authorization Bearer. Anyone with the key can read and change your workspace with your permissions until you revoke it. Keep it private.</p>
+      ${subjectForm('personal-key','',field('Key name','label','Claude',{required:true,max:100}) + '<div>' + btn('Create personal key',{type:'submit'}) + '</div>')}
+    </details>
+  </section>`;
+}
+
 function tokenList(rows, context, zone) {
   return rows.length ? rows.map(row => `<div class="admin-row"><strong>${h(row.label)}</strong>
-    <span class="muted">${row.all_clients ? 'All clients' : h(row.client_ids.map(id => context.clients.find(client => client.id === id)?.name ?? 'Client').join(', '))} · ${row.revoked_at ? 'Revoked' : `Expires ${h(formatDate(row.expires_at, zone))}`}</span>
+    <span class="muted">${row.all_clients ? 'All clients' : h(row.client_ids.map(id => context.clients.find(client => client.id === id)?.name ?? 'Client').join(', '))} · ${row.revoked_at ? 'Revoked' : row.expires_at ? `Expires ${h(formatDate(row.expires_at, zone))}` : 'Until revoked'}</span>
     ${!row.revoked_at ? `<div>${btn('Revoke credential', { action: 'revoke-job', kind: 'danger', data: `data-id="${h(row.id)}"` })}</div>` : ''}</div>`).join('') : emptyState('No Claude job credentials.');
 }
 
 export function jobTokenForm(context) {
   return subjectForm('new-job', '', `${field('Credential label', 'label', 'Claude scheduled job', { required: true, max: 100 })}
-    ${field('Expires in days', 'days', 90, { type: 'number', min: 1, required: true })}
+    ${field('Expires in days', 'days', '', { type: 'number', min: 1, placeholder: 'Until revoked', hint: 'Leave blank for continuous access or enter 1–365 days.' })}
     <label class="check"><input type="checkbox" name="all_clients">All clients, including future clients</label>
     ${checkboxes('Or choose specific clients', 'client_ids', context.clients)}<div>${btn('Create credential', { kind: 'primary', type: 'submit' })}</div>`);
 }
@@ -419,8 +459,8 @@ export function adminPage(tab, data, context, query, zone, preview, workspaceSet
   else if (tab === 'operations') content = workspaceSettings;
   else if (tab === 'import') content = `<div class="stack"><section class="panel stack"><div><h2>Seed existing records</h2><p class="muted">Preview a version 1 JSON export, review its counts, then apply it.</p></div>
     ${subjectForm('preview-import', '', `<label class="field"><span>JSON export</span><input type="file" name="file" accept=".json,application/json" required></label><div>${btn('Preview import', { kind: 'primary', type: 'submit', glyph: 'upload' })}</div>`)}</section>${importPreview(preview)}</div>`;
-  else if (tab === 'mcp') content = `<div class="stack"><section class="panel stack"><div class="section-head">${sectionLabel('Claude job credentials', 'lock')}${btn('Create credential', { action: 'new-job', kind: 'primary', glyph: 'plus' })}</div>
-    <p class="muted wrap">Endpoint · <code>${h(location.origin)}/mcp</code></p></section><div class="panel flush">${tokenList(data.items, context, zone)}</div></div>`;
+  else if (tab === 'mcp') content = `<div class="stack">${claudePanel(data,zone,true)}<section class="panel stack"><div class="section-head">${sectionLabel('Claude job credentials', 'lock')}${btn('Create credential', { action: 'new-job', kind: 'primary', glyph: 'plus' })}</div>
+    <p class="muted">For scheduled jobs limited to specific clients. Use the connector above for full workspace access.</p></section><div class="panel flush">${tokenList(data.items, context, zone)}</div></div>`;
   else content = `<div class="stack"><div class="section-head">${sectionLabel('Team accounts', 'team')}${btn('Invite people', { action: 'invite-account', glyph: 'plus', kind: 'primary', data: `data-email-ready="${data.email_ready ? 1 : 0}"` })}</div>${accountList(data.items, data.email_ready)}</div>`;
   return `${heading('Settings', 'Manage your team, workspace access and email delivery.', '', { art: 'workspace-controls' })}${nav}${content}`;
 }

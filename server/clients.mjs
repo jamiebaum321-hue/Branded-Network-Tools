@@ -6,7 +6,7 @@ import { emit } from './events.mjs';
 import { primaryEngagement } from './client-links.mjs';
 import { provisionClient, insertDeal, workspaceAccounts, companyId, applyIntakeBilling } from './engagements.mjs';
 
-const clientFields = { name: str(180), owner_id: str(80), member_ids: list(str(80), 500) };
+export const clientFields = { name: str(180), owner_id: str(80), member_ids: list(str(80), 500) };
 const submissionFields = 's.id,s.client_id,s.version,s.form_version,s.submitted_at,s.source_ref';
 
 export function listClients(store, actor, { q, limit = 50, offset = 0 } = {}) {
@@ -169,7 +169,7 @@ export function revokeFormLinks(store, actor, clientId) {
 const intakeFields = sections.flatMap(section => section.fields);
 const fieldSchema = field => field.rows ? list(object(Object.fromEntries(field.rows.map(child => [child.key, fieldSchema(child)])), []), 40)
   : field.type === 'number' ? int(0, 10000000) : str(field.max ?? 500, 0);
-const intakeSchema = object(Object.fromEntries(intakeFields.map(field => [field.key, fieldSchema(field)])), []);
+export const intakeSchema = object(Object.fromEntries(intakeFields.map(field => [field.key, fieldSchema(field)])), []);
 
 function validLink(value) {
   if (!/^[0-9a-f-]{36}\.[a-zA-Z0-9_-]{43}$/.test(value)) throw new AppError(404, 'Form link not found.');

@@ -47,6 +47,8 @@ npm run admin:create -- "First Admin" admin@example.com
 npm start
 ```
 
+Connect [Claude](docs/MCP.md) from **My profile** or **Settings → MCP access**. The custom connector signs in with a Branded account and renews automatically until revoked. Existing job keys stay scoped to approved clients.
+
 Admins manage accounts, clients, job access and the audit log. Members work in their assigned clients. Staff activity records the named user. The audit log also records account changes, sign-ins, card and lead actions, intake views and exports, imports, and MCP activity. Claude job writes carry the `claude` actor and its credential ID.
 
 Run `npm run db:backup -- /path/to/new-backup.sqlite` for an online SQLite backup. Schedule protected, off-host backups and test restoration on a separate volume. Retain the configured `LINK_SECRET` for existing intake links. For restore, stop the app and restore the backup as the configured database on a clean volume before starting it. This deployment model uses one writable Node instance with persistent local storage.

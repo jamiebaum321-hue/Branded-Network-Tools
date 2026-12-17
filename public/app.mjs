@@ -8,7 +8,7 @@ import { mapActions } from './map-actions.mjs';
 import { clientActions } from './client-actions.mjs';
 import { btn, emptyState, h, heading, icon, link, pathId, shell, stages } from './ui.mjs';
 import { brandedEmail, brandedText } from './email-brand.mjs';
-import { activityItems, adminPage, alertRows, auditRows, boardCard, cardPage, clientForm,
+import { activityItems, adminPage, claudePanel, consentPage, alertRows, auditRows, boardCard, cardPage, clientForm,
   clientRows, clientsPage, createCardForm, forgotPasswordPage, intakePage, inviteForm, jobTokenForm, setupPage, signInPage,
   submissionPage, submissionRows, suggestionPage, suggestionRows, suggestionsPage } from './views.mjs';
 
@@ -135,7 +135,8 @@ function show(html, focus, hash, tutorial) {
   const guide = tutorial || main.querySelector('[data-tutorial-page]')?.dataset.tutorialPage
     || guideFor(location.pathname, queryHere(), Boolean(user));
   const publicPage = /^\/(?:setup|onboard|inquire)\//.test(location.pathname) || location.pathname === '/forgot-password';
-  tutorials.visit(guide, publicPage ? null : user);
+  // Keep the OAuth handoff focused on sign-in and the actual permission request.
+  tutorials.visit(location.pathname === '/oauth/authorize' ? null : guide, publicPage ? null : user);
   if (hash) {
     let target;
     try { target = document.getElementById(decodeURIComponent(hash.slice(1))); } catch { /* invalid anchor */ }
@@ -181,7 +182,7 @@ async function render({ focus = false } = {}) {
   const path = location.pathname;
   const query = queryHere();
   const hash = location.hash;
-  const publicRoute = path === '/forgot-password' || path.startsWith('/setup/') || path.startsWith('/onboard/') || path.startsWith('/inquire/');
+  const publicRoute = path === '/oauth/authorize' || path === '/forgot-password' || path.startsWith('/setup/') || path.startsWith('/onboard/') || path.startsWith('/inquire/');
   chrome.innerHTML = publicRoute ? '' : shell(user, path, zone);
   main.setAttribute('aria-busy', 'true');
   // Keep the current page on screen while the next one loads, so switching pages doesn't flash blank.
@@ -204,6 +205,7 @@ async function render({ focus = false } = {}) {
     } else if (path.startsWith('/inquire/')) {
       html=await workspace.page(path,query);
     } else if (!user) html = signInPage(demo);
+    else if (path === '/oauth/authorize') html = consentPage(await api('/api/claude/authorize' + location.search),user);
     else if (path==='/' || path==='/signin') {navigate('/work',{replace:true});return;}
     else if (path==='/operations') {navigate('/admin?tab=operations',{replace:true});return;}
     else if (path==='/work'||path.startsWith('/work/')) {
@@ -211,6 +213,7 @@ async function render({ focus = false } = {}) {
     } else if (path==='/today') {navigate('/work',{replace:true});return;}
     else if (path==='/profile' || path==='/projects') {
       html=await solutions.page(path,query);
+      if (path==='/profile') html+=claudePanel(await api('/api/claude/connections'),zone);
     } else if (path==='/pipeline' || path==='/pipeline/metrics') {
       const client=query.get('client_id');
       navigate(client?'/clients/'+pathId(client)+'?tab=map':'/clients',{replace:true});return;
@@ -395,8 +398,14 @@ const forms = {
     notify('Account saved.');
     await render();
   },
+  async 'personal-key'(form, data) {
+    if (!confirm('Create a key with your full Branded Tools permissions until revoked?')) return;
+    const result = await api('/api/claude/personal-key', 'POST', { label: data.get('label'), confirm: true });
+    revealValue('Personal API key', result.token, 'Copy this key now. Paste it only into the connector’s API key field. You cannot view it again.');
+    await render();
+  },
   async 'new-job'(form, data) {
-    const result = await api('/api/admin/job-tokens', 'POST', { label: data.get('label'), days: Number(data.get('days')),
+    const result = await api('/api/admin/job-tokens', 'POST', { label: data.get('label'), ...(data.get('days') ? { days: Number(data.get('days')) } : { persistent: true }),
       all_clients: data.has('all_clients'), client_ids: data.getAll('client_ids') });
     await render();
     revealValue('Claude job credential', result.token, 'Copy this value into the team job’s secret store. This is the only time it’s displayed.');
@@ -535,6 +544,17 @@ function changeRepeater(button, remove) {
 }
 
 const actions = {
+  'copy-connector': button => clipboard(button.closest('.connector-url').querySelector('code').textContent, 'Connector URL copied.'),
+  'authorize-claude': async button => {
+    const result = await api('/api/claude/authorize','POST',{ query: location.search, user_id: user.id, approved: button.dataset.allow === 'yes' });
+    location.replace(result.redirect);
+  },
+  'disconnect-claude': async button => {
+    if (!confirm('Disconnect this Claude connection now?')) return;
+    await api('/api/claude/connections/' + pathId(button.dataset.id) + '/revoke','POST');
+    notify('Claude disconnected.');
+    await render();
+  },
   reload: () => render({ focus:true }),
   alerts: showAlerts,
   'mark-alerts': async button => { await api('/api/alerts/seen', 'POST', { ids: button.dataset.ids.split(',') }); await showAlerts(); },

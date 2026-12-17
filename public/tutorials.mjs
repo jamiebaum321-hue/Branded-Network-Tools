@@ -67,6 +67,12 @@ export function createTutorials(api) {
   }
 
   function visit(id, user) {
+    if (!id) {
+      close();
+      guideId = null;
+      root.hidden = true;
+      return;
+    }
     const who = user?.id || 'visitor';
     const key = 'branded-tutorial-v1/' + who + '/' + id;
     const onAccount = Boolean(user?.tutorials_seen?.includes(id));

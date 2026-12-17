@@ -227,7 +227,7 @@ export function saveConnection(s,a,input) {
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(client_id,node_key) DO UPDATE SET
       category=excluded.category,health=excluded.health,stage=excluded.stage,next_action=excluded.next_action,due=excluded.due,removed_at=NULL,
       owner_id=excluded.owner_id,notes=excluded.notes,version=excluded.version,title=excluded.title,email=excluded.email,origin=excluded.origin,contact_name=excluded.contact_name`,
-      d.client_id,key,d.company,d.person,d.category,d.health,d.stage,d.next_action || '',d.due || '',d.owner_id || null,d.notes || '',next,iso(),d.title??old?.title??'',d.email??old?.email??'',d.origin??old?.origin??'',d.contact_name??old?.contact_name??'');
+      d.client_id,key,d.company,d.person,d.category,d.health,d.stage,d.next_action ?? old?.next_action ?? '',d.due ?? old?.due ?? '',(d.owner_id ?? old?.owner_id) || null,d.notes ?? old?.notes ?? '',next,iso(),d.title??old?.title??'',d.email??old?.email??'',d.origin??old?.origin??'',d.contact_name??old?.contact_name??'');
     audit(s,a,'connection.saved','connection',key,d.client_id,{company:d.company,person:d.contact_name??d.person,health:d.health,stage:d.stage,next_action:d.next_action||''});
     return {key,version:next};
   });
@@ -317,7 +317,8 @@ export function savePerson(s,a,input) {
     s.run(`INSERT INTO client_people VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(client_id,person_key) DO UPDATE SET
       first_name=excluded.first_name,last_name=excluded.last_name,email=excluded.email,phone=excluded.phone,title=excluded.title,
       department=excluded.department,notes=excluded.notes,version=excluded.version`,
-      d.client_id,key,d.first_name,d.last_name,d.email || '',d.phone || '', d.title || '',d.department || 'Other',d.notes || '',d.version+1);
+      d.client_id,key,d.first_name,d.last_name,d.email ?? existing?.email ?? '',d.phone ?? existing?.phone ?? '',d.title ?? existing?.title ?? '',
+      (d.department ?? existing?.department) || 'Other',d.notes ?? existing?.notes ?? '',d.version+1);
     audit(s,a,'client.contact_saved','client_person',key,d.client_id);
     return {key,version:d.version+1};
   });

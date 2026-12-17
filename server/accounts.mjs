@@ -122,6 +122,7 @@ export function changeAccount(store, actor, userId, input) {
     store.run('UPDATE users SET name=?,role=?,enabled=?,oauth_subject=?,onboarding_alerts=?,profile_version=profile_version+1 WHERE id=?',
       data.name ?? user.name, role, enabled, subject, alerts, userId);
     if (!enabled) {
+      revokeConnections(store, userId);
       store.run('DELETE FROM sessions WHERE user_id=?', userId);
       store.run('DELETE FROM setup_tokens WHERE user_id=?', userId);
     }
@@ -180,6 +181,11 @@ function issueSession(store, user) {
   return { value, maxAge: sessionMs / 1000, user: principal(user) };
 }
 
+function revokeConnections(store, userId) {
+  store.run('DELETE FROM claude_codes WHERE user_id=?', userId);
+  store.run('UPDATE claude_connections SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL', iso(), userId);
+}
+
 export async function finishSetup(store, value, password, ip) {
   rateLimit(store, `setup:${ip}`, 30, 15 * 60 * 1000);
   validSetup(store, value);
@@ -188,6 +194,7 @@ export async function finishSetup(store, value, password, ip) {
     const user = validSetup(store, value);
     store.run('UPDATE users SET password_hash=? WHERE id=?', hash, user.id);
     store.run('DELETE FROM setup_tokens WHERE user_id=?', user.id);
+    revokeConnections(store, user.id);
     store.run('DELETE FROM sessions WHERE user_id=?', user.id);
     audit(store, principal(user), 'account.password_set', 'user', user.id);
     return issueSession(store, user);
@@ -247,6 +254,7 @@ export async function changePassword(s,a,session,input,ip) {
   const next=await hashPassword(d.password);
   return s.tx(()=>{
     if (!s.run('UPDATE users SET password_hash=? WHERE id=? AND enabled=1 AND password_hash=?',next,a.id,old).changes) throw new AppError(409,'Sign in again before changing your password.');
+    revokeConnections(s, a.id);
     s.run('DELETE FROM sessions WHERE user_id=? AND token_hash<>?',a.id,digest(session));
     s.run('DELETE FROM setup_tokens WHERE user_id=?',a.id);
     audit(s,a,'profile.password_changed','user',a.id);
@@ -263,7 +271,9 @@ export function listJobTokens(store, actor) {
 
 export function createJobToken(store, actor, input) {
   requireAdmin(actor);
-  const data = validate(object({ label: str(100), all_clients: bool, client_ids: list(str(80), 500), days: int(1, 365) }), input);
+  const data = validate(object({ label: str(100), all_clients: bool, client_ids: list(str(80), 500), days: int(1, 365),
+    persistent: bool }, ['label','all_clients','client_ids']), input);
+  if (Boolean(data.days) === Boolean(data.persistent)) throw new AppError(400,'Choose an expiration or Until revoked.');
   const clients = [...new Set(data.client_ids)];
   if (!data.all_clients && !clients.length) throw new AppError(400, 'Choose at least one client or All clients.');
   if (data.all_clients && clients.length) throw new AppError(400, 'Choose either All clients or specific clients.');
@@ -271,12 +281,12 @@ export function createJobToken(store, actor, input) {
     clients.forEach(clientId => clientFor(store, actor, clientId));
     const value = `bnt_${token()}`;
     const tokenId = id();
-    const expiresAt = Date.now() + data.days * 86400000;
+    const expiresAt = data.persistent ? 0 : Date.now() + data.days * 86400000;
     store.run(`INSERT INTO mcp_tokens(id,token_hash,label,all_clients,created_by,created_at,expires_at)
       VALUES(?,?,?,?,?,?,?)`, tokenId, digest(value), data.label, Number(data.all_clients), actor.id, iso(), expiresAt);
     clients.forEach(clientId => store.run('INSERT INTO mcp_clients VALUES(?,?)', tokenId, clientId));
     audit(store, actor, 'mcp.token_issued', 'mcp_token', tokenId, null, { all_clients: data.all_clients, client_count: clients.length });
-    return { id: tokenId, token: value, expires_at: new Date(expiresAt).toISOString() };
+    return { id: tokenId, token: value, expires_at: expiresAt ? new Date(expiresAt).toISOString() : null };
   });
 }
 
@@ -292,7 +302,7 @@ export function revokeJobToken(store, actor, tokenId) {
 
 export function jobActor(store, value) {
   if (!/^bnt_[a-zA-Z0-9_-]{43}$/.test(value)) return null;
-  const row = store.get('SELECT id,label,all_clients FROM mcp_tokens WHERE token_hash=? AND expires_at>? AND revoked_at IS NULL', digest(value), Date.now());
+  const row = store.get('SELECT id,label,all_clients FROM mcp_tokens WHERE token_hash=? AND (expires_at=0 OR expires_at>?) AND revoked_at IS NULL', digest(value), Date.now());
   return row ? { kind: 'claude', id: row.id, name: 'claude', label: row.label, all_clients: row.all_clients } : null;
 }
 
@@ -317,6 +327,8 @@ export function auditPage(store, actor, { after, action, user_id }) {
 export function cleanExpired(store) {
   const now = Date.now();
   store.tx(() => {
+    store.run('DELETE FROM claude_codes WHERE expires_at<=?', now);
+    store.run('DELETE FROM claude_used_refresh WHERE connection_id IN (SELECT id FROM claude_connections WHERE revoked_at IS NOT NULL)');
     store.run('DELETE FROM sessions WHERE expires_at<=?', now);
     store.run('DELETE FROM staged_uploads WHERE expires_at<=?', new Date(now).toISOString());
     store.run('DELETE FROM setup_tokens WHERE expires_at<=?', now);

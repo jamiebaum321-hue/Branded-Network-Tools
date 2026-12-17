@@ -73,7 +73,7 @@ export function projectGrid(s, a, month, clientId, week = '', includeProspects =
 }
 
 export function clientProjectCatalog(s,actor,input,config) {
-  const month=projectMonth(input.month), today=todayKey(config.timeZone);
+  const today=todayKey(config.timeZone), month=projectMonth(input.month || (input.week || today).slice(0,7));
   const week=projectWeek(input.week || (today.startsWith(month)?today:month+'-01'));
   const project=projectGrid(s,actor,month,input.client_id,week)[0];
   const stages=s.all(`SELECT p.id project_id,p.name project_name,t.id,t.name,t.cadence,t.phase
@@ -124,7 +124,7 @@ export function saveStep(s,a,input) {
       throw new AppError(409,'Recorded activity has completed this milestone.');
     s.run(`INSERT INTO project_steps VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(client_id,step,period) DO UPDATE SET
       status=excluded.status,owner_id=excluded.owner_id,due=excluded.due,notes=excluded.notes,updated_at=excluded.updated_at,version=excluded.version`,
-      d.client_id,d.step,period,d.status,d.owner_id || null,d.due || '',d.notes || '',iso(),d.version+1);
+      d.client_id,d.step,period,d.status,(d.owner_id ?? old?.owner_id) || null,d.due ?? old?.due ?? '',d.notes ?? old?.notes ?? '',iso(),d.version+1);
     audit(s,a,'project.milestone_updated','project',d.client_id,d.client_id,{step:d.step,period,status:d.status});
     return {version:d.version+1};
   });

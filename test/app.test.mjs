@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { request as httpRequest } from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import pg from 'pg';
 import { uploadPartBytes } from '../public/solution-model.mjs';
 import { mkdtempSync, rmSync, rmdirSync } from 'node:fs';
@@ -817,7 +817,7 @@ test('persistent store keeps accounts across restarts and only runs migrations o
     const reopened = openStore(file);
     try {
       assert.equal(reopened.get('SELECT email FROM users').email, adminEmail);
-      assert.equal(reopened.get('PRAGMA user_version').user_version, 9);
+      assert.equal(reopened.get('PRAGMA user_version').user_version, 10);
     } finally { reopened.db.close(); }
   } finally {
     for (const suffix of ['', '-wal', '-shm']) rmSync(`${file}${suffix}`, { force: true });
@@ -1392,4 +1392,160 @@ test('hand-picked project boards keep their own list when a client leaves Won an
   assert(!await onBoard(other),'never added to a board they were not on');
   assert(!await onBoard(removedWhileOut),'removed on purpose while out of Won stays removed');
   assert(!await onBoard(removedWhileWon),'removed on purpose while Won stays removed');
+});
+
+async function claudeGrant(f, scope = 'pipeline:read pipeline:write offline_access', as = f.admin) {
+  const redirect_uri = 'https://claude.ai/api/mcp/auth_callback', resource = new URL('/mcp', f.config.origin).href;
+  const { result: { client_id } } = await f.check('/oauth/register', { method: 'POST',
+    body: { client_name: 'Claude', token_endpoint_auth_method: 'none', redirect_uris: [redirect_uri] } }, 201);
+  const code_verifier = randomUUID() + randomUUID();
+  const query = '?' + new URLSearchParams({ client_id, resource, response_type:'code', scope, state:'example+state',
+    code_challenge_method:'S256', code_challenge: createHash('sha256').update(code_verifier).digest('base64url'), redirect_uri });
+  const { id: user_id } = await as('/api/profile');
+  const decision = approved => as('/api/claude/authorize', { query, approved, user_id });
+  assert.equal((await as('/api/claude/authorize' + query)).host, 'claude.ai');
+  assert.equal(new URL((await decision(false)).redirect).searchParams.get('error'), 'access_denied');
+  const callback = new URL((await decision(true)).redirect);
+  assert.equal(callback.searchParams.get('state'), 'example+state');
+  const exchange = async (params, status = 200) => {
+    const res = await fetch(new URL('/oauth/token',f.config.origin), { method:'POST', body:new URLSearchParams({client_id,resource,...params}) });
+    const data = await res.json();
+    assert.equal(res.status, status, data.error);
+    return data;
+  };
+  const request = { grant_type:'authorization_code', code:callback.searchParams.get('code'), code_verifier, redirect_uri };
+  assert.equal((await exchange({...request,code_verifier:'x'.repeat(50)},400)).error, 'invalid_grant');
+  assert.equal((await exchange({...request,resource:'https://wrong.example/mcp'},400)).error, 'invalid_target');
+  const tokens = await exchange(request);
+  assert.equal((await exchange(request,400)).error, 'invalid_grant');
+  return { ...tokens, client_id, refresh:(refresh_token,status) => exchange({grant_type:'refresh_token',refresh_token},status) };
+}
+
+test('Claude discovery, approval, PKCE, durable sign-in, safe retry and immediate revocation', async t => {
+  const f = await fixture(t);
+  const challenge = await f.request('/mcp',{method:'POST',body:{}});
+  assert.equal(challenge.status,401);
+  assert.match(challenge.headers.get('www-authenticate'),/oauth-protected-resource\/mcp.*pipeline:read pipeline:write offline_access/);
+  const { result: meta } = await f.check('/.well-known/oauth-protected-resource/mcp');
+  assert.deepEqual(meta.authorization_servers,[f.config.origin.origin]);
+  const { result: issuer } = await f.check('/.well-known/oauth-authorization-server');
+  assert(issuer.scopes_supported.includes('offline_access'));
+  assert.deepEqual(meta.scopes_supported,issuer.scopes_supported);
+  await f.check('/oauth/register',{method:'POST',body:{redirect_uris:['https://claude.ai.evil.test/api/mcp/auth_callback']}},400);
+  await f.check('/api/claude/authorize',{method:'POST',body:{}},401);
+  const grant = await claudeGrant(f,challenge.headers.get('www-authenticate').match(/scope="([^"]+)"/)[1]);
+  assert.equal(grant.expires_in,3600);
+  assert.equal((await f.call(grant.access_token,'get_connection_status',{})).until_revoked,true);
+  const [{id}] = (await f.admin('/api/claude/connections')).connections;
+  const row=f.store.get('SELECT * FROM claude_connections WHERE id=?',id);
+  assert(!JSON.stringify(row).includes(grant.access_token));
+  assert(!JSON.stringify(row).includes(grant.refresh_token));
+  f.store.run('UPDATE claude_connections SET access_expires=0 WHERE id=?',id);
+  await f.rpc(grant.access_token,'ping',{},401);
+  const next=await grant.refresh(grant.refresh_token);
+  assert.notEqual(grant.refresh_token,next.refresh_token);
+  assert.equal((await grant.refresh(grant.refresh_token)).access_token,next.access_token);
+  await f.rpc(next.access_token,'ping');
+  await f.admin('/api/claude/connections/'+id+'/revoke',{});
+  await f.rpc(next.access_token,'ping',{},401);
+  await grant.refresh(next.refresh_token,400);
+  const reader=await claudeGrant(f,'pipeline:read offline_access');
+  assert((await f.rpc(reader.access_token,'tools/list')).tools.every(item=>item.annotations.readOnlyHint));
+  assert.equal((await f.rpc(reader.access_token,'tools/call',{name:'create_client',arguments:{name:'Forbidden'}})).code,-32602);
+  await f.admin('/api/session/logout',{});
+  const renewed=await reader.refresh(reader.refresh_token);
+  await f.rpc(renewed.access_token,'ping');
+  f.store.run('UPDATE claude_used_refresh SET used_at=0');
+  await reader.refresh(reader.refresh_token,400);
+  await f.rpc(renewed.access_token,'ping',{},401);
+});
+
+test('Claude full workspace manages sales, notes, card activity, files, projects, stages, accounts and restores clients', async t => {
+  const f=await fixture(t), grant=await claudeGrant(f), token=grant.access_token;
+  const tools=(await f.rpc(token,'tools/list')).tools;
+  assert(tools.length>=95);
+  for(const name of ['update_engagement','get_client_timeline','review_card_draft','send_intake_email','get_operations',
+    'update_project','update_guest_pitch','upload_engagement_file','set_team_workspaces','log_reply','list_team']) assert(tools.some(x=>x.name===name),name);
+  assert(!tools.some(x=>/password|create_key|issue_token/.test(x.name)));
+  assert(tools.find(x=>x.name==='send_intake_email').annotations.openWorldHint);
+  const call=async(name,args={})=>{
+    const response=await f.rpc(token,'tools/call',{name,arguments:args});
+    assert(!response.isError && response.structuredContent, name+' '+JSON.stringify(response).slice(0,300));
+    return response.structuredContent;
+  };
+  for(const name of ['get_connection_status','get_profile','get_today','get_alerts','get_metrics','get_operations','list_team','get_audit_log','list_work_due','list_projects','list_mcp_connections']) await call(name);
+  const c=(await call('create_client',{name:'Slate'})).client, client_id=c.id;
+  const deal=await call('create_engagement',{client_id,line:'solutions',request_id:'slate-1'}),engagement_id=deal.id;
+  await call('update_engagement',{engagement_id,version:1,stage:'signed',details:{deal_value:270000,pipeline_note:'Slate renewal in June'}});
+  assert((await call('get_workspace',{line:'solutions'})).deals.some(e=>e.id===deal.id&&e.stage==='signed'));
+  assert.equal((await call('get_client',{client_id})).client.name,'Slate');
+  const {id:note_id}=await call('save_client_note',{client_id,body:'Lunch in May',source_key:'slate-1'});
+  await call('edit_client_note',{client_id,note_id,previous_body:'Lunch in May',body:'Lunch in June'});
+  assert.equal((await f.call(token,'edit_client_note',{client_id,note_id,previous_body:'Lunch in May',body:'Overwrite'})).status,409);
+  const {card}=await call('create_pipeline_card',{client_id,company:'Example Co'});
+  await call('record_card_activity',{card_id:card.id,kind:'note',body:'June partners'});
+  await call('get_card_detail',{card_id:card.id});
+  assert((await call('get_client_timeline',{client_id})).items.length);
+  await call('get_client_project',{client_id});
+  await call('get_project_brief',{client_id});
+  const {id:project_id}=await call('create_project',{name:'Launch',cadence:'once',stages:['Review'],clients:[client_id]});
+  const step=(await call('get_project',{project_id})).projects[0].stages[0].id;
+  await call('update_project_milestone',{client_id,step,status:'working',version:0,notes:'June launch'});
+  await call('update_project_milestone',{client_id,step,status:'done',version:1});
+  const found=await call('search_notes',{client_id,q:'JUNE'});
+  assert.deepEqual(found.items.map(x=>x.source).sort(),['card','client','milestone','pipeline']);
+  const file=await call('upload_engagement_file',{engagement_id,name:'memo.txt',purpose:'asset',data:Buffer.from('Approved').toString('base64')});
+  assert.equal(Buffer.from((await call('get_client_asset',{file_id:file.id})).data,'base64').toString(),'Approved');
+  const weekly=await call('get_weekly_update',{client_id});
+  assert(!weekly.pdf_url.includes('undefined'));
+  assert.match((await call('create_intake_link',{client_id})).url,/\/onboard\//);
+  await call('revoke_intake_links',{client_id});
+  await call('add_sales_stage',{name:'Review'});
+  await call('delete_client',{client_id,confirm:'DELETE'});
+  assert.equal((await call('search_notes')).items.length,0);
+  await call('restore_client',{client_id});
+  assert.equal((await call('search_notes',{client_id})).items.length,4);
+  const intake={client_id,previous_version:0,answers:{company:'Slate',contact_name:'Avery',contact_email:'avery@example.test',
+    priority_targets:[{company:'Bay Group',notes:'Focus on the Atlantic coast'}]}};
+  assert.equal((await call('record_onboarding_submission',intake)).version,1);
+  assert.equal((await f.call(token,'record_onboarding_submission',intake)).status,409);
+  assert.equal((await call('search_notes',{q:'Atlantic'})).items[0].source,'intake');
+  f.config.mail={tenant:'test',app:'test',secret:'test',sender:'staff@example.test'};
+  const invite=await call('invite_team_member',{name:'Staff',email:'staff@example.test',role:'member',workspaces:['solutions']});
+  assert(!invite.setup && !JSON.stringify(invite).includes('/setup/'));
+  assert.equal(invite.delivery,'queued');
+  assert(f.store.get("SELECT 1 FROM audit_log WHERE action='mcp.write' AND actor_id=? AND details LIKE '%Claude%'",f.owner.user.id));
+});
+
+test('Claude personal keys and scoped jobs respect current permissions, note pagination and revocation', async t => {
+  const f=await fixture(t), {setup}=await f.admin('/api/admin/accounts',{name:'Team',email:'member@example.test',role:'member'});
+  const member=await f.activate(setup.path), as=f.as(member.cookie), user_id=member.user.id;
+  const allowed=await f.addClient('Shared',{member_ids:[user_id]}), other=await f.addClient('Private');
+  const {token}=await as('/api/claude/personal-key',{label:'Member personal key',confirm:true});
+  assert(!(await f.rpc(token,'tools/list')).tools.some(x=>x.name==='list_team'));
+  assert.equal((await f.rpc(token,'tools/call',{name:'list_team'})).code,-32602);
+  assert.equal((await f.call(token,'get_client',{client_id:other.id})).status,404);
+  assert.equal((await f.call(token,'get_client',{client_id:'../admin/accounts'})).status,400);
+  assert.equal((await f.call(token,'save_client_note',{client_id:other.id,source_key:'bad',body:'Oops'})).status,404);
+  await f.admin('/api/clients/'+other.id+'/notes',{source_key:'hidden',body:'Team only'});
+  const job=await f.admin('/api/admin/job-tokens',{label:'Daily',persistent:true,all_clients:false,client_ids:[allowed.id]});
+  assert.equal(job.expires_at,null);
+  assert.equal((await f.rpc(job.token,'tools/call',{name:'update_engagement'})).code,-32602);
+  for(let i=0;i<8;i++) await f.call(token,'save_client_note',{client_id:allowed.id,source_key:'source-'+i,body:'a'.repeat(7000)});
+  let json='', offset=0;
+  do {
+    const page=await f.call(token,'search_notes',{result_offset:offset});
+    json+=page.json_chunk;
+    offset=page.next_result_offset;
+  } while (offset);
+  assert.equal(JSON.parse(json).items.length,8);
+  assert.equal((await f.call(job.token,'search_notes',{q:'Team only'})).items.length,0);
+  await f.admin('/api/admin/job-tokens/'+job.id+'/revoke',{});
+  await f.rpc(job.token,'ping',{},401);
+  await f.admin('/api/admin/accounts/'+user_id+'/workspaces',{workspaces:[]},'PUT');
+  assert.equal((await f.call(token,'search_notes')).items.length,0);
+  await f.admin('/api/admin/accounts/'+user_id,{enabled:false},'PATCH');
+  await f.rpc(token,'ping',{},401);
+  await f.admin('/api/admin/accounts/'+user_id,{enabled:true},'PATCH');
+  await f.rpc(token,'ping',{},401);
 });
