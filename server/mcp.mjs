@@ -10,7 +10,7 @@ import { addItem, addTargets, deals, engagement, itemSchema, lineSchema, targets
 import { dealDetail, reportEvidence, research, draftReportSchema, saveReportDraft } from './delivery.mjs';
 import { authorizedFile } from './files.mjs';
 import { pitches } from './inquiries.mjs';
-import { connectedActor } from './claude-oauth.mjs';
+import { connectedActor, scopes } from './claude-oauth.mjs';
 import { workspaceTools } from './mcp-workspace.mjs';
 import { tiers } from '../public/business-lines.mjs';
 
@@ -110,12 +110,12 @@ const catalog = {
 
 export function metadata(config) {
   return { resource: new URL('/mcp', config.origin).href, authorization_servers: [...new Set([config.origin.origin, config.oauth?.issuer].filter(Boolean))],
-    scopes_supported: ['pipeline:read','pipeline:write'], bearer_methods_supported: ['header'], resource_name: 'Branded Network Tools' };
+    scopes_supported: scopes, bearer_methods_supported: ['header'], resource_name: 'Branded Network Tools' };
 }
 
 function challenge(res, config, insufficient = false, invalid = false) {
   let value = 'Bearer realm="Branded Network Tools"';
-  value += `, resource_metadata="${new URL('/.well-known/oauth-protected-resource/mcp', config.origin).href}", scope="pipeline:read pipeline:write"`;
+  value += `, resource_metadata="${new URL('/.well-known/oauth-protected-resource/mcp', config.origin).href}", scope="${scopes.join(' ')}"`;
   if (invalid && !insufficient) value += ', error="invalid_token"';
   if (insufficient) value += ', error="insufficient_scope"';
   return json(res, insufficient ? 403 : 401, { error: insufficient ? 'MCP access is not assigned.' : 'MCP authentication required.' },

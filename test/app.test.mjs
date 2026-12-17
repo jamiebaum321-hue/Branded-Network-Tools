@@ -1425,14 +1425,15 @@ test('Claude discovery, approval, PKCE, durable sign-in, safe retry and immediat
   const f = await fixture(t);
   const challenge = await f.request('/mcp',{method:'POST',body:{}});
   assert.equal(challenge.status,401);
-  assert.match(challenge.headers.get('www-authenticate'),/oauth-protected-resource\/mcp.*pipeline:read pipeline:write/);
+  assert.match(challenge.headers.get('www-authenticate'),/oauth-protected-resource\/mcp.*pipeline:read pipeline:write offline_access/);
   const { result: meta } = await f.check('/.well-known/oauth-protected-resource/mcp');
   assert.deepEqual(meta.authorization_servers,[f.config.origin.origin]);
   const { result: issuer } = await f.check('/.well-known/oauth-authorization-server');
   assert(issuer.scopes_supported.includes('offline_access'));
+  assert.deepEqual(meta.scopes_supported,issuer.scopes_supported);
   await f.check('/oauth/register',{method:'POST',body:{redirect_uris:['https://claude.ai.evil.test/api/mcp/auth_callback']}},400);
   await f.check('/api/claude/authorize',{method:'POST',body:{}},401);
-  const grant = await claudeGrant(f);
+  const grant = await claudeGrant(f,challenge.headers.get('www-authenticate').match(/scope="([^"]+)"/)[1]);
   assert.equal(grant.expires_in,3600);
   assert.equal((await f.call(grant.access_token,'get_connection_status',{})).until_revoked,true);
   const [{id}] = (await f.admin('/api/claude/connections')).connections;
