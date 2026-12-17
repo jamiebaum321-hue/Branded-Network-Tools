@@ -1,0 +1,48 @@
+/* Settings: clearer rows in Team and Team access, compact Email delivery. Loaded after controls.css. */
+
+/* Only keyboard users get the focus ring on disclosure rows; a mouse click no longer leaves a thick blue box. */
+summary:focus:not(:focus-visible) { outline: none; box-shadow: none; }
+
+/* Team accounts */
+.admin-list > details { padding: 0; border-top: 1px solid #e6ecf1; }
+.admin-list > details:first-child { border-top: 0; }
+.admin-list > details > summary { gap: 12px; min-height: 0; margin: 0; padding: 14px 20px; }
+.admin-list > details[open] { background: #fafbfc; }
+.admin-list > details[open] > summary { background: #f3f7fa; border-bottom: 1px solid #e6ecf1; }
+.admin-list > details > :not(summary) { padding-inline: 20px; }
+.admin-list > details > p:first-of-type { padding-top: 14px; }
+.admin-list > details > form { padding-bottom: 18px; }
+.account-avatar {
+  display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%;
+  background: #e7f0f8; color: #25639d; font: 600 12px Inter, Arial, sans-serif;
+}
+.admin-list .chip { padding: 3px 9px; border-radius: 20px; background: #f1f5f9; color: #536575; font-size: 12px; font-weight: 500; }
+.admin-list .chip.ok { background: #e8f5ee; color: #1f7a4a; }
+.admin-list .chip.wait { background: #fdf3e2; color: #9a6212; }
+.admin-list .chip.off { background: #fdecec; color: #b3261e; }
+
+/* Workspace settings > Team access */
+.ws-detail-grid > .panel:first-child > details { margin: 0; padding: 0; border-top: 1px solid #eef1f4; }
+.ws-detail-grid > .panel:first-child > details:first-of-type { border-top: 0; }
+.ws-detail-grid > .panel:first-child > details > summary { margin: 0; padding: 11px 0; }
+.ws-detail-grid > .panel:first-child > details[open] { margin-inline: -12px; padding-inline: 12px; border-radius: 8px; background: #fafbfc; }
+.ws-detail-grid > .panel:first-child > details[open] > summary { border-bottom: 1px solid #eef1f4; }
+.ws-detail-grid > .panel:first-child > details > :not(summary) { margin: 0; padding: 10px 0 12px; color: #536575; font-size: 14px; }
+
+/* Workspace settings > Email delivery */
+.mail-list { display: grid; }
+.mail-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 10px 0; border-top: 1px solid #eef1f4; }
+.mail-list > .mail-row:first-child { border-top: 0; padding-top: 2px; }
+.mail-row > strong { overflow: hidden; color: #10253d; font-size: 13.5px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.mail-row > small { grid-column: 1; overflow: hidden; color: #6b7a8a; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.mail-row > :is(p, form) { grid-column: 1 / -1; margin-top: 6px; font-size: 13px; }
+.mail-status {
+  grid-row: 1 / 3; grid-column: 2; align-self: center; padding: 3px 9px; border-radius: 20px;
+  background: #f1f5f9; color: #536575; font-size: 11.5px; font-weight: 500; white-space: nowrap;
+}
+.mail-status.ok { background: #e8f5ee; color: #1f7a4a; }
+.mail-status.wait { background: #fdf3e2; color: #9a6212; }
+.mail-status.bad { background: #fdecec; color: #b3261e; }
+details.mail-more { margin-top: 4px; border-top: 1px solid #eef1f4; }
+details.mail-more > summary { padding: 10px 0 0; color: #25639d; font-size: 13px; font-weight: 500; }
+details.mail-more[open] > summary { margin-bottom: 6px; }

@@ -366,7 +366,7 @@ const adminSections = [['accounts', 'Team', 'team'], ['operations','Workspace se
 const roleOptions = [{ id: 'member', name: 'Team member' }, { id: 'admin', name: 'Admin' }];
 
 function accountList(rows, emailReady) {
-  return `<div class="panel flush admin-list">${rows.map(user => `<details><summary><strong>${h(user.name)}</strong><small>${h(user.role === 'admin' ? 'Admin' : 'Member')} · ${user.enabled ? user.has_password ? 'Active' : 'Invited' : 'Disabled'}</small></summary>
+  return `<div class="panel flush admin-list">${rows.map(user => `<details><summary><span class="account-avatar" aria-hidden="true">${h(initials(user.name))}</span><strong>${h(user.name)}</strong><span class="chip">${h(user.role === 'admin' ? 'Admin' : 'Member')}</span>${(([label, tone]) => `<span class="chip ${tone}">${label}</span>`)(user.enabled ? user.has_password ? ['Active', 'ok'] : ['Invited', 'wait'] : ['Disabled', 'off'])}</summary>
     <p class="muted wrap">${h(user.email)}</p>${subjectForm('edit-account', user.id, `${fieldset(`${field('Name', 'name', user.name, { max: 100, required: true })}
     ${select('Role', 'role', roleOptions, user.role)}${select('Status', 'enabled', [{ id: 'true', name: 'Enabled' }, { id: 'false', name: 'Disabled' }], user.enabled ? 'true' : 'false')}
     <details><summary>External OAuth provider</summary>${field('External subject', 'oauth_subject', user.oauth_subject, { max: 300 })}</details>`)}

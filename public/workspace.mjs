@@ -383,12 +383,18 @@ export function operations(data) {
         `<article class="ws-entry"><strong>${h(s.label)}</strong><small>${h(lines[s.line].name)} · ${h(s.owner)} · ${s.active ? 'Active' : 'Disabled'}</small><small>${s.inquiries} inquiries · ${s.in_discussion} in active sales discussions · ${s.signed} signed</small>${s.active ? `<div class="actions">${action('Copy inquiry link', 'ws-source-link', s.id, 'link')}${action('Disable link', 'ws-source-disable', s.id)}</div>` : ''}</article>`
     )
     .join('');
-  const dispatches = data.mail
-    .map(
-      (m) =>
-        `<article class="ws-entry"><strong>${h(m.subject)}</strong><small>${h(m.recipient || 'Waiting for accounting address')} · ${h(mailStatus(m.status))}</small>${m.detail ? `<p>${h(m.detail)}</p>` : ''}${['failed', 'check_delivery'].includes(m.status) ? form('ws-reconcile', select('After checking delivery', 'decision', choices({ confirmed_sent: 'Confirm sent', retry: 'Retry delivery' })) + submit('Record decision'), m.id) : ''}</article>`
-    )
-    .join('');
+  // One line per message with a status chip. Provider IDs move to the hover title; problems keep their detail and form.
+  const mailTone = { accepted: 'ok', queued: 'wait', sending: 'wait', check_delivery: 'bad', failed: 'bad' };
+  const mailRow = (m) => {
+    const problem = ['failed', 'check_delivery'].includes(m.status);
+    return `<article class="mail-row"${m.detail && !problem ? ` title="${h(m.detail)}"` : ''}><strong>${h(m.subject)}</strong><small>${h(m.recipient || 'Waiting for accounting address')}</small><span class="mail-status ${mailTone[m.status] || ''}">${h(mailStatus(m.status))}</span>${
+      problem ? `${m.detail ? `<p>${h(m.detail)}</p>` : ''}${form('ws-reconcile', select('After checking delivery', 'decision', choices({ confirmed_sent: 'Confirm sent', retry: 'Retry delivery' })) + submit('Record decision'), m.id)}` : ''}</article>`;
+  };
+  const shownMail = 5;
+  const dispatches = data.mail.length
+    ? `<div class="mail-list">${data.mail.slice(0, shownMail).map(mailRow).join('')}</div>${
+        data.mail.length > shownMail ? `<details class="mail-more"><summary>Show all ${data.mail.length} messages</summary><div class="mail-list">${data.mail.slice(shownMail).map(mailRow).join('')}</div></details>` : ''}`
+    : '';
   return `<div class="ws-detail-grid">
     ${panel('Team access', userAccess)}${panel('Inbound inquiry links', action('Create inquiry link', 'ws-source', '', 'plus', 'primary') + (sources || emptyState('No active inquiry links.')))}
     ${panel(
