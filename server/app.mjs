@@ -254,7 +254,9 @@ export function createApp(store, config) {
   route('GET', '/api/admin/audit', ({ actor, url }) => auditPage(store, actor, {
     after: boundedInt(url.searchParams.get('after'), undefined, Number.MAX_SAFE_INTEGER),
     user_id: selectQuery(url, 'user_id', str(80)), action: selectQuery(url, 'action', str(100)),
-  }));
+    module: selectQuery(url, 'module', str(60)), verb: selectQuery(url, 'verb', str(60)), q: selectQuery(url, 'q', str(120)),
+    from: selectQuery(url, 'from', str(10)), to: selectQuery(url, 'to', str(10)),
+  }, config.timeZone));
   route('POST', '/api/admin/import/(preview|apply)', ({ actor, ids, data }) => importSeed(store, actor, data, ids[0] === 'preview'),
     { bodyLimit: 5 * 1024 * 1024 });
 

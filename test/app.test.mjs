@@ -1250,6 +1250,17 @@ test('a connection deleted from the map stays off it and returns when added agai
   const restored=(await nodes()).find(n=>n.key===target.key);
   assert.equal(restored.health,'green');assert.equal(restored.events.length,1);
   assert((await f.admin('/api/admin/audit?action=connection.removed')).items.length===1);
+  // Audit log filters: module, action suffix, search and date range.
+  const all=await f.admin('/api/admin/audit');
+  assert(all.actions.includes('connection.removed'));
+  const byModule=(await f.admin('/api/admin/audit?module=connection')).items;
+  assert(byModule.length>0 && byModule.every(r=>r.action.startsWith('connection.')));
+  assert((await f.admin('/api/admin/audit?verb=removed')).items.every(r=>r.action.endsWith('.removed')));
+  const sample=all.items.find(r=>r.entity_id);
+  assert((await f.admin('/api/admin/audit?q='+encodeURIComponent(sample.entity_id.slice(0,8)))).items.some(r=>r.seq===sample.seq));
+  assert.equal((await f.admin('/api/admin/audit?q=%25')).items.filter(r=>!/%/.test(r.entity+r.entity_id+r.action)).length,0);
+  assert.equal((await f.admin('/api/admin/audit?to=2000-01-01')).items.length,0);
+  assert((await f.admin('/api/admin/audit?from=2000-01-01')).items.length===all.items.length);
 });
 
 test('only the client owner or an admin can delete a connection from the map', async t=>{

@@ -92,9 +92,9 @@ export const guides = {
     ['.ws-detail-grid > :last-child', 'Review email delivery', 'Find a message by recipient and subject. Its status shows whether the provider accepted it or it needs attention.'],
   ]),
   'settings-audit': guide('Audit log', [
-    ['[name="user_id"]', 'Choose an actor', 'Select a user to review their activity, or keep All actors to see the whole team.'],
-    ['[name="action"]', 'Narrow the results', 'Enter an action if needed and choose Apply filters.'],
-    ['#audit-list', 'Read an event', 'Check who acted and when. Expand Details when available to inspect the recorded change.'],
+    ['[name="user_id"]', 'Choose a user', 'Select a user to review their activity, or keep All users to see the whole team.'],
+    ['[name="module"]', 'Narrow the results', 'Pick a module, action or date range, or search by name or ID, then choose Apply.'],
+    ['.audit-panel', 'Read an event', 'Each row shows what changed, who did it and when. Select the eye icon to inspect the recorded details.'],
   ]),
   'settings-import': guide('Import JSON', [
     ['[name="file"]', 'Select an export', 'Choose the version 1 JSON export you want to import.'],
