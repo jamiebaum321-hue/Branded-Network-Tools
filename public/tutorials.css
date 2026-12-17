@@ -8,7 +8,7 @@
 .tutorial-launch {
   width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%;
   display: grid; place-items: center; border: 2px solid white; color: #fff; background: #174f43;
-  font-family: inherit; font-size: 22px; font-weight: 750; line-height: 1;
+  font-family: inherit; font-size: 22px; font-weight: 600; line-height: 1;
   cursor: pointer; box-shadow: 0 3px 14px #123b3538; transition: transform .15s, background .15s;
 }
 .tutorial-launch:hover { transform: translateY(-2px); background: #116653; }
@@ -20,12 +20,12 @@
 }
 .tutorial-top, .tutorial-footer, .tutorial-footer > div { display: flex; align-items: center; gap: 8px; }
 .tutorial-top, .tutorial-footer { justify-content: space-between; }
-.tutorial-top > span { font-weight: 700; font-size: .78rem; color: #24664f; }
+.tutorial-top > span { font-weight: 600; font-size: .78rem; color: #24664f; }
 .tutorial-panel h2 { font-size: 1.13rem; letter-spacing: -.02em; line-height: 1.26; margin: 4px 0 7px; color: #153d34; }
 .tutorial-panel p { margin: 0; color: #304f47; font-size: .88rem; line-height: 1.5; }
 .tutorial-count { font-size: .74rem; color: #4a625b; }
 .tutorial-footer { margin-top: 13px; }
-.tutorial-panel button { font: inherit; font-size: .8rem; font-weight: 650; min-height: 32px; cursor: pointer; padding: 3px 8px; border-radius: 8px; border: 0; background: transparent; color: #275c50; }
+.tutorial-panel button { font: inherit; font-size: .8rem; font-weight: 500; min-height: 32px; cursor: pointer; padding: 3px 8px; border-radius: 8px; border: 0; background: transparent; color: #275c50; }
 .tutorial-panel button:hover { background: #e8f2ed; }
 .tutorial-panel [data-tour="next"] { background: #164e40; color: white; padding: 5px 13px; }
 .tutorial-panel [data-tour="next"]:hover { background: #246c58; }

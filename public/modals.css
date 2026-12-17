@@ -10,7 +10,7 @@
   scroll-padding-top: 88px; scroll-padding-bottom: 16px;
 }
 #dialog .dialog-head { gap: 14px; padding: 18px 28px; background: #f5f8fb; border-bottom: 1px solid #e6ecf1; }
-#dialog .dialog-head h2 { font-size: 1.2rem; font-weight: 650; letter-spacing: -.01em; }
+#dialog .dialog-head h2 { font-size: 1.2rem; font-weight: 500; letter-spacing: -.01em; }
 #dialog .dialog-icon { width: 36px; height: 36px; border-radius: 10px; border-color: #d5e2ee; }
 #dialog .dialog-head .icon-button { border-radius: 8px; }
 #dialog .dialog-body { padding: 26px 28px 28px; }
@@ -29,7 +29,7 @@
 }
 
 /* Labels: smaller and calmer, so the eye lands on the values. */
-#dialog .field { gap: 7px; font-size: 13px; font-weight: 600; color: #34475a; line-height: 1.35; }
+#dialog .field { gap: 7px; font-size: 13px; font-weight: 500; color: #34475a; line-height: 1.35; }
 #dialog .field small { color: var(--muted); font-weight: 400; }
 
 /* Inputs: thin light border, soft corners, one height for every single-line control. */
@@ -50,7 +50,7 @@
 #dialog details.ws-fold { border-top: 1px solid #e6ecf1; padding-top: 18px; }
 #dialog details.ws-fold > summary {
   display: flex; align-items: center; gap: 10px; list-style: none;
-  font-size: 15px; font-weight: 650; color: var(--ink); min-height: 28px;
+  font-size: 15px; font-weight: 500; color: var(--ink); min-height: 28px;
 }
 #dialog details.ws-fold > summary::-webkit-details-marker { display: none; }
 #dialog details.ws-fold > summary::before {
@@ -62,7 +62,7 @@
 #dialog details.ws-fold > summary:hover { color: var(--blue-fg); }
 #dialog details.ws-fold[open] > summary { margin-bottom: 18px; }
 #dialog details.ws-fold > :is(h3, .sca-fees, .button) { margin-top: 18px; }
-#dialog details.ws-fold > h3 { font-size: 13px; font-weight: 650; color: #34475a; text-transform: uppercase; letter-spacing: .04em; }
+#dialog details.ws-fold > h3 { font-size: 13px; font-weight: 500; color: #34475a; text-transform: uppercase; letter-spacing: .04em; }
 #dialog details.ws-fold > h3 + .sca-fees { margin-top: 10px; }
 #dialog details.ws-fold > h3 + .sca-fees:empty { display: none; }
 #dialog details.ws-fold > h3 + .sca-fees:empty + .button { margin-top: 10px; }
@@ -77,7 +77,7 @@
 #dialog form.stack > div:has(> .button[type="submit"]:only-child) > .button { width: 100%; }
 
 /* Checkbox groups ("Additional client access"): a label like the others and a quiet bordered list. */
-#dialog .repeater legend { font-size: 13px; font-weight: 600; color: #34475a; margin-bottom: 7px; }
+#dialog .repeater legend { font-size: 13px; font-weight: 500; color: #34475a; margin-bottom: 7px; }
 #dialog .check-list { gap: 0; margin: 0; padding: 4px 12px; border: 1px solid #dfe6ec; border-radius: 8px; }
 #dialog .check { min-height: 38px; font-size: 14.5px; }
 

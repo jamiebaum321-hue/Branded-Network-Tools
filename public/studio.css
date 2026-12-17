@@ -33,8 +33,8 @@ body { background:radial-gradient(ellipse at 100% 0,#e9f3d9 0,transparent 36rem)
 @media (max-width:1000px) { .pipeline-illustration { display:none; } }
 .sales-metrics { display:flex; align-items:center; flex-wrap:wrap; gap:clamp(.6rem,2.1vw,2.1rem); }
 .sales-metrics>div { padding-left:clamp(.55rem,1.3vw,1.3rem); border-left:1px solid #b7c8bb; }
-.sales-metrics dt { font-size:.72rem; font-weight:750; color:var(--muted); }
-.sales-metrics dd { font-size:clamp(.9rem,1.55vw,1.32rem); font-weight:780; letter-spacing:-.045em; font-variant-numeric:tabular-nums; line-height:1.3; }
+.sales-metrics dt { font-size:.72rem; font-weight:600; color:var(--muted); }
+.sales-metrics dd { font-size:clamp(.9rem,1.55vw,1.32rem); font-weight:600; letter-spacing:-.045em; font-variant-numeric:tabular-nums; line-height:1.3; }
 .sales-metrics>div:first-child dd { color:#16683d; }
 .sales-metrics>div:nth-child(2) dd { color:#9a4c37; }
 .sales-toolbar { border:0; box-shadow:none; border-radius:0; background:transparent; padding:0; margin-bottom:1.15rem; gap:1rem; align-items:end; }
@@ -45,7 +45,7 @@ body { background:radial-gradient(ellipse at 100% 0,#e9f3d9 0,transparent 36rem)
 .compact-filter input,.compact-filter select { width:10.25rem; min-height:36px; padding-block:.3rem; }
 .compact-filter .field select { width:8.5rem; }
 .compact-filter .button { min-height:36px; padding:.3rem .68rem; }
-.density-switch { border:0; background:transparent; color:var(--ink); font-size:.81rem; font-weight:690; padding:.4rem; min-height:44px; }
+.density-switch { border:0; background:transparent; color:var(--ink); font-size:.81rem; font-weight:500; padding:.4rem; min-height:44px; }
 .density-switch i { display:block; position:relative; border:1px solid #99aea1; width:2.05rem; height:1.16rem; border-radius:2rem; background:#d3dbd0; }
 .density-switch i::after { content:""; position:absolute; width:.83rem; height:.83rem; left:.11rem; top:.1rem; border-radius:100%; background:#fff; box-shadow:0 1px 3px #193d3540; }
 .density-switch[aria-checked=true] i { background:#20754d; border-color:#20754d; }
@@ -60,7 +60,7 @@ body { background:radial-gradient(ellipse at 100% 0,#e9f3d9 0,transparent 36rem)
 .sales-board .tone-4 { --tone:#9d75a5; --tint:#f0e4ed; }
 .sales-board .tone-5 { --tone:#337957; --tint:#d3ead7; }
 .sales-board header { padding:.5rem .1rem .85rem; }
-.sales-board header h2 { font-size:.86rem; font-weight:780; }
+.sales-board header h2 { font-size:.86rem; font-weight:600; }
 .sales-board .empty-stage { border-color:#b8c5b6; }
 .sales-board .deal-card { position:relative; background:#fffefa; border:1px solid #cbd7ca; color:#193a2f; border-radius:11px; box-shadow:0 2px 0 #35513b10; cursor:grab; min-width:0; }
 .sales-board .deal-card:active { cursor:grabbing; }
@@ -99,7 +99,7 @@ body { background:radial-gradient(ellipse at 100% 0,#e9f3d9 0,transparent 36rem)
 .period-nav a { min-height:40px; min-width:40px; }
 .project-grid thead,.project-grid thead .pinned { background:#e4eeda; }
 .project-grid .phase-label { width:11rem; max-width:13rem; vertical-align:bottom; }
-.project-grid .phase-label small { font-weight:550; color:#456247; margin-bottom:.15rem; }
+.project-grid .phase-label small { font-weight:500; color:#456247; margin-bottom:.15rem; }
 .project-grid .pinned { background:#fffef7; }
 .project-grid .pinned .progress-value { margin-top:.35rem; }
 .project-grid :is(td,th) { border-color:#dae2d6; }
@@ -117,10 +117,10 @@ body { background:radial-gradient(ellipse at 100% 0,#e9f3d9 0,transparent 36rem)
 .intake-groups { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap:.8rem; }
 .intake-files,.intake-options,.feed-composer { margin:1rem 0; }
 .intake-files details,.intake-options[open] .actions,.feed-composer[open] form { margin-top:.8rem; }
-.intake-files summary,.intake-options summary,.feed-composer summary,.project-dispositions summary { font-weight:680; }
+.intake-files summary,.intake-options summary,.feed-composer summary,.project-dispositions summary { font-weight:500; }
 .intake-groups .deal-facts { margin-top:.65rem; }
 .map-filter { position:relative; z-index:4; }
-.map-filter summary { display:flex; gap:.45rem; align-items:center; border:1px solid var(--line); background:var(--surface); min-height:39px; padding:.32rem .75rem; font-size:.84rem; font-weight:700; list-style:none; }
+.map-filter summary { display:flex; gap:.45rem; align-items:center; border:1px solid var(--line); background:var(--surface); min-height:39px; padding:.32rem .75rem; font-size:.84rem; font-weight:600; list-style:none; }
 .map-filter .stack { position:absolute; right:0; width:min(17rem,82vw); background:var(--surface); border:1px solid var(--line); padding:1rem; border-radius:14px; box-shadow:var(--shadow-overlay); }
 .relationship-map { background-color:#f2f5e9; background-image:radial-gradient(#afc5aa 1px,transparent 1px); }
 .map-root { background:linear-gradient(120deg,#174e39,#337b55); }
