@@ -38,6 +38,8 @@ const assets = new Map(Object.entries({
   '/blueprint.css': ['blueprint.css','text/css; charset=utf-8'],
   '/map.css': ['map.css','text/css; charset=utf-8'],
   '/modals.css': ['modals.css','text/css; charset=utf-8'],
+  '/intro-tracker.css': ['intro-tracker.css','text/css; charset=utf-8'],
+  '/intro-tracker.mjs': ['intro-tracker.mjs','text/javascript; charset=utf-8'],
   '/map-actions.mjs': ['map-actions.mjs','text/javascript; charset=utf-8'],
   '/client-actions.mjs': ['client-actions.mjs','text/javascript; charset=utf-8'],
   '/email-brand.mjs': ['email-brand.mjs','text/javascript; charset=utf-8'],
@@ -74,7 +76,7 @@ const imageAssets = [
     .map(name => [`artwork/${name}.webp`, 'image/webp']),
 ];
 for (const [path, type] of imageAssets) assets.set(`/assets/${path}`, [`assets/${path}`, type]);
-const shellPath = /^(?:\/|\/work(?:\/(?:solutions|media|capital)(?:\/[\w-]+)?)?|\/inquire\/[\w-]+|\/oauth\/authorize|\/projects|\/profile|\/operations|\/today|\/signin|\/forgot-password|\/pipeline(?:\/(?:metrics|cards\/[\w-]+|suggestions(?:\/[\w-]+)?))?|\/clients(?:\/[\w-]+(?:\/submissions\/[\w-]+)?)?|\/admin|\/setup\/[\w-]+|\/onboard\/[\w.-]+)$/;
+const shellPath = /^(?:\/|\/work(?:\/(?:solutions|media|capital)(?:\/[\w-]+)?)?|\/inquire\/[\w-]+|\/oauth\/authorize|\/projects|\/introductions|\/profile|\/operations|\/today|\/signin|\/forgot-password|\/pipeline(?:\/(?:metrics|cards\/[\w-]+|suggestions(?:\/[\w-]+)?))?|\/clients(?:\/[\w-]+(?:\/submissions\/[\w-]+)?)?|\/admin|\/setup\/[\w-]+|\/onboard\/[\w.-]+)$/;
 const ident = '([a-zA-Z0-9_-]{1,80})';
 const options = { public: true };
 

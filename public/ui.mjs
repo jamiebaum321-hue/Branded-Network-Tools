@@ -138,7 +138,7 @@ export function shell(user, location, zone) {
   if (!user) return '';
   const allowed=user.workspaces || [];
   const routeLine=/^\/work\/(solutions|media|capital)(?:\/|$)/.exec(location)?.[1];
-  const line=routeLine || (location.startsWith('/clients') || location.startsWith('/projects') || location.startsWith('/pipeline') ? 'solutions' : sessionStorage.getItem('branded-line-'+user.id)) || allowed[0] || 'solutions';
+  const line=routeLine || (location.startsWith('/clients') || location.startsWith('/projects') || location.startsWith('/pipeline') || location==='/introductions' ? 'solutions' : sessionStorage.getItem('branded-line-'+user.id)) || allowed[0] || 'solutions';
   sessionStorage.setItem('branded-line-'+user.id,line);
   const names={solutions:'Solutions',media:'Media',capital:'Capital'};
   const switcher=`<details class="workspace-switch"><summary aria-label="Switch workspace, ${h(names[line])}"><span class="workspace-monogram">${icon('grid')}</span><strong>${h(names[line])}</strong>${icon('down')}</summary>
@@ -147,6 +147,7 @@ export function shell(user, location, zone) {
     ['/work/solutions','Pipelines','board',location==='/' || location.startsWith('/work')],
     ['/projects','Project management','folder',location==='/projects'],
     ['/clients','Client Portal','team',location.startsWith('/clients') || location.startsWith('/pipeline')],
+    ['/introductions','Introductions','network',location==='/introductions'],
   ] : [];
   if (user.role==='admin') sections.push(['/admin','Settings','settings',location==='/admin'||location==='/operations']);
   const current = sections.find(section => section[3]);

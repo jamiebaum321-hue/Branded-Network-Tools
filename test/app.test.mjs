@@ -1272,6 +1272,45 @@ test('only the client owner or an admin can delete a connection from the map', a
   assert.equal((await f.admin('/api/clients/'+shared.id+'/workspace')).connections.length,0);
 });
 
+test('the introductions tracker groups every client, flags a BCC move and only shows clients the viewer can open', async t=>{
+  const f=await fixture(t);
+  const account=async(email,workspaces=['solutions'])=>{const {setup}=await f.admin('/api/admin/accounts',{name:email,email,role:'member',workspaces});return f.activate(setup.path);};
+  const saylor=await account('saylor@example.test'), media=await account('media@example.test',['media']);
+  const mine=await f.addClient('Tracker Client',{member_ids:[saylor.user.id]}), hidden=await f.addClient('Hidden Client');
+  const add=async(client,company,person,stage)=>{
+    await f.admin('/api/clients/'+client.id+'/connections',{version:0,company,person,category:'priority',health:'unrated',stage,owner_id:client===mine && stage!=='identified'?saylor.user.id:''},'PUT');
+    return (await f.admin('/api/clients/'+client.id+'/workspace')).connections.find(n=>n.person===person).key;
+  };
+  const harbor=await add(mine,'Harbor Group','Sam Target','planning');
+  await add(mine,'Harbor Group','Alex Second','contacted');
+  await add(mine,'Not Yet Co','Nobody Yet','identified');
+  await add(hidden,'Secret Co','Pat Secret','contacted');
+  const log=(kind,day,extra={})=>f.admin('/api/clients/'+mine.id+'/introductions/activity',
+    {key:harbor,kind,occurred_at:new Date(Date.now()-day*86400000).toISOString(),source_key:'tracker-'+kind,...extra});
+  const read=async(as=f.as(saylor.cookie))=>(await as('/api/introductions'));
+  const intro=async()=>(await read()).clients.find(c=>c.id===mine.id).intros.find(i=>i.key===harbor);
+
+  await log('sent',3);
+  let i=await intro();
+  assert(i.unanswered);assert(!i.bcc);assert(i.moved);assert.equal(i.latest.kind,'sent');assert.equal(i.stage,'introduced');
+  await log('bcc',1,{notes:'Moved us to BCC'});
+  i=await intro();
+  assert(i.bcc);assert(i.needs_followup);assert(!i.unanswered);assert.equal(i.latest.notes,'Moved us to BCC');assert.equal(i.stage,'followup');
+  // Checking in after the BCC move clears the flag.
+  await log('followup',0);
+  assert(!(await intro()).bcc);
+
+  const data=await read();
+  // A member sees only their own clients; targets still at Identified count as not started, not as introductions.
+  assert.deepEqual(data.clients.map(c=>c.name),['Tracker Client']);
+  const client=data.clients[0];
+  assert.equal(client.intros.length,2);assert.equal(client.not_started,1);
+  assert(client.intros.every(x=>x.company==='Harbor Group' && x.owner==='saylor@example.test'));
+  assert.deepEqual(data.owners,[{id:saylor.user.id,name:'saylor@example.test'}]);
+  assert.deepEqual((await read(f.admin)).clients.map(c=>c.name).sort(),['Hidden Client','Tracker Client']);
+  await f.as(media.cookie)('/api/introductions',undefined,'GET',403);
+});
+
 test('a won engagement can leave Won for any stage without an agreement, and winning again repeats nothing', async t=>{
   const f=await fixture(t);
   const deal=await f.admin('/api/workspaces/solutions/engagements',{client_mode:'new',company:'Return Table',details:{monthly:500000,term:'12 months'}});

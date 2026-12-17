@@ -45,7 +45,7 @@ function mergeConnection(nodes, source, record) {
 }
 
 // Load map sources in batches so the portfolio boards also show targets that only exist in intake or CRM research.
-function mapInputs(s,ids) {
+export function mapInputs(s,ids) {
   const data=new Map(ids.map(id=>[id,{intakes:[],notes:[],suggestions:[],cards:[],saved:[],events:[]}]));
   if(!ids.length) return data;
   const selected='IN (SELECT value FROM json_each(?))',arg=JSON.stringify(ids);
@@ -69,7 +69,7 @@ function mapInputs(s,ids) {
     row=>({...row,node_key:nodeKey(row.company,row.person),kind:row.kind==='introduction'?'sent':row.kind,legacy:true}));
   return data;
 }
-function relationshipMap({intakes,notes,suggestions,cards,saved:overrides,events}) {
+export function relationshipMap({intakes,notes,suggestions,cards,saved:overrides,events}) {
   const nodes = new Map();
   for (const intake of intakes) {
     for (const [field, group] of [['priority_targets','priority'],['partnerships','strategic']]) {
@@ -116,12 +116,14 @@ for (const note of notes) {
     n.events=histories.get(n.key)||[];
     const sent=n.events.find(e=>['sent','followup'].includes(e.kind));
     const response=n.events.find(e=>['reply','handoff','scheduled','meeting','outcome'].includes(e.kind));
-    const lastDecision=n.events.find(e=>['sent','followup','no_reply','reply','handoff','scheduled','missed','meeting','outcome'].includes(e.kind));
+    const lastDecision=n.events.find(e=>['sent','followup','no_reply','reply','handoff','scheduled','missed','meeting','outcome','bcc'].includes(e.kind));
     n.unanswered=n.stage!=='closed' && Boolean(lastDecision && ['sent','followup','no_reply'].includes(lastDecision.kind));
     const openSignal=n.events.find(e=>['opened','unopened'].includes(e.kind) && (!sent || e.occurred_at>=sent.occurred_at));
     n.open_signal=openSignal?.kind||'unknown';n.open_confirmed=n.open_signal==='opened';
     n.last_sent=sent?.occurred_at||'';n.last_response=response?.occurred_at||'';
-    n.needs_followup=n.stage!=='closed' && (n.unanswered || lastDecision?.kind==='missed' || Boolean(n.next_action || n.due));
+    // Branded was dropped to BCC and nobody has checked in since: someone should follow up.
+    n.bcc=n.stage!=='closed' && lastDecision?.kind==='bcc';
+    n.needs_followup=n.stage!=='closed' && (n.unanswered || n.bcc || lastDecision?.kind==='missed' || Boolean(n.next_action || n.due));
   }
   const byCompany=new Map();
   for (const node of nodes.values()) {
@@ -286,7 +288,7 @@ export function recordIntroduction(s,a,input) {
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,idValue,d.client_id,d.key,d.kind,occurred,at,actorName(a),d.notes||'',d.recipient||'',d.recipient_title||'',d.recipient_email||'',
       d.next_action||'',d.due||'',Number(Boolean(d.solutions_copied)),d.source_key,d.meeting_at||'',d.internal_notes||'',Number(d.reportable!==false));
     // Backfilled history must not overwrite more recent relationship state.
-    const stage={sent:'introduced',followup:'followup',no_reply:'followup',reply:'followup',handoff:'followup',scheduled:'followup',missed:'followup',meeting:'followup'};
+    const stage={sent:'introduced',followup:'followup',no_reply:'followup',reply:'followup',handoff:'followup',scheduled:'followup',missed:'followup',meeting:'followup',bcc:'followup'};
     const lastState=node.events.find(e=>Object.hasOwn(stage,e.kind) || e.kind==='outcome');
     const latest=!lastState || occurred>=lastState.occurred_at;
     const newestAction=node.events.find(e=>e.next_action || e.due);

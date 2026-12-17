@@ -4,7 +4,8 @@ import { appendActivity, insertCard, insertSuggestion, mcpSaveDraft } from './pi
 import { addItem, changeDeal, createDeal, setMembership } from './engagements.mjs';
 import { createSource, ingestPitch } from './inquiries.mjs';
 import { research } from './delivery.mjs';
-import { saveClientNote, saveConnection } from './solution-clients.mjs';
+import { clientWorkspace, recordIntroduction, saveClientNote, saveConnection } from './solution-clients.mjs';
+const clientWorkspaceKey=(s,a,client,company)=>clientWorkspace(s,a,client).connections.find(n=>n.company===company).key;
 import { saveStep, saveBrief } from './solution-projects.mjs';
 
 export const demoEmail = 'demo@branded.example';
@@ -95,6 +96,12 @@ saveBrief(store,user,client,{version:0,goals:'Reach multiunit operators in the N
     ['BrightFork Burgers','Morgan Ellis','priority','yellow','contacted','Follow up on the proposed meeting.'],
     ['Harbor Distribution','Drew Hayes','strategic','red','followup','Reconfirm the regional partnership owner.'],
   ]) saveConnection(store,user,{client_id:client,company,person,category,health,stage,next_action,version:0,owner_id:user.id});
+  // Sample history for the Introductions tracker: one intro awaiting a reply, one where Branded was moved to BCC.
+  const map=key=>clientWorkspaceKey(store,user,client,key);
+  recordIntroduction(store,user,{client_id:client,key:map('BrightFork Burgers'),kind:'sent',occurred_at:days(-3),source_key:'demo-intro-sent',
+    solutions_copied:true,notes:'Introduced Northline to Morgan by email.'});
+  recordIntroduction(store,user,{client_id:client,key:map('Harbor Distribution'),kind:'bcc',occurred_at:days(-1),source_key:'demo-intro-bcc',
+    notes:'Drew replied and moved Branded to BCC.',reportable:false});
   saveClientNote(store,user,{client_id:client,source_key:'demo-kickoff',body:'Northline confirmed Windward Tacos as its first priority. Harbor Distribution is reviewing a change in ownership.'});
   research(store,user,{client_id:client,person:'Avery Lane',company:'Summit Bun Co.',candidate_key:'demo:1',source:'HubSpot',score:91,
     fit:'Strong',reason:'Growing multi-location operator in the client’s target segment.',branded_relationship:'Prior conversation with the operator.',

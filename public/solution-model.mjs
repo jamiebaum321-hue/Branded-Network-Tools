@@ -14,7 +14,7 @@ export const uploadPartBytes = 1536 * 1024;
 export const introKinds = {
   sent:'Introduction email sent', opened:'Email open confirmed', unopened:'No open observed', no_reply:'No reply confirmed', reply:'Reply received',
   handoff:'Referred to another contact', scheduled:'Call scheduled', missed:'Call missed', meeting:'Call held',
-  followup:'Follow-up sent', note:'Note or transcript', outcome:'Outcome recorded'
+  followup:'Follow-up sent', bcc:'Branded moved to BCC', note:'Note or transcript', outcome:'Outcome recorded'
 };
 export const introOrigins = {intake:'Client intake',network:'Branded network',hubspot:'HubSpot',client:'Client recommendation',other:'Other'};
 export const feeTypes = { referral:'Referral',assist:'Assist',success:'Success',other:'Other' };
