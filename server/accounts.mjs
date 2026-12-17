@@ -1,5 +1,6 @@
 import { scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import { midnight } from './dashboard.mjs';
 import { invitationToken } from './invite-link.mjs';
 import { ready as mailReady } from './mail.mjs';
 import { AppError, audit, clientFor, digest, id, iso, requireAdmin, system, token } from './store.mjs';
@@ -311,17 +312,26 @@ export function oauthReader(store, subject) {
   return user ? { ...principal(user), readOnly: true, oauthSubject: subject } : null;
 }
 
-export function auditPage(store, actor, { after, action, user_id }) {
+// Filters: user, exact action, module (the part before the dot), the part after the dot,
+// a search over the record type and ID, and a local-date range.
+export function auditPage(store, actor, { after, action, user_id, module, verb, q, from, to }, zone = 'UTC') {
   requireAdmin(actor);
   const filters = [];
   const params = [];
+  const like = (text) => '%' + text.toLowerCase().replace(/[\\%_]/g, (c) => '\\' + c) + '%';
   if (after) { filters.push('seq<?'); params.push(after); }
   if (action) { filters.push('action=?'); params.push(action); }
   if (user_id) { filters.push('actor_id=?'); params.push(user_id); }
+  if (module) { filters.push("action LIKE ? ESCAPE '\\'"); params.push(module.replace(/[\\%_]/g, (c) => '\\' + c) + '.%'); }
+  if (verb) { filters.push("action LIKE ? ESCAPE '\\'"); params.push('%.' + verb.replace(/[\\%_]/g, (c) => '\\' + c)); }
+  if (q) { filters.push("(LOWER(entity) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(entity_id,'')) LIKE ? ESCAPE '\\' OR LOWER(action) LIKE ? ESCAPE '\\')"); params.push(like(q), like(q), like(q)); }
+  if (from) { filters.push('at>=?'); params.push(new Date(midnight(from, zone)).toISOString()); }
+  if (to) { filters.push('at<?'); params.push(new Date(midnight(to, zone, 1)).toISOString()); }
   const rows = store.all(`SELECT * FROM audit_log ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}
     ORDER BY seq DESC LIMIT 51`, ...params);
   const items = rows.slice(0, 50).map(row => ({ ...row, details: JSON.parse(row.details) }));
-  return { items, next: rows.length > 50 ? items.at(-1).seq : null };
+  const actions = store.all('SELECT DISTINCT action FROM audit_log ORDER BY action').map(row => row.action);
+  return { items, next: rows.length > 50 ? items.at(-1).seq : null, actions };
 }
 
 export function cleanExpired(store) {

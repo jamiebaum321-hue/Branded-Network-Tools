@@ -41,6 +41,7 @@ const icons = {
   flag: '<path d="M5 21V4m0 1c4-3 7 3 14 0v9c-7 3-10-3-14 0"/>',
   grip: '<path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01" stroke-width="3"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M15 5a1 1 0 0 0-1-1H6a2 2 0 0 0-2 2v8a1 1 0 0 0 1 1"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
   history: '<path d="M3 8h4V4m-4 4a9 9 0 1 1 0 8m9-9v5l3 2"/>',
   edit: '<path d="M13 20H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h7m3-1 4 4m-9 7-1 .2.2-4L17 4a2 2 0 0 1 3 3l-8 8Z"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
