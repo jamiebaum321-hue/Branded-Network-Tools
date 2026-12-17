@@ -2,6 +2,7 @@ import { sections } from './intake-fields.mjs';
 import { guideFor } from './tutorial-content.mjs';
 import { createTutorials } from './tutorials.mjs';
 import { solutionController } from './solution-ui.mjs';
+import { introductionsPage } from './intro-tracker.mjs';
 import { workspaceController, intakeAssets, operations } from './workspace.mjs';
 import { connectBoardScrollbar } from './pipeline-editor.mjs';
 import { mapActions } from './map-actions.mjs';
@@ -228,6 +229,8 @@ async function render({ focus = false } = {}) {
       html = cardPage(data, zone, Object.hasOwn(stages, chosen ?? '') ? chosen : '', hash);
     } else if (path.startsWith('/pipeline/suggestions/')) {
       html = suggestionPage((await api(`/api/suggestions/${pathId(path.split('/').at(-1))}`)).suggestion);
+    } else if (path === '/introductions') {
+      html = introductionsPage(await api('/api/introductions'), query, user, zone);
     } else if (path === '/clients') {
       const [data, ctx] = await Promise.all([api(queryPath('/api/clients', query)), getContext()]);
       if (current !== revision) return;

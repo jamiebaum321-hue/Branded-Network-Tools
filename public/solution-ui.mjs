@@ -231,6 +231,8 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
       const group=f.querySelector('[data-event-field="'+key+'"]');group.hidden=!show;
       for(const input of group.querySelectorAll('input')) input.disabled=!show;
     }
+    // A BCC check-in reminder is internal, so keep it out of the client's weekly report by default.
+    f.querySelector('[name="reportable"]').checked=kind!=='bcc';
   });
   const forms={...projects.forms,
     'intro-log':async(f,v)=>{

@@ -1272,6 +1272,53 @@ test('only the client owner or an admin can delete a connection from the map', a
   assert.equal((await f.admin('/api/clients/'+shared.id+'/workspace')).connections.length,0);
 });
 
+test('the introductions tracker gives each introduction one status, flags a BCC move and only shows clients the viewer can open', async t=>{
+  const f=await fixture(t);
+  const account=async(email,workspaces=['solutions'])=>{const {setup}=await f.admin('/api/admin/accounts',{name:email,email,role:'member',workspaces});return f.activate(setup.path);};
+  const saylor=await account('saylor@example.test'), media=await account('media@example.test',['media']);
+  const mine=await f.addClient('Tracker Client',{member_ids:[saylor.user.id]}), hidden=await f.addClient('Hidden Client');
+  const add=async(client,company,person,stage,extra={})=>{
+    await f.admin('/api/clients/'+client.id+'/connections',{version:0,company,person,category:'priority',health:'unrated',stage,owner_id:client===mine && stage!=='identified'?saylor.user.id:'',...extra},'PUT');
+    return (await f.admin('/api/clients/'+client.id+'/workspace')).connections.find(n=>n.person===person).key;
+  };
+  const harbor=await add(mine,'Harbor Group','Sam Target','planning');
+  const second=await add(mine,'Harbor Group','Alex Second','contacted');
+  await add(mine,'Not Yet Co','Nobody Yet','identified');
+  await add(mine,'Done Co','Dana Done','closed');
+  await add(mine,'Late Co','Lee Late','contacted',{due:'2020-01-01'});
+  await add(hidden,'Secret Co','Pat Secret','contacted');
+  const log=(key,kind,daysAgo,extra={})=>f.admin('/api/clients/'+mine.id+'/introductions/activity',
+    {key,kind,occurred_at:new Date(Date.now()-daysAgo*86400000).toISOString(),source_key:'tracker-'+key.slice(0,6)+kind+daysAgo,...extra});
+  const read=async(as=f.as(saylor.cookie))=>(await as('/api/introductions'));
+  const status=async(key)=>(await read()).intros.find(i=>i.key===key).status;
+
+  // Nothing sent yet: Branded owes the next move.
+  assert.equal(await status(harbor),'followup');
+  await log(harbor,'sent',3);
+  assert.equal(await status(harbor),'waiting');
+  await log(harbor,'reply',2,{notes:'Happy to talk'});
+  assert.equal(await status(harbor),'replied');
+  await log(harbor,'bcc',1,{notes:'Moved us to BCC'});
+  let i=(await read()).intros.find(x=>x.key===harbor);
+  assert.equal(i.status,'bcc');assert.equal(i.latest.notes,'Moved us to BCC');assert.equal(i.events.length,3);assert(i.introduced_at);
+  // Checking in after the BCC move clears the flag and hands the move back to them.
+  await log(harbor,'followup',0);
+  assert.equal(await status(harbor),'waiting');
+  // A sent intro with no activity for a week needs a follow-up.
+  await log(second,'sent',8);
+  assert.equal(await status(second),'followup');
+
+  const data=await read();
+  // A member sees only their own clients; targets still at Identified are left out.
+  assert.deepEqual([...new Set(data.intros.map(x=>x.client))],['Tracker Client']);
+  assert.deepEqual(data.intros.map(x=>x.person).sort(),['Alex Second','Dana Done','Lee Late','Sam Target']);
+  assert.equal(data.intros.find(x=>x.person==='Dana Done').status,'closed');
+  const late=data.intros.find(x=>x.person==='Lee Late');assert(late.overdue);assert.equal(late.status,'followup');
+  assert.deepEqual(data.owners,[{id:saylor.user.id,name:'saylor@example.test'}]);
+  assert.deepEqual([...new Set((await read(f.admin)).intros.map(x=>x.client))].sort(),['Hidden Client','Tracker Client']);
+  await f.as(media.cookie)('/api/introductions',undefined,'GET',403);
+});
+
 test('a won engagement can leave Won for any stage without an agreement, and winning again repeats nothing', async t=>{
   const f=await fixture(t);
   const deal=await f.admin('/api/workspaces/solutions/engagements',{client_mode:'new',company:'Return Table',details:{monthly:500000,term:'12 months'}});
