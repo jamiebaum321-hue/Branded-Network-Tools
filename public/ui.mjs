@@ -50,6 +50,8 @@ const icons = {
   bell: '<path d="M18 9a6 6 0 0 0-12 0c0 5-2 6-2 8h16c0-2-2-3-2-8m-8 11a2 2 0 0 0 4 0"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
+  filter: '<path d="M4 5h16l-6.2 7.4V19l-3.6-1.8v-4.8L4 5Z"/>',
+  sort: '<path d="m8 9 4-4 4 4M8 15l4 4 4-4"/>',
   upload: '<path d="M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4"/>',
   clients: '<path d="M15 19H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v2" fill="currentColor" fill-opacity=".07"/><path d="M7 8h7M7 12h4"/><rect x="12" y="11" width="9" height="10" rx="2.4" fill="currentColor" fill-opacity=".1"/><path d="M15 16h3m-1.5-1.5v3"/>',
   shield: '<path d="M12 2.8c2.5 2 5 2.8 8 3.2v5.3c0 5.3-3.1 8.3-8 10-4.9-1.7-8-4.7-8-10V6c3-.4 5.5-1.2 8-3.2Z" fill="currentColor" fill-opacity=".07"/><path d="m8.5 12 2.2 2.3 4.8-5"/>',

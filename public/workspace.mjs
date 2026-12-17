@@ -3,6 +3,7 @@ import { contractValue, salesSummary } from './sales-summary.mjs';
 import { brand, btn, emptyState, field, formatDate, h, hero, hidden, icon, initials, link, metricStrip, outboundLink, select } from './ui.mjs';
 import { billingStates, kinds, labels, lines, money, stages, statuses } from './business-lines.mjs';
 import { pipelineEditor } from './pipeline-editor.mjs';
+import { applyFilters, applySort, boardFilterController, filterChips, filterDrawer, matchesSearch, searchText, sortMenu, toolButtons } from './board-filters.mjs';
 import { sections } from './intake-fields.mjs';
 import { fileLimitMiB, uploadPartBytes } from './solution-model.mjs';
 
@@ -109,9 +110,9 @@ function detailValue(key, value) {
   if (key.endsWith('_url')) return outboundLink(value);
   return h(value);
 }
-function boardCard(row) {
+function boardCard(row, extra='') {
   const d=row.details, contact=d.contact || row.intake_contact || '', note=d.pipeline_note || row.card_note || d.next_action || '';
-  return `<a class="deal-card" draggable="true" data-deal="${h(row.id)}" data-version="${row.version}" data-stage="${h(row.signed_at?'signed':row.stage)}" data-company="${h(row.company)}" href="${base(row.line,row.id)}" title="${h([row.title,contact,note].filter(Boolean).join(' · '))}">
+  return `<a class="deal-card" draggable="true"${extra} data-deal="${h(row.id)}" data-version="${row.version}" data-stage="${h(row.signed_at?'signed':row.stage)}" data-company="${h(row.company)}" href="${base(row.line,row.id)}" title="${h([row.title,contact,note].filter(Boolean).join(' · '))}">
     <span class="card-top" aria-hidden="true"><span class="bp-initials">${h(initials(row.company))}</span>${icon('diagonal')}</span>
     <strong>${h(row.company)}</strong>${contact?`<span class="lead-contact">${h(contact)}</span>`:''}${note?`<span class="lead-note">${h(note)}</span>`:''}</a>`;
 }
@@ -124,9 +125,9 @@ const mailStatus = (k) =>
     failed: 'Failed',
   })[k] || '';
 function boardView(data, query, admin) {
-  const owner=query.get('owner') || '', search=(query.get('q') || '').trim().toLowerCase();
-  const visible=data.deals.filter(row=>(!owner || row.owner_id===owner) &&
-    [row.company,row.title,row.owner,row.details.contact,row.intake_contact].join(' ').toLowerCase().includes(search));
+  const owner=query.get('owner') || '', search=query.get('q') || '';
+  // Advanced filters and sort come from the address; search hides cards in place so typing never reloads the board.
+  const filtered=applySort(applyFilters(data.deals,query),query), visible=filtered.filter(row=>matchesSearch(row,search));
   const totals=salesSummary(data.deals,data.today), compact=localStorage.getItem('branded-card-density')==='compact';
   const definitions={won:'Total contract value of signed engagements',lost:'Total contract value of closed-lost opportunities',
     mrr:'Monthly recurring revenue from active signed retainers',arr:'Annual recurring revenue equals monthly recurring revenue multiplied by 12'};
@@ -134,14 +135,15 @@ function boardView(data, query, admin) {
   const open=visible.filter(row=>!row.signed_at && liveStages.has(row.stage)).length;
   return `<section class="sales-screen">${hero('Pipelines','Manage advisory opportunities from initial contact through a win or loss.')}
     ${metricStrip(Object.entries({won:'Won',lost:'Lost',arr:'ARR',mrr:'MRR'}).map(([key,label])=>[label,money(totals[key]).replace(/\.00$/,''),definitions[key]]),'Sales totals','sales-metrics')}
-    <div class="board-heading"><div><h2>Engagement board</h2><small>${open} open engagement${open===1?'':'s'}</small></div>${action('New engagement','ws-new','solutions','plus','primary')}</div>
-    <div class="sales-toolbar"><form class="compact-filter" data-form="filter">${field('Search pipeline','q',query.get('q')||'',{type:'search',placeholder:'Company or contact',glyph:'search'})}${select('Owner','owner',data.owners,owner,'All owners')}${btn('Apply',{type:'submit'})}${search||owner?link(base('solutions'),'Clear'):''}</form>
+    <div class="board-heading"><div><h2>Engagement board</h2><small data-open-count>${open} open engagement${open===1?'':'s'}</small></div>${action('New engagement','ws-new','solutions','plus','primary')}</div>
+    <div class="sales-toolbar"><form class="compact-filter" data-form="board-search" role="search">${field('Search pipeline','q',search,{type:'search',placeholder:'Company or contact',glyph:'search'})}${select('Owner','owner',data.owners,owner,'All owners')}${toolButtons(query,data)}</form>
     <div class="actions"><button type="button" class="density-switch" role="switch" aria-checked="${compact}" aria-label="Compact cards" data-action="ws-density"><i aria-hidden="true"></i>Compact cards</button>${admin?action('Edit stages','ws-columns','','settings'):''}</div></div>
+    ${filterChips(query,data,base('solutions'))}${filterDrawer(query,data)}${sortMenu(query)}
     <div class="board-scrollbar" hidden tabindex="0" role="region" aria-label="Scroll pipeline stages horizontally"><div></div></div>
     <div class="deal-board sales-board${compact?' compact-cards':''}" aria-label="Solutions sales stages">${data.stages.map(({id,name,color})=>{
-      const rows=visible.filter(row=>(row.signed_at?'signed':row.stage)===id);
-      return `<section class="deal-column tone-${color}" data-ws-stage="${h(id)}"><header><h2>${h(name)}</h2><span>${rows.length}</span></header>
-        ${rows.map(r=>boardCard(r)).join('') || '<p class="quiet empty-stage">No engagements</p>'}</section>`;
+      const rows=filtered.filter(row=>(row.signed_at?'signed':row.stage)===id), shown=rows.filter(row=>matchesSearch(row,search)).length;
+      return `<section class="deal-column tone-${color}" data-ws-stage="${h(id)}"><header><h2>${h(name)}</h2><span>${shown}</span></header>
+        ${rows.map(r=>boardCard(r,` data-search="${h(searchText(r))}" data-open="${!r.signed_at && liveStages.has(r.stage)?1:0}"${matchesSearch(r,search)?'':' hidden'}`)).join('')}<p class="quiet empty-stage"${shown?' hidden':''}>No engagements</p></section>`;
     }).join('')}</div></section>`;
 }
 
@@ -332,8 +334,9 @@ export function reportsView(report,clientId) {
       <h4>Social media activity</h4><p>Published the product demo on LinkedIn. The post received 1,240 impressions and 18 clicks.</p>
       <h4>Press activity</h4><p>The client appeared in the hospitality newsletter. The team also confirmed a conference panel for next month.</p>
       <h4>Next actions</h4><p>Follow up with two operators who have yet to reply, and send procurement the pilot one-pager.</p></details>
-    <article class="panel weekly-preview" aria-label="Weekly update preview"><h3>${h(report.client)} · Weekly update</h3><p>${h(report.start_day)} to ${h(report.end_day)}</p>
-    ${report.sections.map(s=>`<section><h4>${h(s.title)}</h4>${s.items.length?`<ul>${s.items.map(item=>`<li class="multiline">${h(item)}</li>`).join('')}</ul>`:'<p>No items recorded.</p>'}</section>`).join('')}</article>
+    <article class="panel weekly-preview" aria-label="Weekly update preview"><h3>${h(report.client)} · Weekly update</h3><p class="weekly-range">${h(report.start_day)} to ${h(report.end_day)}</p>
+    ${report.sections.filter(s=>s.items.length).map(s=>`<section><h4>${h(s.title)}<span class="weekly-count" aria-label="${s.items.length} item${s.items.length===1?'':'s'}">${s.items.length}</span></h4><ul>${s.items.map(item=>`<li class="multiline">${h(item)}</li>`).join('')}</ul></section>`).join('')}
+    ${(empty=>empty.length?`<div class="weekly-empty"><b>Nothing this week</b>${empty.map(s=>`<span>${h(s.title)}</span>`).join('')}</div>`:'')(report.sections.filter(s=>!s.items.length))}</article>
     ${report.saved.length?`<details class="panel"><summary>Previously saved updates</summary>${report.saved.map(r=>`<details><summary>${h(r.start_day)} to ${h(r.end_day)} · Revision ${r.version}</summary><p class="multiline">${h(r.body)}</p><div class="actions">${downloads('/api/engagements/'+encodeURIComponent(r.engagement_id)+'/reports/'+encodeURIComponent(r.id)+'/','?version='+r.version)}</div></details>`).join('')}</details>`:''}</section>`;
 }
 function detailView(columns, data, owners, user, query, zone) {
@@ -592,8 +595,10 @@ async function uploadFiles(f,values,external) {
     }
     return detail ? detailView(board.stages, detail, board.owners, getUser(), q, getZone()) : boardView(board,q,getUser()?.role==='admin');
   }
+  const boardTools = boardFilterController({ navigate });
   const actions = {
     ...stageEditor.actions,
+    ...boardTools.actions,
     'sca-add-rule':b=>{const list=b.closest('details').querySelector('.sca-fees');list.insertAdjacentHTML('beforeend',feeRow());list.lastElementChild.querySelector('select').focus();},
     'sca-remove-rule':b=>b.closest('.sca-fee-row').remove(),
     'ws-remove-column':async b=>{
@@ -697,6 +702,7 @@ async function uploadFiles(f,values,external) {
   };
   const forms = {
     ...stageEditor.forms,
+    ...boardTools.forms,
     async 'ws-delete-column'(f,v) {await api('/api/workspaces/solutions/stages/'+f.dataset.id,'DELETE',Object.fromEntries(v));await saved('Stage deleted.');},
     async 'ws-history'(f, v) {
       await api('/api/engagements/' + f.dataset.id + '/existing-agreement', 'POST', {

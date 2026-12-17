@@ -37,7 +37,7 @@
 .map-branch header { position: relative; display: flex; align-items: center; gap: 10px; min-height: 66px; padding: 11px 34px 11px 14px; border-radius: 9px;
   transition: border-color var(--map-ease), box-shadow var(--map-ease), transform var(--map-ease); }
 .map-branch header h2 { flex: 1; min-width: 0; font-size: 14px; line-height: 20px; }
-.map-branch header > .map-count { flex: none; box-sizing: border-box; min-width: 30px; height: 26px; padding: 0 8px; font-size: 13px; font-weight: 600; line-height: 24px; text-align: center; }
+.map-branch header > .map-count { flex: none; box-sizing: border-box; min-width: 30px; height: 26px; padding: 0 8px; font-size: 13px; font-weight: 500; line-height: 24px; text-align: center; }
 .map-branch:hover header { border-color: var(--map-accent); box-shadow: var(--shadow-lift); }
 .map-branch:hover::before { border-color: var(--map-accent); }
 

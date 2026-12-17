@@ -16,6 +16,11 @@ import { activityItems, adminPage, claudePanel, consentPage, alertRows, auditRow
 const main = document.querySelector('#main');
 const chrome = document.querySelector('#shell');
 const dialog = document.querySelector('#dialog');
+// Thin bar across the top of the screen while a page you clicked is loading.
+const progress = Object.assign(document.createElement('div'), { className: 'nav-progress', hidden: true });
+progress.setAttribute('aria-hidden', 'true');
+document.body.append(progress);
+let progressTimer;
 const status = document.querySelector('#toast');
 const tutorials = createTutorials(api);
 let user = null;
@@ -130,6 +135,7 @@ function show(html, focus, hash, tutorial) {
   const selectedStage = main.querySelector('.deal-board > .chosen');
   if (selectedStage) selectedStage.parentElement.scrollLeft = selectedStage.offsetLeft;
   main.setAttribute('aria-busy', 'false');
+  clearTimeout(progressTimer); progress.hidden = true;
   // Switching tabs within the same page (only ?tab= or other query changes) keeps your scroll position.
   const samePage = shownPath === location.pathname;
   shownPath = location.pathname;
@@ -187,8 +193,8 @@ async function render({ focus = false } = {}) {
   chrome.innerHTML = publicRoute ? '' : shell(user, path, zone);
   main.setAttribute('aria-busy', 'true');
   // Keep the current page on screen while the next one loads, so switching pages doesn't flash blank.
-  // Only swap in the Loading message if the load is slow.
-  if (focus) setTimeout(() => { if (current === revision && main.getAttribute('aria-busy') === 'true') main.innerHTML = '<p class="loading" role="status">Loading…</p>'; }, 400);
+  // For a page you clicked (not a background refresh), show the top progress bar if loading takes over 150ms.
+  if (focus) { clearTimeout(progressTimer); progressTimer = setTimeout(() => { if (current === revision && main.getAttribute('aria-busy') === 'true') progress.hidden = false; }, 150); }
   try {
     let html;
     if (path === '/forgot-password') html = forgotPasswordPage();
@@ -687,6 +693,8 @@ document.addEventListener('click', async event => {
 });
 
 document.addEventListener('change', event => {
+  const fold = event.target.closest('details.access-fold');
+  if (fold) fold.querySelector('[data-access-count]').textContent = fold.querySelectorAll('input:checked').length + ' selected';
   const form = event.target.closest('form[data-form]');
   if (!form) return;
   if (form.dataset.form === 'card-edit' && event.target.name === 'stage') form.querySelector('[data-outcome]').hidden = event.target.value !== 'closed';
