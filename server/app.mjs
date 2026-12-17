@@ -38,6 +38,7 @@ const assets = new Map(Object.entries({
   '/blueprint.css': ['blueprint.css','text/css; charset=utf-8'],
   '/map.css': ['map.css','text/css; charset=utf-8'],
   '/modals.css': ['modals.css','text/css; charset=utf-8'],
+  '/controls.css': ['controls.css','text/css; charset=utf-8'],
   '/board-filters.css': ['board-filters.css','text/css; charset=utf-8'],
   '/board-filters.mjs': ['board-filters.mjs','text/javascript; charset=utf-8'],
   '/intro-tracker.css': ['intro-tracker.css','text/css; charset=utf-8'],
