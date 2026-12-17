@@ -18,7 +18,7 @@ const panel = (title, contents, extra = '') =>
   `<section class="panel stack ${extra}"><h2>${h(title)}</h2>${contents}</section>`;
 const grid = (children) => `<div class="form-grid">${children}</div>`;
 const fields = (values) =>
-  `<dl class="deal-facts">${values.map(([k, v]) => `<div><dt>${h(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+  `<dl class="deal-facts">${values.map(([k, v]) => `<div><dt>${h(k)}</dt><dd>${v === '—' ? '<span class="empty-value">—</span>' : v}</dd></div>`).join('')}</dl>`;
 const tabs = (items, active, label) =>
   `<nav aria-label="${h(label)}" class="ws-tabs">${items.map(([id, name, url]) => `<a href="${h(url)}"${id === active ? ' aria-current="page"' : ''}>${h(name)}</a>`).join('')}</nav>`;
 const urlWith = (path, query, change) => {
