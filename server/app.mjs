@@ -42,6 +42,7 @@ const assets = new Map(Object.entries({
   '/board-filters.css': ['board-filters.css','text/css; charset=utf-8'],
   '/board-filters.mjs': ['board-filters.mjs','text/javascript; charset=utf-8'],
   '/intro-tracker.css': ['intro-tracker.css','text/css; charset=utf-8'],
+  '/headers.css': ['headers.css','text/css; charset=utf-8'],
   '/intro-tracker.mjs': ['intro-tracker.mjs','text/javascript; charset=utf-8'],
   '/map-actions.mjs': ['map-actions.mjs','text/javascript; charset=utf-8'],
   '/client-actions.mjs': ['client-actions.mjs','text/javascript; charset=utf-8'],
