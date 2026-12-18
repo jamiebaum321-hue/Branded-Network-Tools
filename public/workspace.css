@@ -435,11 +435,12 @@ details.panel[open] > summary {
 
 /* Weekly update preview: title + count on the left, items on the right; empty sections fold into one row */
 article.weekly-preview { padding: 0; gap: 0; overflow: hidden; }
-article.weekly-preview > h3 { padding: 22px 28px 2px; font-size: 18px; }
-article.weekly-preview > .weekly-range {
-  padding: 0 28px 18px; border-bottom: 1px solid #eef1f4; color: #5b6878;
-  font: 500 12px/1.4 'IBM Plex Mono', monospace; letter-spacing: 0.04em; text-transform: uppercase;
-}
+/* Header: small "Weekly update" label, client name large, date range as a pill in the page font */
+article.weekly-preview > .weekly-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px 16px; padding: 22px 28px 18px; border-bottom: 1px solid #eef1f4; }
+.weekly-head small { display: block; margin-bottom: 8px; color: #25639d; font: 500 12px/1 Inter, sans-serif; }
+.weekly-head h3 { margin: 0; color: #10253d; font: 600 22px/1.2 Inter, sans-serif; letter-spacing: -0.01em; }
+.weekly-head .weekly-range { display: inline-flex; align-items: center; gap: 7px; margin: 0; padding: 6px 12px; border-radius: 99px; background: #f1f4f7; color: #3d4b5c; font: 500 13px/1 Inter, sans-serif; white-space: nowrap; }
+.weekly-head .weekly-range .icon { width: 14px; height: 14px; color: #6b7a8a; }
 article.weekly-preview > section {
   display: grid; grid-template-columns: minmax(160px, 240px) minmax(0, 1fr); align-items: start; gap: 20px;
   padding: 16px 28px; border-top: 0; border-bottom: 1px solid #eef1f4;
@@ -447,7 +448,7 @@ article.weekly-preview > section {
 article.weekly-preview > section h4 { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .weekly-count {
   padding: 4px 7px; border-radius: 20px; background: #e7f0f8; color: #25639d;
-  font: 600 11px/1 'IBM Plex Mono', monospace;
+  font: 500 11.5px/1 Inter, sans-serif;
 }
 article.weekly-preview > section ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 article.weekly-preview > section li { position: relative; padding-left: 16px; font-size: 14px; color: #10253d; }
@@ -456,12 +457,12 @@ article.weekly-preview > section li::before {
 }
 .weekly-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 16px 28px 22px; background: #fafbfc; }
 .weekly-empty b {
-  margin-right: 4px; color: #6b7a8a; font: 600 11px/1 'IBM Plex Mono', monospace; letter-spacing: 0.06em; text-transform: uppercase;
+  margin-right: 4px; color: #6b7a8a; font: 500 12.5px/1 Inter, sans-serif;
 }
 .weekly-empty span { padding: 4px 10px; border: 1px solid #e2e8ee; border-radius: 20px; background: white; color: #6b7a8a; font-size: 12.5px; }
 @media (max-width: 640px) {
   article.weekly-preview > section { grid-template-columns: 1fr; gap: 10px; padding: 14px 18px; }
-  article.weekly-preview > h3, article.weekly-preview > .weekly-range, .weekly-empty { padding-inline: 18px; }
+  article.weekly-preview > .weekly-head, .weekly-empty { padding-inline: 18px; }
 }
 
 /* "Additional client access": collapsed row with a count */
@@ -536,3 +537,50 @@ details.audit-details > code { position: absolute; right: 0; top: 36px; z-index:
 @media (max-width: 900px) {
   .sca-layout { grid-template-columns: 1fr; }
 }
+
+/* File boxes (SCA Agreement and files, Client intake Uploaded files, public intake form):
+   header with count, file rows with a coloured type tile, drop zone with purpose + Upload on one line.
+   List and uploader sit side by side when the box is wide, stacked when narrow. */
+.file-box { display: grid; gap: 14px; container-type: inline-size; }
+.file-head { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid #eef1f4; }
+.file-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.file-count { margin-left: auto; padding: 5px 9px; border-radius: 99px; background: #f1f4f7; color: #6b7a8a; font: 500 12px/1 Inter, sans-serif; white-space: nowrap; }
+.file-note { margin: 0; font-size: 13.5px; line-height: 1.5; }
+.file-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); align-items: start; gap: 16px 24px; }
+.file-body > form { display: grid; gap: 10px; }
+.ws-files.file-rows { display: grid; border: 1px solid #eef1f4; border-radius: 10px; overflow: hidden; }
+.ws-files.file-rows li { display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 11px 14px; border: 0; border-top: 1px solid #eef1f4; background: #fff; }
+.ws-files.file-rows li:first-child { border-top: 0; }
+.ws-files.file-rows li:hover { background: #f8fafc; }
+.file-type { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; background: #e7f0f8; color: #25639d; font: 600 10.5px/1 Inter, sans-serif; letter-spacing: 0.02em; }
+.file-type.pdf { background: #fde8e8; color: #b3261e; }
+.file-type.sheet { background: #e2f3ea; color: #2f7a52; }
+.file-type.image { background: #ece6fb; color: #5b3fb0; }
+.file-meta { display: grid; flex: 1; gap: 3px; min-width: 0; }
+.file-meta a, .file-meta strong { overflow: hidden; color: #10253d; font: 500 14px/1.3 Inter, sans-serif; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.file-meta a:hover { color: #25639d; text-decoration: underline; }
+.ws-files.file-rows .file-meta small { color: #6b7a8a; font-size: 12.5px; line-height: 1.3; }
+.file-purpose { flex: none; padding: 4px 9px; border-radius: 99px; background: #f1f4f7; color: #536575; font: 500 12px/1 Inter, sans-serif; white-space: nowrap; }
+.file-purpose-inline { display: none; }
+.file-download { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: #6b7a8a; }
+.file-download:hover { background: #eef3f8; color: #25639d; }
+.file-download .icon { width: 16px; height: 16px; }
+@container (max-width: 520px) {
+  .file-purpose { display: none; }
+  .file-purpose-inline { display: inline; }
+}
+.file-empty { display: flex; align-items: center; gap: 12px; margin: 0; padding: 16px; border: 1px solid #eef1f4; border-radius: 10px; color: #6b7a8a; font-size: 14px; }
+.file-empty .icon { width: 20px; height: 20px; color: #aab4bf; }
+/* The real file input covers the whole zone (transparent), so click and drag-and-drop both work without extra code. */
+.file-drop { position: relative; display: grid; justify-items: center; gap: 6px; padding: 22px 16px; border: 1.5px dashed #c5d3df; border-radius: 10px; background: #f8fafc; text-align: center; cursor: pointer; }
+.file-drop:hover, .file-drop:focus-within, .file-drop.has-files { border-color: #25639d; background: #f1f6fb; }
+.file-drop:focus-within { outline: 2px solid #25639d; outline-offset: 2px; }
+.file-drop > .icon { box-sizing: content-box; width: 18px; height: 18px; padding: 9px; border-radius: 50%; background: #e7f0f8; color: #25639d; }
+.file-drop b { color: #10253d; font: 500 14px/1.3 Inter, sans-serif; }
+.file-drop b u { color: #25639d; text-decoration: none; }
+.file-drop small { max-width: 100%; overflow-wrap: anywhere; color: #6b7a8a; font-size: 12.5px; line-height: 1.3; }
+.file-drop input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.file-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; }
+.file-actions .field { margin: 0; }
+.file-actions .field > span { color: #6b7a8a; font-size: 12px; font-weight: 500; }
+.file-actions .button { width: auto; min-height: 44px; padding-inline: 18px; }
