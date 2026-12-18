@@ -22,6 +22,14 @@ import { changePitch, createSource, pitches, source, submitInquiry } from './inq
 import { ready, reconcileMatch, resolveMail } from './mail.mjs';
 import { salesColumns, addSalesColumn, removeSalesColumn, renameSalesColumn, reorderSalesColumns } from './sales-stages.mjs';
 import { weeklyReportFile } from './pdf.mjs';
+import { mapInputs, relationshipMap } from './solution-clients.mjs';
+
+// Board cards show the same active-introduction count as Client Portal: people on the map that aren't Closed.
+function withIntroductions(s, rows) {
+  const maps = mapInputs(s, [...new Set(rows.map((row) => row.client_id).filter(Boolean))]);
+  return rows.map((row) => ({ ...row,
+    intro_count: row.client_id ? relationshipMap(maps.get(row.client_id)).filter((n) => n.stage !== 'closed').length : 0 }));
+}
 
 const key = '([\\w-]{1,80})';
 const line = '(solutions|media|capital)';
@@ -40,7 +48,7 @@ export function registerWorkspaceRoutes(route, s, config) {
   route('DELETE','/api/workspaces/solutions/stages/'+key,({actor,ids,data})=>removeSalesColumn(s,actor,ids[0],data || {}));
   route('POST', '/api/workspaces/media/targets', ({ actor, data }) => addTargets(s, actor, data));
   route('GET', '/api/workspaces/' + line, ({ actor, ids: [line] }) => ({
-    deals: deals(s, actor, line, config),
+    deals: withIntroductions(s, deals(s, actor, line, config)),
     ...(line==='solutions'?{stages:salesColumns(s)}:{}),
     owners: workspaceAccounts(s, actor, line),
     today: todayKey(config.timeZone),

@@ -80,6 +80,16 @@ try {
   await page.evaluate(()=>document.fonts.ready);
   assert(await page.evaluate(()=>document.fonts.check('40px Anton')));
   await capture(page, 'pipelines-expanded');
+  const firstCard=page.locator('.deal-card').first();
+  assert(await firstCard.getByRole('button',{name:/^Record activity for /}).isVisible());
+  assert.equal(await firstCard.locator('.card-icon').count(),5);
+  const engagementColumn=page.locator('[data-ws-stage="first_engagement"]');
+  await engagementColumn.getByRole('button',{name:'Collapse Engagement'}).click();
+  await page.locator('[data-ws-stage="first_engagement"].is-folded').waitFor();
+  assert((await engagementColumn.boundingBox()).width<70);
+  await page.reload(); await page.locator('[data-ws-stage="first_engagement"].is-folded').waitFor();
+  await engagementColumn.getByRole('button',{name:'Expand Engagement'}).click();
+  await page.locator('[data-ws-stage="first_engagement"]:not(.is-folded) .deal-card').first().waitFor();
   await page.getByRole('switch',{name:'Compact cards'}).click(); await page.locator('.compact-cards').waitFor();
   assert(!await page.locator('.card-top').first().isVisible());
   assert(await page.locator('.deal-card').evaluateAll(cards=>cards.every(card=>card.getBoundingClientRect().height<=75)));

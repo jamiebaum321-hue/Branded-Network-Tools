@@ -1722,6 +1722,7 @@ test('files can be renamed, soft-deleted and restored; agreement and intake file
   await f.admin('/api/files/'+asset.id,{},'DELETE');
   assert(!(await f.admin(path)).files.some(x=>x.id===asset.id));
   assert(!(await f.admin('/api/clients/'+cid)).files.some(x=>x.id===asset.id));
+  assert.equal(Number((await f.admin('/api/workspaces/solutions')).deals.find(d=>d.id===deal.id).file_count),1);
   await f.admin('/api/files/'+asset.id,undefined,'GET',404);
   assert.deepEqual((await f.admin('/api/clients/'+cid+'/deleted-files')).items.map(x=>[x.id,x.deleted_by]),[[asset.id,'First Admin']]);
   await f.admin('/api/files/'+asset.id,{},'DELETE',404);
@@ -1765,4 +1766,18 @@ test('files can be renamed, soft-deleted and restored; agreement and intake file
 
   const actions=(await f.admin('/api/admin/audit')).items.map(r=>r.action);
   for(const a of ['file.renamed','file.deleted','file.restored']) assert(actions.includes(a),a);
+});
+
+test('board cards carry the client file count and the same active introduction count as Client Portal',async t=>{
+  const f=await fixture(t),client=await f.addClient('Juniper Hall'),root='/api/clients/'+client.id;
+  const deal=(await f.admin('/api/workspaces/solutions')).deals.find(d=>d.client_id===client.id);
+  await f.admin('/api/engagements/'+deal.id+'/files',{name:'deck.bin',purpose:'asset',data:Buffer.from('deck').toString('base64')});
+  const form='/api'+(await f.admin(root+'/form-link',{})).path;
+  await f.check(form+'/submit',{method:'POST',body:{company:'Juniper Hall',contact_name:'Jo',contact_email:'jo@example.test',
+    priority_targets:[{company:'Atlas Foods',contact:'Ana'},{company:'Birch Hotels',contact:'Ben'}]}});
+  const card=(await f.admin('/api/workspaces/solutions')).deals.find(d=>d.id===deal.id);
+  const listed=(await f.admin('/api/clients?q=Juniper')).items.find(c=>c.id===client.id);
+  assert.equal(Number(card.file_count),1);
+  assert.equal(card.intro_count,listed.active_introductions);
+  assert.equal(card.intro_count,2);
 });

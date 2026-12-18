@@ -111,11 +111,26 @@ function detailValue(key, value) {
   if (key.endsWith('_url')) return outboundLink(value);
   return h(value);
 }
-function boardCard(row, extra='') {
+// Quick actions along the bottom of each board card. Only actions Branded uses: no calls or chat.
+function cardIcons(row, today) {
+  const d=row.details, due=followupDate(row), late=due && today && due<today, intros=Number(row.intro_count)||0, files=Number(row.file_count)||0;
+  const name=h(row.company), client=row.client_id?'/clients/'+encodeURIComponent(row.client_id):'';
+  const count=n=>n?`<b class="card-count">${n>99?'99+':n}</b>`:'';
+  const tool=(glyph,label,body,attrs)=>`<${attrs.href?'a':'button type="button"'} class="card-icon" draggable="false" aria-label="${h(label)}" title="${h(label)}" ${attrs.href?`href="${h(attrs.href)}"`:''}${attrs.extra||''}>${icon(glyph)}${body}</${attrs.href?'a':'button'}>`;
+  const off=(glyph,label)=>`<span class="card-icon is-off" title="${h(label)}" aria-label="${h(label)}" role="img">${icon(glyph)}</span>`;
+  return `<footer class="card-icons">
+    ${tool('edit','Record activity for '+row.company,'',{extra:` data-action="ws-log" data-id="${h(row.id)}"`})}
+    ${tool('calendar',due?`Follow-up date ${due}${late?' (overdue)':''}. Change it`:'Set follow-up date',due?`<time class="card-due${late?' is-late':''}" datetime="${h(due)}">${h(formatDate(due+'T12:00:00Z','UTC'))}</time>`:'',{extra:` data-action="ws-followup" data-id="${h(row.id)}"`})}
+    ${client?tool('network',intros+' active introduction'+(intros===1?'':'s')+' · open Introduction map',count(intros),{href:client+'?tab=map'}):off('network','No client yet, so no Introduction map')}
+    ${client?tool('folder',files+' file'+(files===1?'':'s')+' · open Client intake',count(files),{href:client+'?tab=intake'}):off('folder','No files')}
+    ${d.contact_email?tool('mail','Email '+(d.contact||row.company),'',{href:'mailto:'+d.contact_email}):off('mail','No contact email')}
+  </footer>`.replace(/\n\s*/g,'');
+}
+function boardCard(row, extra='', today='') {
   const d=row.details, contact=d.contact || row.intake_contact || '', note=d.pipeline_note || row.card_note || d.next_action || '';
-  return `<a class="deal-card" draggable="true"${extra} data-deal="${h(row.id)}" data-version="${row.version}" data-stage="${h(row.signed_at?'signed':row.stage)}" data-company="${h(row.company)}" href="${base(row.line,row.id)}" title="${h([row.title,contact,note].filter(Boolean).join(' · '))}">
+  return `<article class="deal-card" draggable="true"${extra} data-deal="${h(row.id)}" data-version="${row.version}" data-stage="${h(row.signed_at?'signed':row.stage)}" data-company="${h(row.company)}">
     <span class="card-top" aria-hidden="true"><span class="bp-initials">${h(initials(row.company))}</span>${icon('diagonal')}</span>
-    <strong>${h(row.company)}</strong>${contact?`<span class="lead-contact">${h(contact)}</span>`:''}${note?`<span class="lead-note">${h(note)}</span>`:''}</a>`;
+    <a class="deal-card-link" draggable="false" href="${base(row.line,row.id)}" title="${h([row.title,contact,note].filter(Boolean).join(' · '))}"><strong>${h(row.company)}</strong></a>${contact?`<span class="lead-contact">${h(contact)}</span>`:''}${note?`<span class="lead-note">${h(note)}</span>`:''}${cardIcons(row,today)}</article>`;
 }
 const mailStatus = (k) =>
   ({
@@ -125,11 +140,17 @@ const mailStatus = (k) =>
     check_delivery: 'Verify delivery',
     failed: 'Failed',
   })[k] || '';
+// Collapsed stage columns are remembered in this browser, by stage id.
+const foldKey='branded-folded-stages';
+function foldedStages() {
+  try { const list=JSON.parse(localStorage.getItem(foldKey)||'[]'); return new Set(Array.isArray(list)?list.map(String):[]); }
+  catch { return new Set(); }
+}
 function boardView(data, query, admin) {
   const owner=query.get('owner') || '', search=query.get('q') || '';
   // Advanced filters and sort come from the address; search hides cards in place so typing never reloads the board.
   const filtered=applySort(applyFilters(data.deals,query),query), visible=filtered.filter(row=>matchesSearch(row,search));
-  const totals=salesSummary(data.deals,data.today), compact=localStorage.getItem('branded-card-density')==='compact';
+  const totals=salesSummary(data.deals,data.today), compact=localStorage.getItem('branded-card-density')==='compact', folded=foldedStages();
   const definitions={won:'Total contract value of signed engagements',lost:'Total contract value of closed-lost opportunities',
     mrr:'Monthly recurring revenue from active signed retainers',arr:'Annual recurring revenue equals monthly recurring revenue multiplied by 12'};
   const liveStages=new Set(data.stages.filter(stage=>!['signed','dead'].includes(stage.id)).map(stage=>stage.id));
@@ -142,9 +163,10 @@ function boardView(data, query, admin) {
     ${filterChips(query,data,base('solutions'))}${filterDrawer(query,data)}${sortMenu(query)}
     <div class="board-scrollbar" hidden tabindex="0" role="region" aria-label="Scroll pipeline stages horizontally"><div></div></div>
     <div class="deal-board sales-board${compact?' compact-cards':''}" aria-label="Solutions sales stages">${data.stages.map(({id,name,color})=>{
-      const rows=filtered.filter(row=>(row.signed_at?'signed':row.stage)===id), shown=rows.filter(row=>matchesSearch(row,search)).length;
-      return `<section class="deal-column tone-${color}" data-ws-stage="${h(id)}"><header><h2>${h(name)}</h2><span>${shown}</span></header>
-        ${rows.map(r=>boardCard(r,` data-search="${h(searchText(r))}" data-open="${!r.signed_at && liveStages.has(r.stage)?1:0}"${matchesSearch(r,search)?'':' hidden'}`)).join('')}<p class="quiet empty-stage"${shown?' hidden':''}>No engagements</p></section>`;
+      const rows=filtered.filter(row=>(row.signed_at?'signed':row.stage)===id), shown=rows.filter(row=>matchesSearch(row,search)).length, slim=folded.has(id);
+      return `<section class="deal-column tone-${color}${slim?' is-folded':''}" data-ws-stage="${h(id)}"><header><h2>${h(name)}</h2><span>${shown}</span>
+        <button type="button" class="column-fold" data-action="ws-fold" data-id="${h(id)}" aria-expanded="${!slim}" aria-label="${slim?'Expand':'Collapse'} ${h(name)}" title="${slim?'Expand':'Collapse'} stage">${icon('chevron')}</button></header>
+        ${rows.map(r=>boardCard(r,` data-search="${h(searchText(r))}" data-open="${!r.signed_at && liveStages.has(r.stage)?1:0}"${matchesSearch(r,search)?'':' hidden'}`,data.today)).join('')}<p class="quiet empty-stage"${shown?' hidden':''}>No engagements</p></section>`;
     }).join('')}</div></section>`;
 }
 
@@ -643,6 +665,22 @@ async function uploadFiles(f,values,external) {
       showDialog('Delete '+stage.name,form('ws-delete-column',`<p>${remaining?`${remaining} engagement${remaining===1?'':'s'} will move to the stage you select.`:'This stage is empty.'}</p>`+
         (remaining?select('Move engagements to','destination',columns.filter(c=>c.id!==key && !['signed','dead'].includes(c.id))):'')+submit('Delete stage'),key));
     },
+    'ws-fold': async b=>{
+      const folded=foldedStages(), key=b.dataset.id, keyboard=b.matches(':focus-visible');
+      if(folded.has(key)) folded.delete(key); else folded.add(key);
+      localStorage.setItem(foldKey,JSON.stringify([...folded]));
+      await render();
+      if(keyboard) document.querySelector(`[data-ws-stage="${CSS.escape(key)}"] .column-fold`)?.focus();
+    },
+    'ws-log': async b=>{
+      const record=await api('/api/engagements/'+encodeURIComponent(b.dataset.id));
+      showDialog('Record activity · '+record.deal.company,workView(record,await eligible(record.deal.line),getZone(),true));
+    },
+    'ws-followup': async b=>{
+      const {deal}=await api('/api/engagements/'+encodeURIComponent(b.dataset.id));
+      showDialog('Follow-up date · '+deal.company,form('ws-followup',hidden('version',deal.version)+
+        field(labels.due,'due',deal.details.due||'',{type:'date'})+'<p class="quiet">Leave it empty to clear the date.</p>'+submit('Save date'),deal.id));
+    },
     'ws-density': async () => { localStorage.setItem('branded-card-density',localStorage.getItem('branded-card-density')==='compact'?'comfortable':'compact'); await render(); },
     'ws-history': async () => {
       const { deal } = await currentDeal();
@@ -781,6 +819,11 @@ async function uploadFiles(f,values,external) {
         details: splitDetails(v),
       });
       await saved('Stage updated.');
+    },
+    async 'ws-followup'(f, v) {
+      const due=v.get('due');
+      await api('/api/engagements/'+encodeURIComponent(f.dataset.id),'PATCH',{version:Number(v.get('version')),details:{due:due||''}});
+      await saved(due?'Follow-up date saved.':'Follow-up date cleared.');
     },
     async 'ws-team'(f, v) {
       await api('/api/engagements/' + f.dataset.id + '/team', 'PUT', { users: v.getAll('users') });

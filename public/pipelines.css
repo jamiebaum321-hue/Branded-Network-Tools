@@ -25,3 +25,42 @@
 #dialog .form-grid > .chosen-client small { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 #dialog .form-grid > .chosen-client strong { font-size: 15px; font-weight: 600; }
 #dialog :is([data-form="ws-create"],[data-form="ws-save"]) .form-grid > .field:has(textarea) { grid-column: 1 / -1; }
+
+/* Engagement board columns: a chevron in each header collapses the stage to a thin strip.
+   The board is a scrolling row of fixed-width columns, so a collapsed strip frees its space for the others. */
+.deal-board.sales-board { --stage-w: max(185px,calc((100% - 48px)/5)); display: flex; align-items: stretch; }
+.deal-board.sales-board > .deal-column { flex: 0 0 var(--stage-w); }
+.deal-board.sales-board > .deal-column.is-folded { flex-basis: 52px; }
+@media (max-width: 900px) { .deal-board.sales-board { --stage-w: max(200px,calc((100% - 24px)/3)); } }
+@media (max-width: 600px) { .deal-board.sales-board { --stage-w: max(190px,78%); } }
+.sales-board .deal-column > header { display: flex; align-items: center; gap: 8px; }
+.sales-board .deal-column > header h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.column-fold { display: grid; place-items: center; width: 26px; height: 26px; margin-right: -4px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #6b7c8d; cursor: pointer; }
+.column-fold .icon { width: 16px; height: 16px; transform: rotate(180deg); }
+.column-fold:hover { background: #e6ecf2; color: var(--ink); }
+.column-fold:focus-visible { outline: 2px solid #25639d; outline-offset: 1px; }
+.sales-board .deal-column.is-folded { padding: 0 4px 10px; overflow: hidden; }
+.sales-board .deal-column.is-folded > header { height: auto; flex-direction: column; gap: 10px; padding: 10px 0; }
+.sales-board .deal-column.is-folded > header h2 { order: 3; writing-mode: vertical-rl; overflow: visible; text-overflow: clip; font-size: 14px; }
+.sales-board .deal-column.is-folded > header span { order: 2; }
+.sales-board .deal-column.is-folded .column-fold { order: 1; margin: 0; }
+.sales-board .deal-column.is-folded .column-fold .icon { transform: none; }
+.sales-board .deal-column.is-folded > :is(.deal-card,.empty-stage) { display: none; }
+
+/* Engagement cards: the whole card opens the engagement (stretched link); icons sit above that link. */
+.sales-board .deal-card { position: relative; cursor: grab; }
+.sales-board .deal-card .deal-card-link { color: inherit; text-decoration: none; }
+.sales-board .deal-card .deal-card-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.sales-board .deal-card .deal-card-link:focus-visible { outline: none; }
+.sales-board .deal-card:has(.deal-card-link:focus-visible) { outline: 2px solid #25639d; outline-offset: 2px; }
+.card-icons { position: relative; z-index: 1; display: flex; align-items: center; gap: 1px; margin-top: 12px; padding-top: 8px; margin-inline: -4px; border-top: 1px solid #e4e9ee; }
+.card-icon { flex: none; position: relative; display: inline-flex; align-items: center; gap: 3px; min-width: 26px; height: 28px; padding: 0 4px; border: 0; border-radius: 6px; background: transparent; color: #5b6b7b; font: 500 12px/1 Inter, sans-serif; text-decoration: none; cursor: pointer; }
+.card-icon .icon { width: 16px; height: 16px; flex: none; }
+.card-icon:hover { background: #eef3f8; color: #25639d; }
+.card-icon:focus-visible { outline: 2px solid #25639d; outline-offset: 0; }
+.card-icon.is-off { color: #c3ccd5; cursor: default; }
+.card-icon.is-off:hover { background: transparent; }
+.card-count { position: absolute; top: 0; right: -2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: #25639d; color: #fff; font: 600 10px/16px Inter, sans-serif; text-align: center; }
+.card-due { color: #40566c; white-space: nowrap; }
+.card-due.is-late { color: #b3261e; }
+.sales-board.compact-cards .card-icons { display: none; }
