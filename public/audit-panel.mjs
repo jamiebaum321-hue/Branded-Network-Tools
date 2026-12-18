@@ -1,6 +1,6 @@
 // Settings > Audit log: the typeable Action filter and the right-hand details panel.
 // The panel reads each entry from its table row (data-audit), so stepping with Previous/Next needs no extra requests.
-// Restore shows only when the server says the record is still deleted and can come back (clients and files).
+// Restore shows only when the server says the record is still deleted and can come back (clients, files, projects, map connections).
 import { btn, h, icon, initials } from './ui.mjs';
 
 // Typed text matches from the start of any word: "de" finds Deleted, not Added; "in" finds Invited and Signed in.
@@ -76,7 +76,8 @@ export function auditPanel({ api, render, notify, clipboard, getZone, loadMore }
     el.querySelector('[data-action="audit-prev"]').disabled = at <= 0;
     el.querySelector('[data-action="audit-next"]').disabled = at >= list.length - 1 && !document.querySelector('[data-action="more-audit"]');
     el.querySelector('[data-audit-restore]').innerHTML = entry.restorable
-      ? btn('Restore', { action: 'audit-restore', kind: 'primary', glyph: 'history', data: `data-seq="${h(entry.seq)}"` }) : '';
+      ? btn('Restore', { action: 'audit-restore', kind: 'primary', glyph: 'history', data: `data-seq="${h(entry.seq)}"` })
+      : entry.restore_blocked ? `<small class="audit-blocked">${icon('info')}${h(entry.restore_blocked)}</small>` : '';
     if (!el.open) el.showModal();
     el.querySelector('.audit-drawer-body').scrollTop = 0;
     row.scrollIntoView({ block: 'nearest' });

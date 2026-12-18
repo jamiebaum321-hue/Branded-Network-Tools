@@ -99,7 +99,7 @@ export const guides = {
   'settings-audit': guide('Audit log', [
     ['[name="user_id"]', 'Choose a user', 'Select a user to review their activity, or keep All users to see the whole team.'],
     ['[name="module"]', 'Narrow the results', 'Pick a module or date range, type in Action to find one fast (like "Del" for Deleted), or search by name or ID, then choose Apply.'],
-    ['.audit-panel', 'Read an event', 'Each row shows what changed, who did it and when. Select a row or the eye icon to open its details. Deleted clients and files can be restored from there.'],
+    ['.audit-panel', 'Read an event', 'Each row shows what changed, who did it and when. Select a row or the eye icon to open its details. Deleted clients, files, projects and map connections can be restored from there.'],
   ]),
   'settings-import': guide('Import JSON', [
     ['[name="file"]', 'Select an export', 'Choose the version 1 JSON export you want to import.'],

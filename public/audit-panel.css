@@ -58,3 +58,5 @@ dialog.audit-drawer[open] { animation: drawer-in .18s ease-out; }
   dialog.audit-drawer { border-radius: 0; }
   .audit-drawer-body, .audit-drawer .drawer-head, .audit-drawer-foot { padding-inline: 18px; }
 }
+.audit-blocked { display: inline-flex; align-items: flex-start; gap: 6px; max-width: 230px; color: #8a5a00; font-size: 12.5px; line-height: 1.35; text-align: left; }
+.audit-blocked .icon { flex: none; width: 15px; height: 15px; margin-top: 1px; }
