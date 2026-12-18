@@ -148,9 +148,9 @@ export function shell(user, location, zone) {
     <div class="workspace-menu">${Object.entries(names).filter(([id])=>id!=='solutions' || allowed.includes(id) || user.role==='admin').map(([id,name])=>`<a href="/work/${id}" ${line===id?'aria-current="true"':''}><span class="ws-dot dot-${id}"></span>${name}${line===id?icon('check'):''}</a>`).join('')}</div></details>`;
   const sections = line==='solutions' && (allowed.includes('solutions') || user.role==='admin') ? [
     ['/work/solutions','Pipelines','board',location==='/' || location.startsWith('/work')],
+    ['/introductions','Introductions','network',location==='/introductions'],
     ['/projects','Project management','folder',location==='/projects'],
     ['/clients','Client Portal','team',location.startsWith('/clients') || location.startsWith('/pipeline')],
-    ['/introductions','Introductions Summary','network',location==='/introductions'],
   ] : [];
   if (user.role==='admin') sections.push(['/admin','Settings','settings',location==='/admin'||location==='/operations']);
   const current = sections.find(section => section[3]);
