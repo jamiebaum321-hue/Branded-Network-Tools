@@ -62,11 +62,11 @@ function decodeFile(input) {
 }
 function insert(s, f, { client = null, deal = null, form = null }, list) {
 const existing=s.get(`SELECT id,name,purpose,(SELECT note FROM attachment_lists WHERE file_id=attachments.id) list_note
-    FROM attachments WHERE (form_key=? OR engagement_id=?) AND name=? AND purpose=? AND length(bytes)=? AND bytes=?`,
+    FROM attachments WHERE (form_key=? OR engagement_id=?) AND deleted_at IS NULL AND name=? AND purpose=? AND length(bytes)=? AND bytes=?`,
     form,deal,f.name,f.purpose,f.bytes.length,f.bytes);
   if(existing) return {...existing,replayed:true};
   const used = s.get(
-    'SELECT count(*) n,coalesce(sum(length(bytes)),0) total FROM attachments WHERE form_key=? OR engagement_id=?',
+    'SELECT count(*) n,coalesce(sum(length(bytes)),0) total FROM attachments WHERE (form_key=? OR engagement_id=?) AND deleted_at IS NULL',
     form,
     deal
   );
@@ -114,13 +114,13 @@ export async function dealUpload(s, a, key, data,config) {
 }
 export function filesFor(s, deal) {
   return s.all(
-    `SELECT ${fields} FROM attachments WHERE engagement_id=? OR (client_id=? AND submission_id IS NOT NULL) ORDER BY created_at DESC`,
+    `SELECT ${fields} FROM attachments WHERE (engagement_id=? OR (client_id=? AND submission_id IS NOT NULL)) AND deleted_at IS NULL ORDER BY created_at DESC`,
     deal.id,
     deal.client_id
   );
 }
 export function authorizedFile(s, a, key) {
-  const file = s.get(`SELECT ${fields},engagement_id,client_id FROM attachments WHERE id=?`, key);
+  const file = s.get(`SELECT ${fields},engagement_id,client_id FROM attachments WHERE id=? AND deleted_at IS NULL`, key);
   if (!file) throw new AppError(404, 'File not found.');
   if (file.engagement_id) engagement(s, a, file.engagement_id);
   else {
@@ -171,7 +171,84 @@ export function billingDownload(s, config, key, url) {
     !timingSafeEqual(Buffer.from(expected), Buffer.from(sig))
   )
     throw new AppError(404, 'This accounting link is unavailable.');
-  const f = s.get("SELECT name,mime,bytes FROM attachments WHERE id=? AND purpose='agreement'", key);
+  const f = s.get("SELECT name,mime,bytes FROM attachments WHERE id=? AND purpose='agreement' AND deleted_at IS NULL", key);
   if (!f) throw new AppError(404, 'File not found.');
   return { ...f, bytes: Buffer.from(f.bytes) };
+}
+
+// Rename, delete and restore. Delete only hides a file (deleted_at), so it can be restored from Recently deleted.
+// Agreement and submitted intake files need DELETE typed to delete, like Delete client, because accounting emails and intake
+// history use them.
+function fileFor(s, a, key, deleted = false) {
+  const f = s.get(`SELECT id,name,purpose,engagement_id,client_id,submission_id FROM attachments
+    WHERE id=? AND deleted_at IS ${deleted ? 'NOT ' : ''}NULL`, key);
+  if (!f) throw new AppError(404, 'File not found.');
+  if (f.engagement_id) return { ...f, client_id: engagement(s, a, f.engagement_id).client_id };
+  if (!f.submission_id) throw new AppError(404, 'File not found.');
+  clientFor(s, a, f.client_id);
+  return f;
+}
+const queuedAccounting = (s, f) => f.purpose !== 'agreement' || !f.engagement_id ? 0 :
+  Number(s.get(`SELECT count(*) n FROM dispatches WHERE engagement_id=? AND status='queued'
+    AND kind IN ('agreement_signed','billing_completed')`, f.engagement_id).n);
+// A queued accounting email attaches the deal's agreements when it sends. While one waits, the last agreement on
+// the deal cannot be deleted; upload the right one first, then delete the wrong one.
+const blocksDelete = (s, f) => queuedAccounting(s, f) > 0 &&
+  !s.get(`SELECT 1 FROM attachments WHERE engagement_id=? AND purpose='agreement' AND deleted_at IS NULL AND id<>?`, f.engagement_id, f.id);
+export function fileUsage(s, a, key) {
+  requireHuman(a);
+  const f = fileFor(s, a, key);
+  return { id: f.id, name: f.name, purpose: f.purpose, intake: Boolean(f.submission_id),
+    protected: f.purpose === 'agreement' || Boolean(f.submission_id), queued_accounting: queuedAccounting(s, f), blocked: blocksDelete(s, f) };
+}
+export function renameFile(s, a, key, input) {
+  requireHuman(a);
+  const { name } = validate(object({ name: str(180) }), input);
+  return s.tx(() => {
+    const f = fileFor(s, a, key);
+    let next = name.trim().replace(/[\\/:"<>|?*\x00-\x1f\x7f]/g, '_');
+    // The extension stays, so the download still opens in the right app.
+    const ext = extname(f.name);
+    if (ext && extname(next).toLowerCase() !== ext.toLowerCase()) next += ext;
+    if (!next.replace(ext, '').trim()) throw new AppError(400, 'Enter a file name.');
+    if (next.length > 180) throw new AppError(400, 'The file name is too long.');
+    if (next === f.name) return { id: f.id, name: f.name };
+    s.run('UPDATE attachments SET name=? WHERE id=?', next, f.id);
+    audit(s, a, 'file.renamed', 'attachment', f.id, f.client_id, { from: f.name, to: next });
+    return { id: f.id, name: next };
+  });
+}
+export function deleteFile(s, a, key, input = {}) {
+  requireHuman(a);
+  const { confirm = '' } = validate(object({ confirm: str(10, 0) }, []), input || {});
+  return s.tx(() => {
+    const f = fileFor(s, a, key);
+    if ((f.purpose === 'agreement' || f.submission_id) && confirm.trim() !== 'DELETE')
+      throw new AppError(400, 'Type DELETE to confirm.');
+    if (blocksDelete(s, f))
+      throw new AppError(409, 'An accounting email for this deal is waiting to send with this agreement. Upload the right agreement first, then delete this one.');
+    const queued = queuedAccounting(s, f);
+    s.run('UPDATE attachments SET deleted_at=? WHERE id=?', iso(), f.id);
+    audit(s, a, 'file.deleted', 'attachment', f.id, f.client_id,
+      { name: f.name, purpose: f.purpose, ...(f.submission_id ? { intake: true } : {}), ...(queued ? { queued_accounting_emails: queued } : {}) });
+    return { ok: true, id: f.id, name: f.name };
+  });
+}
+export function restoreFile(s, a, key) {
+  requireHuman(a);
+  return s.tx(() => {
+    const f = fileFor(s, a, key, true);
+    s.run('UPDATE attachments SET deleted_at=NULL WHERE id=?', f.id);
+    audit(s, a, 'file.restored', 'attachment', f.id, f.client_id, { name: f.name, purpose: f.purpose });
+    return { ok: true, id: f.id, name: f.name };
+  });
+}
+export function deletedFiles(s, a, clientId) {
+  requireHuman(a);
+  clientFor(s, a, clientId);
+  return { items: s.all(`SELECT f.id,f.name,f.purpose,f.deleted_at,
+      (SELECT actor FROM audit_log WHERE entity='attachment' AND entity_id=f.id AND action='file.deleted' ORDER BY at DESC LIMIT 1) deleted_by
+    FROM attachments f LEFT JOIN engagements e ON e.id=f.engagement_id
+    WHERE (e.client_id=? OR (f.client_id=? AND f.submission_id IS NOT NULL)) AND f.deleted_at IS NOT NULL
+    ORDER BY f.deleted_at DESC LIMIT 100`, clientId, clientId) };
 }

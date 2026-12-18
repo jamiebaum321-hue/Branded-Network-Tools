@@ -30,7 +30,7 @@ function weeklyPreview(s,actor,client,query,zone) {
   const intake=s.all('SELECT version FROM submissions WHERE client_id=? AND submitted_at>=? AND submitted_at<? ORDER BY version',...window)
     .map(r=>'Client intake submitted · Version '+r.version);
   const files=s.all(`SELECT f.name,f.purpose FROM attachments f LEFT JOIN engagements e ON e.id=f.engagement_id
-    WHERE (e.client_id=? OR (f.client_id=? AND f.submission_id IS NOT NULL)) AND f.created_at>=? AND f.created_at<? ORDER BY f.created_at,f.id`,client,...window)
+    WHERE (e.client_id=? OR (f.client_id=? AND f.submission_id IS NOT NULL)) AND f.deleted_at IS NULL AND f.created_at>=? AND f.created_at<? ORDER BY f.created_at,f.id`,client,...window)
     .map(r=>r.name+' · '+r.purpose);
   const connections=new Map();
   for(const entry of s.all(`SELECT a.entity_id,a.details,n.company,n.person FROM audit_log a JOIN client_connections n ON n.client_id=a.client_id AND n.node_key=a.entity_id

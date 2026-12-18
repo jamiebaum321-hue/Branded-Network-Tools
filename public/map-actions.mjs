@@ -52,7 +52,7 @@ export function mapActions({ api, render, showDialog, notify }) {
     show(el, event.clientX, event.clientY);
   });
   // Registered after the page's own click handler, so a chosen item runs before the menu goes away.
-  document.addEventListener('click', event => { if (menu && !event.target.closest('[data-action="map-item-menu"], [data-action="client-menu"]')) closeMenu(); });
+  document.addEventListener('click', event => { if (menu && !event.target.closest('[data-action="map-item-menu"], [data-action="client-menu"], [data-action="file-menu"]')) closeMenu(); });
   document.addEventListener('keydown', event => {
     if (!menu) return;
     const items = [...menu.querySelectorAll('button')], index = items.indexOf(document.activeElement);
