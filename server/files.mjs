@@ -191,11 +191,15 @@ function fileFor(s, a, key, deleted = false) {
 const queuedAccounting = (s, f) => f.purpose !== 'agreement' || !f.engagement_id ? 0 :
   Number(s.get(`SELECT count(*) n FROM dispatches WHERE engagement_id=? AND status='queued'
     AND kind IN ('agreement_signed','billing_completed')`, f.engagement_id).n);
+// A queued accounting email attaches the deal's agreements when it sends. While one waits, the last agreement on
+// the deal cannot be deleted; upload the right one first, then delete the wrong one.
+const blocksDelete = (s, f) => queuedAccounting(s, f) > 0 &&
+  !s.get(`SELECT 1 FROM attachments WHERE engagement_id=? AND purpose='agreement' AND deleted_at IS NULL AND id<>?`, f.engagement_id, f.id);
 export function fileUsage(s, a, key) {
   requireHuman(a);
   const f = fileFor(s, a, key);
   return { id: f.id, name: f.name, purpose: f.purpose, intake: Boolean(f.submission_id),
-    protected: f.purpose === 'agreement' || Boolean(f.submission_id), queued_accounting: queuedAccounting(s, f) };
+    protected: f.purpose === 'agreement' || Boolean(f.submission_id), queued_accounting: queuedAccounting(s, f), blocked: blocksDelete(s, f) };
 }
 export function renameFile(s, a, key, input) {
   requireHuman(a);
@@ -221,6 +225,8 @@ export function deleteFile(s, a, key, input = {}) {
     const f = fileFor(s, a, key);
     if ((f.purpose === 'agreement' || f.submission_id) && confirm.trim() !== f.name)
       throw new AppError(400, 'Type the file name exactly to delete it.');
+    if (blocksDelete(s, f))
+      throw new AppError(409, 'An accounting email for this deal is waiting to send with this agreement. Upload the right agreement first, then delete this one.');
     const queued = queuedAccounting(s, f);
     s.run('UPDATE attachments SET deleted_at=? WHERE id=?', iso(), f.id);
     audit(s, a, 'file.deleted', 'attachment', f.id, f.client_id,

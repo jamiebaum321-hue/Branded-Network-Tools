@@ -1729,17 +1729,22 @@ test('files can be renamed, soft-deleted and restored; agreement and intake file
   assert((await f.admin('/api/clients/'+cid)).files.some(x=>x.id===asset.id));
   assert.equal((await f.admin('/api/clients/'+cid+'/deleted-files')).items.length,0);
 
-  // The agreement needs its exact name, and the check warns about the waiting accounting email.
-  const usage=await f.admin('/api/files/'+agreement.id+'/usage');
-  assert.equal(usage.protected,true);assert.equal(usage.queued_accounting,1);
+  // While an accounting email waits, the only agreement on the deal cannot be deleted, even with the right name.
+  let usage=await f.admin('/api/files/'+agreement.id+'/usage');
+  assert.equal(usage.protected,true);assert.equal(usage.queued_accounting,1);assert.equal(usage.blocked,true);
+  await f.admin('/api/files/'+agreement.id,{confirm:'signed.pdf'},'DELETE',409);
+  // Once the right agreement is uploaded, the wrong one can go, with its exact name.
+  const right=await f.admin(path+'/files',{name:'signed-final.pdf',purpose:'agreement',data:Buffer.from('%PDF-1.7\nright one').toString('base64')});
+  usage=await f.admin('/api/files/'+agreement.id+'/usage');assert.equal(usage.blocked,false);
   await f.admin('/api/files/'+agreement.id,{},'DELETE',400);
   await f.admin('/api/files/'+agreement.id,{confirm:'signed'},'DELETE',400);
   await f.admin('/api/files/'+agreement.id,{confirm:'signed.pdf'},'DELETE');
   assert.equal((await f.request(accountingFileUrl(f.config,agreement.id))).status,404);
-  // A waiting accounting email then goes out without the deleted agreement.
+  assert.equal((await f.admin('/api/files/'+right.id+'/usage')).blocked,true);
+  // The waiting accounting email then goes out with only the right agreement.
   f.config.accountingEmail='ap@example.test';
   const packets=[];await drainMail(f.store,f.config,'test',async(url,options)=>{packets.push(JSON.parse(options.body));return new Response(null,{status:202});});
-  assert.equal(packets.length,1);assert.equal(packets[0].message.attachments.length,0);
+  assert.equal(packets.length,1);assert.deepEqual(packets[0].message.attachments.map(a=>a.name),['signed-final.pdf']);
 
   // Submitted intake files are protected the same way; unsubmitted ones cannot be touched from here.
   const onboard='/api'+(await f.admin('/api/clients/'+cid+'/form-link',{})).path;

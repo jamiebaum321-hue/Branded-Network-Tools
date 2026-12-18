@@ -53,8 +53,12 @@ export function fileActions({ api, render, showDialog, notify, getZone }) {
       const why = f.purpose === 'agreement'
         ? '<p>This is the signed agreement on file. Accounting emails attach it, and the deal needs one to count as signed. If it is the wrong file, upload the right one too.</p>'
         : f.intake ? '<p>The client sent this with their intake form, so it is part of their submission history.</p>' : '';
+      if (f.blocked) return showDialog("Can't delete this agreement yet", `<div class="stack"><div class="delete-warning"><strong>${h(f.name)} can't be deleted right now.</strong>
+        <p>An accounting email for this deal is waiting to send, and this is the only agreement it would attach.</p>
+        <p>To swap it, upload the right agreement first, then delete this one.</p></div>
+        <div class="actions">${btn('OK', { kind: 'primary', action: 'close-dialog' })}</div></div>`, { glyph: 'trash' });
       const queued = f.queued_accounting
-        ? `<p class="delete-alert"><strong>An accounting email for this deal is still waiting to send.</strong> If you delete this agreement, that email goes out without it. Upload the right agreement first.</p>` : '';
+        ? `<p class="delete-alert"><strong>An accounting email for this deal is still waiting to send.</strong> It will attach the other agreement on file instead of this one.</p>` : '';
       showDialog('Delete file', form('file-delete', f.id, `<input type="hidden" name="name" value="${h(f.name)}">`
         + `<div class="delete-warning"><strong>Delete ${h(f.name)}?</strong>${why}${queued}
           <p>You can restore it from Recently deleted under the file list.</p></div>`
