@@ -437,9 +437,11 @@ function detailView(columns, data, owners, user, query, zone) {
     activity: 'Activity',
   };
   const selected = Object.hasOwn(names, query.get('tab')) ? query.get('tab') : 'overview';
-  const board = history.state?.workBoard;
-  const destination = typeof board === 'string' && board.split('?')[0] === base(e.line) ? board : base(e.line);
-  return `${link(destination, 'Back to pipelines', 'back', 'back-link')}
+  // Back goes to the page that opened this deal: Overview or Project management when it came from there, otherwise the board.
+  const board = history.state?.workBoard, from = history.state?.clientFrom;
+  const origin = typeof from === 'string' && { '/introductions': 'Back to Overview', '/projects': 'Back to Project management' }[from.split('?')[0]];
+  const destination = origin ? from : typeof board === 'string' && board.split('?')[0] === base(e.line) ? board : base(e.line);
+  return `${link(destination, origin || 'Back to pipelines', 'back', 'back-link')}
     ${hero(e.company,(e.title===e.company?lines[e.line].noun:e.title)+' · '+(columns.find(c=>c.id===e.stage)?.name || stages[e.stage]),{
       eyebrow:'Engagement',actions:(e.client_id?link('/clients/'+e.client_id,'Client profile','user'):'')+action('Move stage','ws-stage',e.id,'board')+action('Edit engagement','ws-edit',e.id,'edit','primary')})}
     ${tabs(

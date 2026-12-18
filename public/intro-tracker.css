@@ -188,3 +188,29 @@ a.intro-row:hover { background: #f1f5f8; }
   .ov-due .button { grid-row: 1 / span 2; grid-column: 2; }
 }
 @media (prefers-reduced-motion: reduce) { .intro-tile, a.intro-row, .ov-due li { transition: none; } }
+
+/* Introductions as cards: one card per company (or client), with its own column labels and roomier cells. */
+.ov-intros { padding-bottom: 24px; }
+.ov-sheet > .ov-section { min-width: 0; }
+.ov-intros .intro-group { margin: 0 0 14px; border: 1px solid #dfe6ec; border-radius: 10px; overflow: hidden; background: var(--surface); }
+.ov-intros .intro-group:first-of-type { margin-top: 4px; }
+.ov-intros .intro-group:last-of-type { margin-bottom: 0; }
+.ov-intros .intro-group > header { align-items: center; gap: 10px; padding: 12px 20px; border-top: 0; border-bottom: 1px solid #dfe6ec; background: #fbfcfd; }
+.ov-intros .intro-group > header .icon { display: block; width: 16px; height: 16px; color: var(--muted); }
+.ov-intros .intro-group > header b { font-size: 15px; }
+.intro-group-kind { font: 500 10.5px/1 var(--mono, monospace); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 4px 7px; border: 1px solid #dfe6ec; border-radius: 5px; background: var(--surface); }
+.ov-intros .intro-group > header small { margin-left: auto; padding: 2px 9px; border-radius: 99px; background: #eef2f6; color: #4a5a6a; font-weight: 500; white-space: nowrap; }
+.ov-intros .intro-group:not(:first-of-type) .intro-line-head,
+.ov-intros .intro-group:not(:first-of-type) .intro-head { display: grid; }
+.ov-intros .intro-line-head { border-top: 0; }
+.ov-intros .intro-row { gap: 28px; padding: 13px 20px; }
+.ov-intros .intro-head { padding: 0 20px; }
+.ov-intros .intro-head span:not(:first-child) { margin-left: -14px; padding-left: 14px; }
+.ov-intros .intro-line > .map-button { margin-right: 16px; }
+.ov-intros .intro-last { padding-right: 8px; }
+@media (max-width: 760px) {
+  .ov-intros .intro-group > header, .ov-intros .intro-row { padding-left: 14px; padding-right: 14px; }
+  .ov-intros .intro-row { gap: 6px 12px; }
+  .ov-intros .intro-group:not(:first-of-type) .intro-line-head { display: none; }
+  .ov-intros .intro-line > .map-button { margin-right: 12px; }
+}
