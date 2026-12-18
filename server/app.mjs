@@ -52,6 +52,7 @@ const assets = new Map(Object.entries({
   '/email-brand.mjs': ['email-brand.mjs','text/javascript; charset=utf-8'],
   '/solution-ui.mjs': ['solution-ui.mjs', 'text/javascript; charset=utf-8'],
   '/solution-model.mjs': ['solution-model.mjs', 'text/javascript; charset=utf-8'],
+  '/week-range.mjs': ['week-range.mjs', 'text/javascript; charset=utf-8'],
   '/solutions.css': ['solutions.css', 'text/css; charset=utf-8'],
   '/workspace.css': ['workspace.css', 'text/css; charset=utf-8'],
   '/ui.mjs': ['ui.mjs', 'text/javascript; charset=utf-8'],

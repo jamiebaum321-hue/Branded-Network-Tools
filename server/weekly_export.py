@@ -9,8 +9,12 @@ report_headings = {'Introductions', 'Social media activity', 'Press activity', '
 
 def report_lines(report):
     # The exported document already displays the generated title and date range.
-    prefix = f"{report['client']} · Weekly update\n\n{report['start_day']} to {report['end_day']}\n\n"
-    return report['body'].replace('\r\n', '\n').removeprefix(prefix).splitlines()
+    # Older saved drafts start with the previous title and "YYYY-MM-DD to YYYY-MM-DD" range.
+    body = report['body'].replace('\r\n', '\n')
+    for prefix in (f"{report['title']}\n\n{report['period']}\n\n",
+                   f"{report['client']} · Weekly update\n\n{report['start_day']} to {report['end_day']}\n\n"):
+        body = body.removeprefix(prefix)
+    return body.splitlines()
 
 
 def workbook(report):
@@ -18,7 +22,7 @@ def workbook(report):
 
     buffer = io.BytesIO()
     with xlsxwriter.Workbook(buffer, {'in_memory': True}) as book:
-        book.set_properties({'title': 'Weekly client update', 'author': 'Branded Network Tools'})
+        book.set_properties({'title': 'Weekly update', 'author': 'Branded Network Tools'})
         sheet = book.add_worksheet('Weekly update')
         sheet.hide_gridlines(2)
         sheet.set_column(0, 0, 94)
@@ -32,14 +36,14 @@ def workbook(report):
         period = book.add_format({'font_color': '#495C70', 'bg_color': '#EDF2F5', 'indent': 1})
         heading = book.add_format({'bold': True, 'font_color': '#204E80', 'bg_color': '#E3EDF6'})
         item = book.add_format({'text_wrap': True, 'valign': 'top'})
-        client_title = report['client'] + ' · Weekly update'
+        client_title = report['title']
         sheet.write_string(0, 0, client_title, title)
         sheet.write_blank(0, 1, None, title)
         wordmark = Path(__file__).resolve().parents[1] / 'public/assets/brand/wordmark.png'
         sheet.insert_image(0, 1, str(wordmark), {'x_scale': .24, 'y_scale': .24, 'x_offset': 10,
                                                 'y_offset': 9, 'description': 'Branded Network'})
         sheet.set_row(0, max(42, 25 * len(textwrap.wrap(client_title, width=53))))
-        sheet.write_string(1, 0, f"{report['start_day']} to {report['end_day']}", period)
+        sheet.write_string(1, 0, report['period'], period)
         sheet.freeze_panes(2, 0)
         row = 3
         for line in report_lines(report):

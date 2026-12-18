@@ -44,8 +44,8 @@ def render(data):
     label = ParagraphStyle('label', fontName=font, fontSize=10, leading=15, textColor=HexColor('#162432'), keepWithNext=True)
     body = ParagraphStyle('body', fontName=font, fontSize=10, leading=15, textColor=HexColor('#495C70'), spaceAfter=7, splitLongWords=True)
     weekly = data.get('weekly', False)
-    document_title = 'Weekly client update' if weekly else 'Solutions Partner Onboarding'
-    period = (f"{data['start_day']} to {data['end_day']}" if weekly else
+    document_title = 'Weekly update' if weekly else 'Solutions Partner Onboarding'
+    period = (data['period'] if weekly else
               f"Submission {data['version']} · {data['submitted_at']}")
     story = [Paragraph(document_title, title), Paragraph(mark(data['client']), head), Paragraph(mark(period), body)]
     if weekly:

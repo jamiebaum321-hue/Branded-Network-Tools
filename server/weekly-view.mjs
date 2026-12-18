@@ -6,6 +6,7 @@ import { todayKey, day } from './engagements.mjs';
 import { projectWeek } from './solution-projects.mjs';
 import { sendFile } from './files.mjs';
 import { weeklyReportFile } from './pdf.mjs';
+import { weekRange, weeklyTitle } from '../public/week-range.mjs';
 import { milestoneStates, relationshipStages, healthStates } from '../public/solution-model.mjs';
 
 function weeklyPreview(s,actor,client,query,zone) {
@@ -49,7 +50,7 @@ function weeklyPreview(s,actor,client,query,zone) {
     ['Goals and deliverables',priorities],['Completed and outcomes',evidence.otherCompleted],['Outstanding work',evidence.outstanding],
     ['Introductions and next steps',evidence.introductions],['Connection updates',[...connections.values()]],['Project milestones',milestones],
     ['Client notes',[...notes,...contactNotes]],['Intake and files',[...intake,...files]],['Pipeline changes',changes]];
-  const body=[c.name+' · Weekly update',start+' to '+end,...sections.map(([title,rows])=>title+'\n'+(rows.length?rows.map(v=>'• '+v).join('\n'):'No items recorded.'))].join('\n\n');
+  const body=[weeklyTitle(c.name),weekRange(start,end),...sections.map(([title,rows])=>title+'\n'+(rows.length?rows.map(v=>'• '+v).join('\n'):'No items recorded.'))].join('\n\n');
   return {client:c.name,start_day:start,end_day:end,sections:sections.map(([title,items])=>({title,items})),body,revision:digest(body)};
 }
 export function registerWeeklyView(route,s,config,root) {

@@ -247,6 +247,8 @@ test('weekly preview and exports use one revision across engagements without sen
   await f.admin('/api/engagements/'+c.id+'/work',{kind:'note',title:'Internal only memo',status:'done',audience:'internal'});
   await f.admin(root+'/notes',{source_key:'brief',body:'Warm introduction from the owner'});
   const preview=await f.admin(root+'/weekly-update');
+  // Same title and date style as the on-screen header, e.g. "Dec 7 – Dec 13, 2026".
+  assert.match(preview.body,/^Weekly update · Juniper Group\n\n[A-Z][a-z]{2} \d{1,2} – [A-Z][a-z]{2} \d{1,2}, \d{4}\n\n/);
   assert.match(preview.body,/Reviewed the launch dates/);assert.match(preview.body,/Warm introduction/);assert.doesNotMatch(preview.body,/Internal only memo/);
   const downloads=f.store.get('SELECT count(*) n FROM dispatches').n;
   const range=new URLSearchParams({start_day:preview.start_day,end_day:preview.end_day,revision:preview.revision});
@@ -1349,6 +1351,9 @@ test('adding an introduction puts the person on the client map as Waiting with a
   assert.equal(node.email,'morgan@harbor.example');assert.equal(node.owner_id,saylor.user.id);assert.equal(node.due,'2030-01-05');assert.equal(node.events.length,1);
   const intro=(await as('/api/introductions')).intros.find(i=>i.key===added.key);
   assert.equal(intro.status,'waiting');assert.equal(intro.client,'Intro Client');
+  // The client card counts the same open map introductions as the summary.
+  const listed=(await f.admin('/api/clients')).items;
+  assert.equal(listed.find(c=>c.id===client.id).active_introductions,1);assert.equal(listed.find(c=>c.id===other.id).active_introductions,0);
   // Owners must be on the client's team, and members can't add to clients they can't open.
   await f.admin('/api/introductions',{...body,client_id:other.id,source_key:'add-2'},'POST',400);
   await as('/api/introductions',{...body,client_id:other.id,source_key:'add-3',owner_id:''},'POST',404);
