@@ -1,0 +1,13 @@
+/* "Looks done" hints on project boards: activity suggests the milestone is done; a person confirms it. */
+.ld-box { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 6px 8px 8px; border: 1px dashed #8cc2a4; border-radius: 8px; background: #f5fbf7; }
+.ld-box .step-cell { min-height: 0; padding: 0; }
+.ld-box .step-cell:hover { background: transparent; }
+.ld-box .status-pill { opacity: .75; }
+.ld-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: #22583c; }
+.ld-tag .icon { width: 12px; height: 12px; }
+.step-cell .ld-why { color: #4d5e6b; font-size: 12px; line-height: 1.3; }
+.button.ld-confirm { height: 26px; min-height: 26px; padding: 0 10px; font-size: 12px; }
+.ld-banner { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid #cfe3d8; border-radius: 10px; background: #f3faf6; color: #22583c; font-size: 14px; }
+.ld-banner .icon { width: 16px; height: 16px; flex: none; }
+.ld-banner b { font-weight: 600; }
+.tile-body .ld-tag { margin-top: -2px; }

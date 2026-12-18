@@ -46,6 +46,7 @@ const assets = new Map(Object.entries({
   '/headers.css': ['headers.css','text/css; charset=utf-8'],
   '/pipelines.css': ['pipelines.css','text/css; charset=utf-8'],
   '/stat-tiles.css': ['stat-tiles.css','text/css; charset=utf-8'],
+  '/looks-done.css': ['looks-done.css','text/css; charset=utf-8'],
   '/intro-tracker.mjs': ['intro-tracker.mjs','text/javascript; charset=utf-8'],
   '/map-actions.mjs': ['map-actions.mjs','text/javascript; charset=utf-8'],
   '/client-actions.mjs': ['client-actions.mjs','text/javascript; charset=utf-8'],

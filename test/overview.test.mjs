@@ -59,3 +59,13 @@ test('Without deal or project access the introductions still render', () => {
   assert.match(only, /Late Lee/);
   assert.doesNotMatch(only, /Deals by stage|Project progress/);
 });
+
+test('Due today adds one row for milestones that look done and links to the board', () => {
+  const lib = [{ id: 'follow-ups', name: 'Client follow-ups', done: 0, total: 6, looks_done: 2 }, { id: 'onboarding', name: 'Onboarding', done: 1, total: 4, looks_done: 0 }];
+  const page = introductionsPage(data, new URLSearchParams(), { id: 'u1', name: 'Taylor Reed' }, 'UTC', { board, projects, library: lib });
+  const due = page.slice(page.indexOf('ov-due'), page.indexOf('ov-intros'));
+  assert.match(text(due), /2 milestones look done Client follow-ups Confirm them/);
+  assert.match(due, /href="\/projects\?board=follow-ups"/);
+  assert.match(due, /class="ov-count">5</);
+  assert.doesNotMatch(dueSection, /look done/);
+});
