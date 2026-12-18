@@ -1,26 +1,6 @@
 /* Pipelines page polish (loaded last).
    Stages are user-defined, so the board and the stage editor stay neutral: no colour per stage.
-   Sales totals use neutral cards with a small icon. */
-
-/* Sales totals: white rounded cards, label above the number, small icon in a soft square top-right. */
-.sales-metrics > div, .sales-metrics > div + div, .sales-metrics > div:nth-child(n+3) {
-  position: relative; flex-direction: column; gap: 4px; padding: 18px 64px 18px 22px;
-  background: #fff; border: 1px solid #e3e9ef; border-radius: 14px; box-shadow: 0 1px 3px rgba(16,24,40,.05);
-}
-.sales-metrics dt { font: 500 13px/1.4 Inter, sans-serif; letter-spacing: 0; text-transform: none; color: #475467; }
-.sales-metrics dd { margin: 0; color: var(--ink); font-size: 30px; font-weight: 600; letter-spacing: -.03em; line-height: 1.15; }
-.sales-metrics > div::before { content: ''; position: absolute; top: 18px; right: 18px; width: 36px; height: 36px; border-radius: 9px; background: #e8eef8; }
-.sales-metrics > div::after { content: ''; position: absolute; top: 27px; right: 27px; width: 18px; height: 18px; background: #3b5b86; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
-.sales-metrics > div:nth-child(1) { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4 4L19 6'/%3E%3C/svg%3E"); }
-.sales-metrics > div:nth-child(2) { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 6 12 12M18 6 6 18'/%3E%3C/svg%3E"); }
-.sales-metrics > div:nth-child(3) { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M7 3v4m10-4v4M3 10h18'/%3E%3C/svg%3E"); }
-.sales-metrics > div:nth-child(4) { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 0 0-14.9-4M4 4v4h4M4 13a8 8 0 0 0 14.9 4M20 20v-4h-4'/%3E%3C/svg%3E"); }
-@media (max-width: 600px) {
-  .sales-metrics > div, .sales-metrics > div + div, .sales-metrics > div:nth-child(n+3) { padding: 12px 48px 12px 14px; }
-  .sales-metrics dd { font-size: 22px; }
-  .sales-metrics > div::before { top: 12px; right: 12px; width: 28px; height: 28px; border-radius: 7px; }
-  .sales-metrics > div::after { top: 18px; right: 18px; width: 16px; height: 16px; }
-}
+   Sales totals tile styles live in stat-tiles.css. */
 
 /* Engagement board: neutral columns, quieter headers and count pills. */
 .sales-board .deal-column { background: #f3f6f9; border: 1px solid #e3e9ef; border-top: 1px solid #e3e9ef; }

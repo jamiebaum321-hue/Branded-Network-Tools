@@ -28,7 +28,7 @@ function libraryView(result,sales) {
   const share=count=>(total?Math.round(100*count/total):0)+'%';
   const open=sales.deals.filter(d=>d.stage!=='unassigned' && !d.signed_at && !lines.solutions.delivery.includes(d.stage)),paused=open.filter(d=>['cold','dead'].includes(d.stage));
   return `${hero('Project management','Track client delivery, milestones and recurring work.')}
-    ${metricStrip([['Clients',result.totals.clients],['Milestones done',done+' / '+total],['In progress',share(result.totals.working),result.totals.working+' of '+total+' milestones'],['Waiting',share(result.totals.waiting),result.totals.waiting+' of '+total+' milestones']],'Portfolio totals')}
+    ${metricStrip([['Clients',result.totals.clients],['Milestones done',done+' / '+total],['In progress',share(result.totals.working),result.totals.working+' of '+total+' milestones'],['Waiting',share(result.totals.waiting),result.totals.waiting+' of '+total+' milestones']],'Portfolio totals','project-metrics')}
     <div class="board-heading library-heading"><div><h2>Projects</h2>${percent(total?Math.round(100*done/total):0,'Overall project completion')}</div>
     <div class="actions">${exportLink('',result.date)}${button('New project','project-new','plus','primary')}</div></div>
     <div class="project-library">${result.projects.map(p=>`<article class="project-wrap"><a class="project-tile tile-${Math.max(0,Object.keys(projectIcons).indexOf(p.icon))%4}" href="${boardUrl(p.id)}">
@@ -85,7 +85,7 @@ function boardView(result,query) {
       <span class="status-pill">${icon(state==='done'?'check':state==='pending'?'ring':'clock')}${milestoneStates[state]}</span>${v.notes?`<span class="cell-note" title="${h(v.notes)}">${h(v.notes)}</span>`:''}${v.due?`<small>Due ${h(v.due)}</small>`:''}${entries?.length?`<small>${entries.length} recorded</small>`:''}</button>${t.id==='intake_sent'?btn('Send intake form',{action:'sol-intake-send',kind:'quiet',glyph:'mail',data:`data-id="${h(c.id)}" data-company="${h(c.name)}" data-recipient="${h(c.contact_email)}" data-ready="${result.intake_email_ready?1:0}"`}):''}`;
   };
   return `${link('/projects','All projects','back','back-link')}${hero(onboarding?'Client onboarding':p.name,description,{eyebrow:'Project management',parent:'/projects'})}
-    ${metricStrip([['Clients',p.rows.length],['Milestones done',counts.done+' / '+p.rows.length*p.stages.length],['In progress',(p.total?Math.round(100*counts.working/p.total):0)+'%',counts.working+' of '+p.total+' milestones'],['Waiting',(p.total?Math.round(100*counts.waiting/p.total):0)+'%',counts.waiting+' of '+p.total+' milestones']],'Project totals')}
+    ${metricStrip([['Clients',p.rows.length],['Milestones done',counts.done+' / '+p.rows.length*p.stages.length],['In progress',(p.total?Math.round(100*counts.working/p.total):0)+'%',counts.working+' of '+p.total+' milestones'],['Waiting',(p.total?Math.round(100*counts.waiting/p.total):0)+'%',counts.waiting+' of '+p.total+' milestones']],'Project totals','project-metrics')}
     <div class="board-heading"><div><h2>Client milestones</h2><small>${p.stages.length} stages</small></div>
     <div class="actions">${p.manage&&!p.all_clients?button('Add clients','project-enroll','team'):''}${exportLink(p.id,result.date)}${p.manage?button('Add stage','project-stage','plus','primary'):''}${projectMenu(p)}</div></div>
     <div class="project-lead"><div><strong>Overall completion</strong>${percent(p.percent,p.name+' completion')}</div><span>${frequencies[cadence]} project</span></div>
