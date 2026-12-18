@@ -147,8 +147,8 @@ export function shell(user, location, zone) {
   const switcher=`<details class="workspace-switch"><summary aria-label="Switch workspace, ${h(names[line])}"><span class="workspace-monogram">${icon('grid')}</span><strong>${h(names[line])}</strong>${icon('down')}</summary>
     <div class="workspace-menu">${Object.entries(names).filter(([id])=>id!=='solutions' || allowed.includes(id) || user.role==='admin').map(([id,name])=>`<a href="/work/${id}" ${line===id?'aria-current="true"':''}><span class="ws-dot dot-${id}"></span>${name}${line===id?icon('check'):''}</a>`).join('')}</div></details>`;
   const sections = line==='solutions' && (allowed.includes('solutions') || user.role==='admin') ? [
+    ['/introductions','Overview','network',location==='/introductions'],
     ['/work/solutions','Pipelines','board',location==='/' || location.startsWith('/work')],
-    ['/introductions','Introductions','network',location==='/introductions'],
     ['/projects','Project management','folder',location==='/projects'],
     ['/clients','Client Portal','team',location.startsWith('/clients') || location.startsWith('/pipeline')],
   ] : [];
