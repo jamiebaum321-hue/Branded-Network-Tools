@@ -69,3 +69,20 @@ test('Due today adds one row for milestones that look done and links to the boar
   assert.match(due, /class="ov-count">5</);
   assert.doesNotMatch(dueSection, /look done/);
 });
+
+test('introduction filters and sort use the page\'s own names and keep status tiles in step', () => {
+  const page = q => introductionsPage(data, new URLSearchParams(q), { id: 'u1', name: 'Taylor Reed' }, 'UTC');
+  const people = html => [...html.matchAll(/<span class="intro-who"><b>([^<]+)<\/b>/g)].map(m => m[1]);
+  assert.deepEqual(people(page('group=client&due_from=2026-12-15&due_to=2026-12-31')), ['Today Tia', 'Soon Sam']);
+  assert.deepEqual(people(page('group=client&status=waiting&status=replied')), ['Late Lee', 'Soon Sam']);
+  assert.deepEqual(people(page('group=client&sort=due&dir=desc')), ['Far Fay', 'Soon Sam', 'Today Tia', 'Late Lee', 'Closed Cal']);
+  assert.deepEqual(people(page('group=client&sort=person')), ['Closed Cal', 'Far Fay', 'Late Lee', 'Soon Sam', 'Today Tia']);
+  assert.deepEqual(people(page('owner=unassigned')), []);
+  // The tiles count what passes the other filters, so the Total tile matches the date range.
+  assert.match(text(page('due_from=2026-12-15&due_to=2026-12-31')), /2 All/);
+  const html = page('client=c1&due_to=2026-12-31');
+  for (const label of ['Status', 'Introduced to', 'Company', 'Owner', 'Last activity', 'Follow-up date']) assert.ok(html.includes(`<span>${label}</span>`), label);
+  assert.match(text(html), /Introduced to: Northline/);
+  assert.match(text(html), /Follow-up date: until Dec 31, 2026/);
+  assert.ok(!html.includes('>Apply<'), 'no Apply button');
+});

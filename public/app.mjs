@@ -7,6 +7,7 @@ import { workspaceController, intakeAssets, operations } from './workspace.mjs';
 import { connectBoardScrollbar } from './pipeline-editor.mjs';
 import { mapActions } from './map-actions.mjs';
 import { clientActions } from './client-actions.mjs';
+import { fileActions } from './file-actions.mjs';
 import { btn, emptyState, h, heading, icon, link, pathId, shell, stages } from './ui.mjs';
 import { brandedEmail, brandedText } from './email-brand.mjs';
 import { activityItems, adminPage, claudePanel, consentPage, alertRows, auditRows, boardCard, cardPage, clientForm,
@@ -113,6 +114,19 @@ function suggestionQuery(query) {
   return result;
 }
 
+// Remember which page opened a client profile (directly or via a deal) so its back link can return there.
+const clientOf = path => /^\/clients\/([^/]+)/.exec(path)?.[1];
+const isDealPath = path => /^\/work\/(?:solutions|media|capital)\/[\w-]+$/.test(path);
+const sourcePage = () => /^\/(work\/solutions|introductions|projects)$/.test(location.pathname) ? location.pathname + location.search : null;
+function clientState(path) {
+  const id = clientOf(path);
+  if (!id) return null;
+  const from = clientOf(location.pathname) === id ? history.state?.clientFrom
+    : isDealPath(location.pathname) ? history.state?.clientFrom || history.state?.workBoard || '/work/solutions'
+    : sourcePage();
+  return from ? { clientFrom: from } : null;
+}
+
 function navigate(path, { replace = false } = {}) {
   const target = new URL(path, location.origin);
   if (target.origin !== location.origin) return;
@@ -120,9 +134,9 @@ function navigate(path, { replace = false } = {}) {
   if (!target.pathname.startsWith('/onboard/')) wizard = null;
   if (target.pathname !== '/admin' || target.searchParams.get('tab') !== 'import') { seed = null; imported = null; }
   const url = `${target.pathname}${target.search}${target.hash}`;
-  const isDeal=/^\/work\/(?:solutions|media|capital)\/[\w-]+$/.test(target.pathname);
+  const isDeal=isDealPath(target.pathname);
   const boardPath=target.pathname.substring(0,target.pathname.lastIndexOf('/'));
-  const state=isDeal?{workBoard:location.pathname===boardPath?location.pathname+location.search:history.state?.workBoard}:null;
+  const state=isDeal?{workBoard:location.pathname===boardPath?location.pathname+location.search:history.state?.workBoard,clientFrom:sourcePage()||history.state?.clientFrom}:clientState(target.pathname);
   if (replace) history.replaceState(state, '', url);
   else if (url !== `${location.pathname}${location.search}${location.hash}`) history.pushState(state, '', url);
   void render({ focus: true });
@@ -259,7 +273,7 @@ async function render({ focus = false } = {}) {
       const [data, ctx] = await Promise.all([api(queryPath('/api/clients', query)), getContext()]);
       if (current !== revision) return;
       context = ctx;
-      html = clientsPage(data, query, user, zone);
+      html = clientsPage({ ...data, owners: ctx.owners }, query, user, zone);
     } else if (/^\/clients\/[\w-]+\/submissions\/[\w-]+$/.test(path)) {
       const {submission,previous,file_changes}=await api(`/api${path}?compare=1`);
       html = submissionPage(submission,zone,previous,file_changes);
@@ -537,7 +551,8 @@ async function moreRows(button, type) {
     html = activityItems(result.items.filter(row => !document.getElementById(`activity-${row.id}`)), zone);
     cursor = result.next_cursor;
   } else {
-    q.set('after', next);
+    // A chosen sort pages by position; the default newest-first order pages by the last event shown.
+    q.set(q.get('sort') ? 'offset' : 'after', next);
     result = await api(queryPath('/api/admin/audit', q));
     target = document.querySelector('#audit-list');
     html = auditRows(result.items, zone);
@@ -781,9 +796,10 @@ const workspace=workspaceController({api,navigate,render,showDialog,notify,clipb
 const solutions=solutionController({api,navigate,render,showDialog,notify,getUser:()=>user,getZone:()=>zone,setUser:(value)=>{user=value;}});
 const map=mapActions({api,render,showDialog,notify});
 const clientMenu=clientActions({api,navigate,render,showDialog,notify,getUser:()=>user,getContext,getZone:()=>zone});
+const fileMenu=fileActions({api,render,showDialog,notify,getZone:()=>zone});
 const intros=introController({api,render,showDialog,notify,getZone:()=>zone});
-Object.assign(forms,workspace.forms,solutions.forms,map.forms,clientMenu.forms,intros.forms);
-Object.assign(actions,workspace.actions,solutions.actions,map.actions,clientMenu.actions,intros.actions);
+Object.assign(forms,workspace.forms,solutions.forms,map.forms,clientMenu.forms,fileMenu.forms,intros.forms);
+Object.assign(actions,workspace.actions,solutions.actions,map.actions,clientMenu.actions,fileMenu.actions,intros.actions);
 window.addEventListener('popstate', () => { if (dialog.open) dialog.close(); void render({ focus: true }); });
 document.addEventListener('visibilitychange', refreshAlertDot);
 setInterval(refreshAlertDot, 60000);

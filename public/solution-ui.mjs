@@ -11,6 +11,11 @@ const action = (label,name,attrs='',glyph='') => btn(label,{action:name,data:att
 const form = (name,body) => '<form class="stack" data-form="'+name+'">'+body+'</form>';
 const panel = (name,body) => '<section class="panel stack"><h2>'+h(name)+'</h2>'+body+'</section>';
 const clientUrl = (id,tab) => '/clients/'+encodeURIComponent(id)+(tab?'?tab='+tab:'');
+const backPages = {'/work/solutions':'Back to Pipelines','/introductions':'Back to Overview','/projects':'Back to Project management'};
+const backLink = () => {
+  const from = history.state?.clientFrom, label = typeof from === 'string' && backPages[from.split('?')[0]];
+  return label ? link(from,label,'back','back-link') : link('/clients','Client Portal','back','back-link');
+};
 const sourceLink = (client,source) => {
   if (source.type==='file') return `<a class="text-link" href="/api/files/${encodeURIComponent(source.id)}" target="_blank" rel="noopener">${h(source.label)}</a>`;
   if (source.type==='intake') return link(clientUrl(client)+'/submissions/'+encodeURIComponent(source.id),source.label,'intake');
@@ -139,7 +144,7 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
           !detail.deal.signed_at?action('Record existing agreement','ws-history'):''}</div>${overview(detail,owners,getUser(),zone)}`:''}
         ${getUser().role==='admin'?panel('Client access',clientForm(ctx,info)):''}`,
     };
-    return `<section data-engagement-context="${h(selected||'')}">${link('/clients','Client Portal','back','back-link')}
+    return `<section data-engagement-context="${h(selected||'')}">${backLink()}
       ${hero(c.name,'Solutions client · '+c.owner_name,{extra:'client-head',eyebrow:'Client profile',
         identity:logo?`<img class="client-logo" src="/api/files/${h(logo.id)}?preview=1" alt="${h(c.name)} logo">`: '',
         actions:btn('New engagement',{action:'ws-new',glyph:'plus',kind:'primary',data:`data-client="${h(c.id)}"`})})}

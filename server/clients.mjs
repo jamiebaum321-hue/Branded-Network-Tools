@@ -4,26 +4,49 @@ import { AppError, audit, canAccessClient, clientFor, clientScope, decode, diges
 import { email, int, list, object, str, validate } from './validation.mjs';
 import { emit } from './events.mjs';
 import { primaryEngagement } from './client-links.mjs';
+import { salesColumns } from './sales-stages.mjs';
 import { mapInputs, relationshipMap } from './solution-clients.mjs';
 import { provisionClient, insertDeal, workspaceAccounts, companyId, applyIntakeBilling } from './engagements.mjs';
 
 export const clientFields = { name: str(180), owner_id: str(80), member_ids: list(str(80), 500) };
 const submissionFields = 's.id,s.client_id,s.version,s.form_version,s.submitted_at,s.source_ref';
 
-export function listClients(store, actor, { q, limit = 50, offset = 0 } = {}) {
+// The client's main Solutions engagement decides its Stage and Signed date, the same one the client page opens.
+// Like the Pipelines board, a signed engagement counts as the Won column whatever its stage says.
+const mainDeal = (column) => `(SELECT ${column} FROM engagements e3 WHERE e3.id=(${primaryEngagement}))`;
+const clientSorts = {
+  name: 'lower(c.name)',
+  owner: 'lower(u.name)',
+  signed: mainDeal('e3.signed_at'),
+  intake: '(SELECT max(s.submitted_at) FROM submissions s WHERE s.client_id=c.id)',
+};
+
+export function listClients(store, actor, { q, owner, stage = [], signed_from, signed_to, sort, dir, limit = 50, offset = 0 } = {}) {
   const [scope, params] = clientScope(actor, 'c.id');
+  const where = [`(${scope})`], args = [...params];
+  if (q) { where.push('instr(lower(c.name),lower(?))>0'); args.push(q); }
+  if (owner) { where.push('c.owner_id=?'); args.push(owner); }
+  if (stage.length) {
+    where.push(`${mainDeal("CASE WHEN e3.signed_at IS NOT NULL THEN 'signed' ELSE e3.stage END")} IN (${stage.map(() => '?').join(',')})`);
+    args.push(...stage);
+  }
+  if (signed_from) { where.push(`substr(${mainDeal('e3.signed_at')},1,10)>=?`); args.push(signed_from); }
+  if (signed_to) { where.push(`substr(${mainDeal('e3.signed_at')},1,10)<=?`); args.push(signed_to); }
+  // Empty values go last whichever way the sort runs, then name keeps the order stable between pages.
+  const key = clientSorts[sort];
+  const order = key ? `(${key}) IS NULL,${key} ${dir === 'desc' ? 'DESC' : 'ASC'},lower(c.name),c.id` : 'lower(c.name),c.id';
   const rows = store.all(`SELECT c.*,u.name AS owner_name,
     (${primaryEngagement}) AS engagement_id,
     (SELECT count(*) FROM cards p WHERE p.client_id=c.id AND p.stage<>'closed') AS open_cards,
     (SELECT max(s.submitted_at) FROM submissions s WHERE s.client_id=c.id) AS latest_submission
-    FROM clients c JOIN users u ON u.id=c.owner_id WHERE (${scope}) AND (CAST(? AS TEXT) IS NULL OR instr(lower(c.name),lower(?))>0)
-    ORDER BY lower(c.name),c.id LIMIT ? OFFSET ?`, ...params, q ?? null, q ?? null, limit + 1, offset);
+    FROM clients c JOIN users u ON u.id=c.owner_id WHERE ${where.join(' AND ')}
+    ORDER BY ${order} LIMIT ? OFFSET ?`, ...args, limit + 1, offset);
   const items = rows.slice(0, limit);
   // Active introductions = people on the client's Introduction map that aren't Closed,
   // the same records the Introductions Summary and Overview count.
   const maps = mapInputs(store, items.map((c) => c.id));
   for (const c of items) c.active_introductions = relationshipMap(maps.get(c.id)).filter((n) => n.stage !== 'closed').length;
-  return { items, next_offset: rows.length > limit ? offset + limit : null };
+  return { items, next_offset: rows.length > limit ? offset + limit : null, stages: salesColumns(store) };
 }
 
 function ensureActive(store, userId) {
@@ -106,7 +129,7 @@ export function clientDetail(store, actor, clientId) {
     client, link, engagement_id:store.get(`SELECT (${primaryEngagement}) AS id FROM clients c WHERE c.id=?`,clientId)?.id,
     engagements:store.all('SELECT id,title,stage,signed_at,created_at FROM engagements WHERE client_id=? ORDER BY created_at DESC,id',clientId),
     files:store.all(`SELECT f.id,f.name,f.purpose,f.mime,length(f.bytes) size,f.created_at,(SELECT note FROM attachment_lists WHERE file_id=f.id) list_note FROM attachments f LEFT JOIN engagements e ON e.id=f.engagement_id
-      WHERE e.client_id=? OR (f.client_id=? AND f.submission_id IS NOT NULL) ORDER BY f.created_at DESC,f.id`,clientId,clientId),
+      WHERE (e.client_id=? OR (f.client_id=? AND f.submission_id IS NOT NULL)) AND f.deleted_at IS NULL ORDER BY f.created_at DESC,f.id`,clientId,clientId),
     submissions: listSubmissions(store, actor, clientId, {}),
     member_ids: store.all('SELECT user_id FROM client_members WHERE client_id=? ORDER BY user_id', clientId).map(row => row.user_id),
     owners: store.all(`SELECT id,name FROM users WHERE enabled=1 AND (role='admin' OR (id IN (SELECT user_id FROM workspace_members WHERE line='solutions') AND
@@ -276,7 +299,7 @@ export function getSubmission(store, actor, clientId, submissionId) {
   if (!row) throw new AppError(404, 'Submission not found.');
   const review=store.get('SELECT checklist FROM intake_reviews WHERE client_id=? AND submission_id=?',clientId,row.id);
   return { ...row, client_name: client.name, answers: decode(row.answers),review:review?decode(review.checklist):[],
-    files:store.all('SELECT id,name,purpose,mime,length(bytes) AS size FROM attachments WHERE submission_id=? ORDER BY created_at',row.id) };
+    files:store.all('SELECT id,name,purpose,mime,length(bytes) AS size FROM attachments WHERE submission_id=? AND deleted_at IS NULL ORDER BY created_at',row.id) };
 }
 
 // Deleting hides the client and everything attached to it. Nothing is erased, so an admin can restore it.
