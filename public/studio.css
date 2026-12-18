@@ -244,3 +244,8 @@ body { background:radial-gradient(ellipse at 100% 0,#e9f3d9 0,transparent 36rem)
 .weekly-preview .multiline { overflow-wrap:anywhere; }
 @media (prefers-reduced-motion:no-preference) { .awaiting-intake { animation:stage-flow 8s linear infinite; } }
 @media (max-width:560px) { .stage-chip { gap:.22rem; } .stage-chip .button { padding:.25rem .37rem; } .stage-grip { width:25px; } .report-period .field { width:min(100%,13rem); } }
+/* Activity status on a Notes & activity entry ("Status: Done"), named as in the Update outcome form. */
+.feed-work { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; margin-top:.35rem; }
+.feed-status { font-size:12.5px; font-weight:500; padding:3px 10px; border-radius:99px; background:#e9eef3; color:#3d4d5c; }
+.feed-status.status-done { background:#e1f3e8; color:#24603f; }
+.feed-status.status-waiting { background:#fbefd0; color:#7f5506; }

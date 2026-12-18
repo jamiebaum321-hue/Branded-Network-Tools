@@ -94,3 +94,18 @@ test('Side panel offers Set when no follow-up date exists and Change when one do
   assert.match(page(''), /data-action="intro-due" data-client="c1" data-key="Pat Lee"/);
   assert.match(next(page('2026-12-20')), /Dec 20 .*Change/);
 });
+
+test('Due today has column labels and shows each row type as a tag', () => {
+  assert.match(text(dueSection), /Type Item Next step Owner/);
+  assert.match(dueSection, /class="ov-kind kind-deal">Deal</);
+  assert.match(dueSection, /class="ov-kind kind-introduction">Introduction</);
+  assert.match(dueSection, /class="ov-kind kind-milestone">Milestone</);
+});
+
+test('Notes & activity names the work status with the Update outcome wording', async () => {
+  const { clientFeed } = await import('../public/solution-ui.mjs');
+  const feed = { items: [{ kind: 'work', id: 'w1', engagement_id: 'e1', at: '2026-12-18T10:00:00Z', author: 'Taylor Reed', title: 'Initial Contact → Proposal Sent', detail: 'done' }] };
+  const out = clientFeed(feed, 'c1', 'UTC');
+  assert.match(out, /Status: Done/);
+  assert.doesNotMatch(text(out), / done Update outcome/);
+});
