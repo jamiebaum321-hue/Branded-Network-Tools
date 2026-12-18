@@ -434,7 +434,7 @@ function comboField(label, key, rows, selected, emptyLabel) {
       <button type="button" class="combo-toggle" tabindex="-1" aria-label="Show all ${h(label.toLowerCase())}s" data-combo-toggle>${icon('down')}</button></span>
     <ul class="combo-list" id="${list}" role="listbox" aria-labelledby="${list}-label" hidden>
       ${[{ id: '', name: emptyLabel }, ...rows].map(row => `<li role="option" id="${list}-${h(row.id || 'all')}" data-value="${h(row.id)}" aria-selected="${row.id === (current ? selected : '')}">${h(row.name)}${icon('check')}</li>`).join('')}
-      <li class="combo-empty" role="presentation" hidden>No matching actions</li></ul></div>`;
+      <li class="combo-empty" role="presentation" hidden>No matching action</li></ul></div>`;
 }
 
 export function importPreview(result) {
@@ -501,6 +501,15 @@ export function jobTokenForm(context) {
     ${checkboxes('Or choose specific clients', 'client_ids', context.clients)}<div>${btn('Create credential', { kind: 'primary', type: 'submit' })}</div>`);
 }
 
+// Empty table message that names the chosen action, e.g. "No Deleted actions yet."
+function auditEmpty(query, verbs, modules) {
+  const verb = verbs.find(v => v.id === query.get('verb'));
+  const module = modules.find(m => m.id === query.get('module'));
+  const others = [...query.keys()].some(k => !['tab', 'sort', 'dir', 'verb', 'module'].includes(k) && query.get(k));
+  if (!verb) return 'No matching audit events.';
+  return `No ${verb.name} actions${module ? ' in ' + module.name : ''}${others ? ' match these filters' : ' yet'}.`;
+}
+
 // Clear keeps the chosen sort; only the filters reset.
 const auditClear = query => '/admin?' + new URLSearchParams([['tab', 'audit'], ...[...query].filter(([k]) => k === 'sort' || k === 'dir')]);
 
@@ -518,7 +527,7 @@ export function adminPage(tab, data, context, query, zone, preview, workspaceSet
     <div class="actions">${btn('Apply', { type: 'submit' })}${[...query.keys()].some(k => !['tab', 'sort', 'dir'].includes(k)) ? `<a class="button quiet" href="${h(auditClear(query))}">Clear</a>` : ''}${auditTools.toolButtons(query, data, { filters: false })}</div></form>${auditTools.sortMenu(query)}
     <section class="panel flush audit-panel">${data.items.length ? `<div class="audit-scroll"><table class="audit-table"><thead><tr><th scope="col">Name</th><th scope="col">Module</th><th scope="col">Action</th>
       <th scope="col">Done by</th><th scope="col">Date &amp; time</th><th scope="col"><span class="visually-hidden">Details</span></th></tr></thead><tbody id="audit-list">${auditRows(data.items, zone)}</tbody></table></div>`
-      : emptyState('No matching audit events.')}${pageMore('more-audit', data.next)}</section>`;
+      : emptyState(auditEmpty(query, verbs, modules))}${pageMore('more-audit', data.next)}</section>`;
   }
   else if (tab === 'operations') content = workspaceSettings;
   else if (tab === 'import') content = `<div class="stack"><section class="panel stack"><div><h2>Seed existing records</h2><p class="muted">Preview a version 1 JSON export, review its counts, then apply it.</p></div>

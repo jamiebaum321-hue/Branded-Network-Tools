@@ -55,6 +55,7 @@ const assets = new Map(Object.entries({
   '/client-actions.mjs': ['client-actions.mjs','text/javascript; charset=utf-8'],
   '/file-actions.mjs': ['file-actions.mjs','text/javascript; charset=utf-8'],
   '/audit-panel.mjs': ['audit-panel.mjs','text/javascript; charset=utf-8'],
+  '/outside-close.mjs': ['outside-close.mjs','text/javascript; charset=utf-8'],
   '/audit-panel.css': ['audit-panel.css','text/css; charset=utf-8'],
   '/email-brand.mjs': ['email-brand.mjs','text/javascript; charset=utf-8'],
   '/solution-ui.mjs': ['solution-ui.mjs', 'text/javascript; charset=utf-8'],

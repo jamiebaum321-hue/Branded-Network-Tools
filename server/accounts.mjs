@@ -1,5 +1,6 @@
 import { scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import { knownAuditActions } from './audit-actions.mjs';
 import { midnight } from './dashboard.mjs';
 import { invitationToken } from './invite-link.mjs';
 import { ready as mailReady } from './mail.mjs';
@@ -331,7 +332,9 @@ export function auditPage(store, actor, { after, action, user_id, module, verb, 
   if (from) { filters.push('at>=?'); params.push(new Date(midnight(from, zone)).toISOString()); }
   if (to) { filters.push('at<?'); params.push(new Date(midnight(to, zone, 1)).toISOString()); }
   const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
-  const actions = store.all('SELECT DISTINCT action FROM audit_log ORDER BY action').map(row => row.action);
+  // Known actions plus any in the log, so filter choices like Deleted show before the first delete happens.
+  const logged = store.all('SELECT DISTINCT action FROM audit_log').map(row => row.action);
+  const actions = [...new Set([...knownAuditActions, ...logged])].sort();
   const key = auditSorts[sort];
   if (!key) {
     const rows = store.all(`SELECT * FROM audit_log ${where} ORDER BY seq DESC LIMIT 51`, ...params);

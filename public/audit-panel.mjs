@@ -3,6 +3,12 @@
 // Restore shows only when the server says the record is still deleted and can come back (clients and files).
 import { btn, h, icon, initials } from './ui.mjs';
 
+// Typed text matches from the start of any word: "de" finds Deleted, not Added; "in" finds Invited and Signed in.
+export const wordStart = (text, typed) => {
+  const needle = typed.trim().toLowerCase().replace(/\s+/g, ' ');
+  return !needle || (' ' + text.trim().toLowerCase().replace(/\s+/g, ' ')).includes(' ' + needle);
+};
+
 const fullDate = (value, zone) => new Intl.DateTimeFormat(undefined, { timeZone: zone, month: 'short', day: 'numeric', year: 'numeric',
   hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(new Date(value));
 
@@ -95,10 +101,9 @@ export function auditPanel({ api, render, notify, clipboard, getZone, loadMore }
     return { root, input: root.querySelector('[data-combo-input]'), value: root.querySelector('input[type="hidden"]'), list: root.querySelector('[role="listbox"]') };
   }
   function filter(c, words) {
-    const needle = words.trim().toLowerCase();
     let any = false;
     for (const option of c.list.querySelectorAll('[role="option"]')) {
-      option.hidden = Boolean(needle) && !option.textContent.toLowerCase().includes(needle);
+      option.hidden = !wordStart(option.textContent, words);
       any ||= !option.hidden;
     }
     c.list.querySelector('.combo-empty').hidden = any;
