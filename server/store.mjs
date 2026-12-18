@@ -29,7 +29,7 @@ export function openStore(path) {
   const db = new DatabaseSync(file, { timeout: 5000, enableForeignKeyConstraints: true });
   db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA trusted_schema=OFF;');
   const version = db.prepare('PRAGMA user_version').get().user_version;
-  if (version > 10) {
+  if (version > 11) {
     db.close();
     throw new Error('The database requires a newer app version.');
   }
@@ -111,6 +111,12 @@ export function openStore(path) {
     if (store.get('PRAGMA user_version').user_version < 10) {
       db.exec(readFileSync(new URL('./claude-access.sql', import.meta.url), 'utf8'));
       db.exec('PRAGMA user_version=10');
+    }
+  });
+  if (version < 11) store.tx(() => {
+    if (store.get('PRAGMA user_version').user_version < 11) {
+      db.exec(readFileSync(new URL('./file-trash.sql', import.meta.url), 'utf8'));
+      db.exec('PRAGMA user_version=11');
     }
   });
   return store;

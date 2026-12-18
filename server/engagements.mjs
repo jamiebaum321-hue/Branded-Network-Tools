@@ -428,7 +428,7 @@ function applyDealChange(s, a, key, input, config) {
     if (
       won && row.line!=='solutions' &&
       !d.agreement_url &&
-      !s.get("SELECT id FROM attachments WHERE engagement_id=? AND purpose='agreement'", key)
+      !s.get("SELECT id FROM attachments WHERE engagement_id=? AND purpose='agreement' AND deleted_at IS NULL", key)
     )
       throw new AppError(400, 'Attach the signed agreement or enter its link.');
     // A Solutions engagement can leave Won for any open stage or Lost, with or without an agreement on file.

@@ -106,7 +106,7 @@ export function clientDetail(store, actor, clientId) {
     client, link, engagement_id:store.get(`SELECT (${primaryEngagement}) AS id FROM clients c WHERE c.id=?`,clientId)?.id,
     engagements:store.all('SELECT id,title,stage,signed_at,created_at FROM engagements WHERE client_id=? ORDER BY created_at DESC,id',clientId),
     files:store.all(`SELECT f.id,f.name,f.purpose,f.mime,length(f.bytes) size,f.created_at,(SELECT note FROM attachment_lists WHERE file_id=f.id) list_note FROM attachments f LEFT JOIN engagements e ON e.id=f.engagement_id
-      WHERE e.client_id=? OR (f.client_id=? AND f.submission_id IS NOT NULL) ORDER BY f.created_at DESC,f.id`,clientId,clientId),
+      WHERE (e.client_id=? OR (f.client_id=? AND f.submission_id IS NOT NULL)) AND f.deleted_at IS NULL ORDER BY f.created_at DESC,f.id`,clientId,clientId),
     submissions: listSubmissions(store, actor, clientId, {}),
     member_ids: store.all('SELECT user_id FROM client_members WHERE client_id=? ORDER BY user_id', clientId).map(row => row.user_id),
     owners: store.all(`SELECT id,name FROM users WHERE enabled=1 AND (role='admin' OR (id IN (SELECT user_id FROM workspace_members WHERE line='solutions') AND
@@ -276,7 +276,7 @@ export function getSubmission(store, actor, clientId, submissionId) {
   if (!row) throw new AppError(404, 'Submission not found.');
   const review=store.get('SELECT checklist FROM intake_reviews WHERE client_id=? AND submission_id=?',clientId,row.id);
   return { ...row, client_name: client.name, answers: decode(row.answers),review:review?decode(review.checklist):[],
-    files:store.all('SELECT id,name,purpose,mime,length(bytes) AS size FROM attachments WHERE submission_id=? ORDER BY created_at',row.id) };
+    files:store.all('SELECT id,name,purpose,mime,length(bytes) AS size FROM attachments WHERE submission_id=? AND deleted_at IS NULL ORDER BY created_at',row.id) };
 }
 
 // Deleting hides the client and everything attached to it. Nothing is erased, so an admin can restore it.

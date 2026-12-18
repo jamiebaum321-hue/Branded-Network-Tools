@@ -266,7 +266,7 @@ export async function drainMail(s, config, token, request = fetch, limit = 30, d
     let remaining = 2 * 1024 * 1024;
     if (['agreement_signed', 'billing_completed'].includes(d.kind))
       for (const f of s.all(
-        "SELECT id,name,mime,length(bytes) size FROM attachments WHERE engagement_id=? AND purpose='agreement' ORDER BY created_at DESC",
+        "SELECT id,name,mime,length(bytes) size FROM attachments WHERE engagement_id=? AND purpose='agreement' AND deleted_at IS NULL ORDER BY created_at DESC",
         d.engagement_id
       )) {
         if (f.size <= remaining) {

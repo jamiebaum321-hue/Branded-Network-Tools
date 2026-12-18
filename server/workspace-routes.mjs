@@ -17,7 +17,7 @@ import {
 import { dealDetail, newReport, research, updateReport } from './delivery.mjs';
 import { engagement, recordHistoricalAgreement } from './engagements.mjs';
 import { skillBundle, skillLines } from './skills.mjs';
-import { authorizedFile, billingDownload, dealUpload, intakeUpload, sendFile, uploadLimit } from './files.mjs';
+import { authorizedFile, billingDownload, dealUpload, deleteFile, deletedFiles, fileUsage, intakeUpload, renameFile, restoreFile, sendFile, uploadLimit } from './files.mjs';
 import { changePitch, createSource, pitches, source, submitInquiry } from './inquiries.mjs';
 import { ready, reconcileMatch, resolveMail } from './mail.mjs';
 import { salesColumns, addSalesColumn, removeSalesColumn, renameSalesColumn, reorderSalesColumns } from './sales-stages.mjs';
@@ -99,6 +99,11 @@ export function registerWorkspaceRoutes(route, s, config) {
   route('GET', '/api/files/' + key, ({ actor, ids, res, url }) =>
     sendFile(res, authorizedFile(s, actor, ids[0]), url.searchParams.get('preview') === '1')
   );
+  route('GET', '/api/files/' + key + '/usage', ({ actor, ids }) => fileUsage(s, actor, ids[0]));
+  route('PATCH', '/api/files/' + key, ({ actor, ids, data }) => renameFile(s, actor, ids[0], data));
+  route('DELETE', '/api/files/' + key, ({ actor, ids, data }) => deleteFile(s, actor, ids[0], data));
+  route('POST', '/api/files/' + key + '/restore', ({ actor, ids }) => restoreFile(s, actor, ids[0]));
+  route('GET', '/api/clients/' + key + '/deleted-files', ({ actor, ids }) => deletedFiles(s, actor, ids[0]));
   route(
     'GET',
     '/api/accounting-file/' + key,

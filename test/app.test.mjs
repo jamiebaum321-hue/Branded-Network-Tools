@@ -819,7 +819,7 @@ test('persistent store keeps accounts across restarts and only runs migrations o
     const reopened = openStore(file);
     try {
       assert.equal(reopened.get('SELECT email FROM users').email, adminEmail);
-      assert.equal(reopened.get('PRAGMA user_version').user_version, 10);
+      assert.equal(reopened.get('PRAGMA user_version').user_version, 11);
     } finally { reopened.db.close(); }
   } finally {
     for (const suffix of ['', '-wal', '-shm']) rmSync(`${file}${suffix}`, { force: true });
@@ -1701,4 +1701,63 @@ test('admins get a failed-email count for the banner and members do not', async 
   f.store.run("UPDATE dispatches SET status='check_delivery' WHERE id=?",sent.id);
   assert.equal((await f.admin('/api/alerts')).mail_problems,1);
   assert.equal((await f.as(member.cookie)('/api/alerts')).mail_problems,undefined);
+});
+
+test('files can be renamed, soft-deleted and restored; agreement and intake files need the typed name', async t=>{
+  const f=await fixture(t);f.config.mail={sender:'staff@example.test'};
+  const deal=await f.admin('/api/workspaces/solutions/engagements',{company:'Wrong File Co',details:{monthly:100000}});
+  const path='/api/engagements/'+deal.id;
+  await f.admin(path,{version:1,stage:'signed'},'PATCH');
+  const agreement=await f.admin(path+'/files',{name:'signed.pdf',purpose:'agreement',data:Buffer.from('%PDF-1.7\nwrong one').toString('base64')});
+  const asset=await f.admin(path+'/files',{name:'notes.csv',purpose:'asset',data:Buffer.from('a,b').toString('base64')});
+  const cid=(await f.admin(path)).deal.client_id;
+  assert.equal((await f.admin(path)).dispatches.filter(d=>d.status==='queued').length,1);
+
+  // Rename keeps the extension and is logged.
+  assert.equal((await f.admin('/api/files/'+asset.id,{name:'Client notes'},'PATCH')).name,'Client notes.csv');
+  assert.equal((await f.admin('/api/files/'+asset.id,{name:'Final.pdf'},'PATCH')).name,'Final.pdf.csv');
+  await f.admin('/api/files/'+asset.id,{name:'  '},'PATCH',400);
+
+  // A normal file deletes straight away, disappears everywhere and can be restored.
+  await f.admin('/api/files/'+asset.id,{},'DELETE');
+  assert(!(await f.admin(path)).files.some(x=>x.id===asset.id));
+  assert(!(await f.admin('/api/clients/'+cid)).files.some(x=>x.id===asset.id));
+  await f.admin('/api/files/'+asset.id,undefined,'GET',404);
+  assert.deepEqual((await f.admin('/api/clients/'+cid+'/deleted-files')).items.map(x=>[x.id,x.deleted_by]),[[asset.id,'First Admin']]);
+  await f.admin('/api/files/'+asset.id,{},'DELETE',404);
+  await f.admin('/api/files/'+asset.id+'/restore',{});
+  assert((await f.admin('/api/clients/'+cid)).files.some(x=>x.id===asset.id));
+  assert.equal((await f.admin('/api/clients/'+cid+'/deleted-files')).items.length,0);
+
+  // The agreement needs its exact name, and the check warns about the waiting accounting email.
+  const usage=await f.admin('/api/files/'+agreement.id+'/usage');
+  assert.equal(usage.protected,true);assert.equal(usage.queued_accounting,1);
+  await f.admin('/api/files/'+agreement.id,{},'DELETE',400);
+  await f.admin('/api/files/'+agreement.id,{confirm:'signed'},'DELETE',400);
+  await f.admin('/api/files/'+agreement.id,{confirm:'signed.pdf'},'DELETE');
+  assert.equal((await f.request(accountingFileUrl(f.config,agreement.id))).status,404);
+  // A waiting accounting email then goes out without the deleted agreement.
+  f.config.accountingEmail='ap@example.test';
+  const packets=[];await drainMail(f.store,f.config,'test',async(url,options)=>{packets.push(JSON.parse(options.body));return new Response(null,{status:202});});
+  assert.equal(packets.length,1);assert.equal(packets[0].message.attachments.length,0);
+
+  // Submitted intake files are protected the same way; unsubmitted ones cannot be touched from here.
+  const onboard='/api'+(await f.admin('/api/clients/'+cid+'/form-link',{})).path;
+  const intake=(await f.check(onboard+'/files',{method:'POST',body:{name:'logo.png',purpose:'logo',data:Buffer.from('89504e470d0a1a0a00','hex').toString('base64')}})).result;
+  await f.admin('/api/files/'+intake.id,{},'DELETE',404);
+  await f.check(onboard+'/submit',{method:'POST',body:{company:'Wrong File Co',contact_name:'Ana',contact_email:'ana@example.test',icp:'Hotels',priorities:'Intros',kpis:'Meetings',billing_email:'ap@example.test'}});
+  assert.equal((await f.admin('/api/files/'+intake.id+'/usage')).intake,true);
+  await f.admin('/api/files/'+intake.id,{},'DELETE',400);
+  await f.admin('/api/files/'+intake.id,{confirm:'logo.png'},'DELETE');
+  assert(!(await f.admin(path)).latest.files.some(x=>x.id===intake.id));
+
+  // Someone without access to the client cannot see, rename or delete its files.
+  const {setup}=await f.admin('/api/admin/accounts',{name:'Outsider',email:'out@example.test',role:'member',workspaces:['solutions']});
+  const out=f.as((await f.activate(setup.path)).cookie);
+  await out('/api/files/'+asset.id,{name:'x'},'PATCH',404);
+  await out('/api/files/'+asset.id,{},'DELETE',404);
+  await out('/api/clients/'+cid+'/deleted-files',undefined,'GET',404);
+
+  const actions=(await f.admin('/api/admin/audit')).items.map(r=>r.action);
+  for(const a of ['file.renamed','file.deleted','file.restored']) assert(actions.includes(a),a);
 });

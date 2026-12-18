@@ -7,6 +7,7 @@ import { workspaceController, intakeAssets, operations } from './workspace.mjs';
 import { connectBoardScrollbar } from './pipeline-editor.mjs';
 import { mapActions } from './map-actions.mjs';
 import { clientActions } from './client-actions.mjs';
+import { fileActions } from './file-actions.mjs';
 import { btn, emptyState, h, heading, icon, link, pathId, shell, stages } from './ui.mjs';
 import { brandedEmail, brandedText } from './email-brand.mjs';
 import { activityItems, adminPage, claudePanel, consentPage, alertRows, auditRows, boardCard, cardPage, clientForm,
@@ -781,9 +782,10 @@ const workspace=workspaceController({api,navigate,render,showDialog,notify,clipb
 const solutions=solutionController({api,navigate,render,showDialog,notify,getUser:()=>user,getZone:()=>zone,setUser:(value)=>{user=value;}});
 const map=mapActions({api,render,showDialog,notify});
 const clientMenu=clientActions({api,navigate,render,showDialog,notify,getUser:()=>user,getContext,getZone:()=>zone});
+const fileMenu=fileActions({api,render,showDialog,notify,getZone:()=>zone});
 const intros=introController({api,render,showDialog,notify,getZone:()=>zone});
-Object.assign(forms,workspace.forms,solutions.forms,map.forms,clientMenu.forms,intros.forms);
-Object.assign(actions,workspace.actions,solutions.actions,map.actions,clientMenu.actions,intros.actions);
+Object.assign(forms,workspace.forms,solutions.forms,map.forms,clientMenu.forms,fileMenu.forms,intros.forms);
+Object.assign(actions,workspace.actions,solutions.actions,map.actions,clientMenu.actions,fileMenu.actions,intros.actions);
 window.addEventListener('popstate', () => { if (dialog.open) dialog.close(); void render({ focus: true }); });
 document.addEventListener('visibilitychange', refreshAlertDot);
 setInterval(refreshAlertDot, 60000);
