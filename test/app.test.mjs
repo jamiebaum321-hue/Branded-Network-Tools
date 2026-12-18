@@ -1632,3 +1632,26 @@ test('Claude personal keys and scoped jobs respect current permissions, note pag
   await f.admin('/api/admin/accounts/'+user_id,{enabled:true},'PATCH');
   await f.rpc(token,'ping',{},401);
 });
+
+test('the weekly update Send button queues one email for the owner or an admin, never for other staff', async t=>{
+  const f=await fixture(t),c=await f.addClient('Send Table'),root='/api/clients/'+c.id;
+  const {setup}=await f.admin('/api/admin/accounts',{name:'Robin',email:'robin@example.test',role:'member',workspaces:['solutions']});
+  const member=await f.activate(setup.path);
+  await f.admin(root,{member_ids:[member.user.id]},'PATCH');
+  const preview=await f.admin(root+'/weekly-update');
+  assert(preview.send,'admins can send');
+  assert.equal((await f.as(member.cookie)(root+'/weekly-update')).send,null);
+  const body={start_day:preview.start_day,end_day:preview.end_day,revision:preview.revision,to:'owner@sendtable.example',source_key:'s1'};
+  await f.as(member.cookie)(root+'/weekly-update/send',{...body,source_key:'s0'},'POST',403);
+  await f.admin(root+'/weekly-update/send',{...body,revision:'stale',source_key:'s2'},'POST',409);
+  await f.admin(root+'/weekly-update/send',{...body,to:'not-an-email',source_key:'s3'},'POST',400);
+  const sent=await f.admin(root+'/weekly-update/send',body);
+  assert.equal(sent.status,'queued');
+  // Pressing Send twice (same form) queues one email.
+  assert.equal((await f.admin(root+'/weekly-update/send',body)).id,sent.id);
+  const mail=f.store.all("SELECT recipient,subject,body,status FROM dispatches WHERE kind='weekly_report'");
+  assert.equal(mail.length,1);assert.equal(mail[0].recipient,'owner@sendtable.example');assert.equal(mail[0].body,preview.body);
+  assert.match(mail[0].subject,/Send Table/);assert.match(mail[0].subject,/Weekly update/);
+  const again=await f.admin(root+'/weekly-update');
+  assert.equal(again.saved[0].status,'queued');assert.equal(again.saved[0].recipient,'owner@sendtable.example');
+});

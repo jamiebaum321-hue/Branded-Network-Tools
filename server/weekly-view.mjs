@@ -1,8 +1,9 @@
-import { AppError, clientFor, digest } from './store.mjs';
+import { AppError, audit, clientFor, decode, digest, id, iso, requireHuman } from './store.mjs';
 import { midnight } from './dashboard.mjs';
 import { primaryEngagement } from './client-links.mjs';
 import { reportEvidence } from './delivery.mjs';
-import { todayKey, day } from './engagements.mjs';
+import { todayKey, day, queueMail } from './engagements.mjs';
+import { email, object, str, validate } from './validation.mjs';
 import { projectWeek } from './solution-projects.mjs';
 import { sendFile } from './files.mjs';
 import { weeklyReportFile } from './pdf.mjs';
@@ -50,16 +51,55 @@ function weeklyPreview(s,actor,client,query,zone) {
     ['Introductions and next steps',evidence.introductions],['Connection updates',[...connections.values()]],['Project milestones',milestones],
     ['Client notes',[...notes,...contactNotes]],['Intake and files',[...intake,...files]],['Pipeline changes',changes]];
   const body=[c.name+' · Weekly update',start+' to '+end,...sections.map(([title,rows])=>title+'\n'+(rows.length?rows.map(v=>'• '+v).join('\n'):'No items recorded.'))].join('\n\n');
-  return {client:c.name,start_day:start,end_day:end,sections:sections.map(([title,items])=>({title,items})),body,revision:digest(body)};
+  return {client:c.name,engagement_id:engagement,owner_id:c.owner_id,start_day:start,end_day:end,sections:sections.map(([title,items])=>({title,items})),body,revision:digest(body)};
 }
+// Only the client's owner and admins can email the weekly update to the client.
+const canSend=(actor,report)=>actor.kind==='user' && (actor.role==='admin' || actor.id===report.owner_id);
+
+// Suggested recipient: the contact on the latest intake, else the deal's contact email.
+function clientContact(s,clientId,engagementId) {
+  const intake=s.get('SELECT answers FROM submissions WHERE client_id=? ORDER BY version DESC LIMIT 1',clientId);
+  const deal=s.get('SELECT details FROM engagements WHERE id=?',engagementId);
+  return (intake?decode(intake.answers):{}).contact_email || (deal?decode(deal.details):{}).contact_email || '';
+}
+
+const sendSchema=object({start_day:str(10),end_day:str(10),revision:str(128),to:str(254),source_key:str(420)},['start_day','end_day','revision','to','source_key']);
+
+// Saves the previewed update as a report version and queues it to one recipient.
+// The revision must match the preview the person read, so what they saw is exactly what is sent.
+export function sendWeeklyUpdate(s,actor,clientId,input,zone) {
+  requireHuman(actor);
+  const d=validate(sendSchema,input),to=email(d.to);
+  return s.tx(()=>{
+    const report=weeklyPreview(s,actor,clientId,new URLSearchParams({start_day:d.start_day,end_day:d.end_day}),zone);
+    if(!canSend(actor,report)) throw new AppError(403,'Only the client owner or an admin can send the weekly update.');
+    const sourceKey='send:'+d.source_key;
+    const existing=s.get('SELECT id,status FROM report_versions WHERE engagement_id=? AND source_key=?',report.engagement_id,sourceKey);
+    if(existing) return {...existing,existing:true};
+    if(d.revision!==report.revision) throw new AppError(409,'The weekly update changed. Refresh the preview before sending.');
+    const rid=id();
+    s.run("INSERT INTO report_versions(id,engagement_id,start_day,end_day,body,source_key,status,created_at) VALUES(?,?,?,?,?,?,'queued',?)",
+      rid,report.engagement_id,report.start_day,report.end_day,report.body,sourceKey,iso());
+    // Subject = the update's own title and date lines, so it always matches the text.
+    queueMail(s,{key:'report:'+rid,deal:report.engagement_id,report:rid,kind:'weekly_report',to,
+      subject:report.body.split('\n\n').slice(0,2).join(' · '),body:report.body});
+    const dispatch=s.get('SELECT id FROM dispatches WHERE dedupe_key=?','report:'+rid);
+    audit(s,actor,'report.queued','report',rid,clientId,{to});
+    return {id:rid,status:'queued',dispatch_id:dispatch.id};
+  });
+}
+
 export function registerWeeklyView(route,s,config,root) {
   const path=root+'/weekly-update';
   route('GET',path,({actor,ids,url})=>{
-    const preview=weeklyPreview(s,actor,ids[0],url.searchParams,config.timeZone);
-    const saved=s.all(`SELECT r.id,r.start_day,r.end_day,r.body,r.version,r.engagement_id FROM report_versions r
+    const {engagement_id,owner_id,...preview}=weeklyPreview(s,actor,ids[0],url.searchParams,config.timeZone);
+    const saved=s.all(`SELECT r.id,r.start_day,r.end_day,r.body,r.version,r.engagement_id,r.status,r.created_at,
+      (SELECT d.recipient FROM dispatches d WHERE d.report_id=r.id ORDER BY d.created_at DESC LIMIT 1) recipient FROM report_versions r
       JOIN engagements e ON r.engagement_id=e.id WHERE e.client_id=? ORDER BY r.end_day DESC,r.created_at DESC,r.id`,ids[0]);
-    return {...preview,saved};
+    const send=canSend(actor,{owner_id})?{to:clientContact(s,ids[0],engagement_id)}:null;
+    return {...preview,saved,send};
   });
+  route('POST',path+'/send',({actor,ids,data})=>sendWeeklyUpdate(s,actor,ids[0],data,config.timeZone));
   route('GET',path+'/(pdf|xlsx)',async({actor,ids,url,res})=>{
     const report=weeklyPreview(s,actor,ids[0],url.searchParams,config.timeZone);
     if(url.searchParams.get('revision')!==report.revision) throw new AppError(409,'The weekly update changed. Refresh the preview before exporting.');

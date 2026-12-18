@@ -209,6 +209,20 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
         field('Title','title',p.title,{max:150})+select('Function','department',departments.map((id)=>({id,name:id})),p.department||'Other')+
         field('Contact notes','notes',p.notes,{type:'textarea',max:2500})+primary('Save contact')));
     },
+    // Weekly update email: re-reads the preview so the dialog shows exactly what will be sent, and nothing goes out until "Send now".
+    'sol-weekly-send':async(b)=>{
+      const c=b.dataset.client, range=new URLSearchParams({start_day:b.dataset.start,end_day:b.dataset.end});
+      const r=await api('/api/clients/'+encodeURIComponent(c)+'/weekly-update?'+range);
+      if(!r.send) throw new Error('Only the client owner or an admin can send the weekly update.');
+      const earlier=r.saved.filter(x=>x.start_day===r.start_day && x.end_day===r.end_day && ['queued','sending','accepted','sent'].includes(x.status));
+      showDialog('Send weekly update',form('sol-weekly-send',hidden('client',c)+hidden('start_day',r.start_day)+hidden('end_day',r.end_day)+
+        hidden('revision',r.revision)+hidden('source_key',crypto.randomUUID())+
+        (earlier.length?`<p class="weekly-send-warn">${icon('info')}Already sent for this period${earlier[0].recipient?' to '+h(earlier[0].recipient):''} on ${h(formatDate(earlier[0].created_at,getZone()))}.</p>`:'')+
+        field('Send to','to',r.send.to,{type:'email',required:true,max:254})+
+        `<div class="weekly-send-preview" aria-label="Email preview"><small>Email text</small><pre>${h(r.body)}</pre></div>`+
+        `<p class="muted">Sends right away and can’t be unsent.</p>`+
+        primary('Send now')),{glyph:'mail'});
+    },
     'sol-note':()=>showDialog('Add client note',form('sol-note',hidden('source_key',crypto.randomUUID())+field('Working note','body','',{type:'textarea',required:true,max:8000})+
       '<p class="muted">Existing names link to their map cards. For new connections, use a line like <b>Target: Harbor Kitchens | Morgan Lee</b> or <b>Partner: Channel Collective</b>, or enter a name below.</p><details class="ws-fold"><summary>Link or create an introduction target</summary>'+field('Target company','company','',{max:180})+field('Target person','person','',{max:150})+
       select('Map branch','category',choices(groups),'priority')+'</details>'+primary('Save note'))),
@@ -273,6 +287,12 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
       await saved({connections:'Connection saved.',people:'Contact saved.',notes:'Note saved.',milestones:'Milestone saved.',project:'Project brief saved.'}[resource]);
     };
   }
+  forms['sol-weekly-send']=async(f,values)=>{
+    const d=Object.fromEntries(values), client=d.client;
+    delete d.client;
+    await api('/api/clients/'+encodeURIComponent(client)+'/weekly-update/send','POST',d);
+    await saved('Weekly update queued for '+d.to+'.');
+  };
   forms['sol-profile']=async(f,values)=>{
     const d=Object.fromEntries(values);d.version=Number(d.version);d.onboarding_alerts=values.has('onboarding_alerts');
     await api('/api/profile','PATCH',d);setUser((await api('/api/session')).user);await render();notify('Profile saved.');
