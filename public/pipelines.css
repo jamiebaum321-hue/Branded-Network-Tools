@@ -1,0 +1,36 @@
+/* Pipelines page polish (loaded last).
+   Stages are user-defined, so the board and the stage editor stay neutral: no colour per stage.
+   Only the four sales totals carry colour, and only in their tile border. */
+
+/* Sales totals: white tiles, soft coloured border, plain ink numbers. */
+.sales-metrics > div:nth-child(1) { --tone: #2f7a52; }
+.sales-metrics > div:nth-child(2) { --tone: #b3261e; }
+.sales-metrics > div:nth-child(3) { --tone: #25639d; }
+.sales-metrics > div:nth-child(4) { --tone: #5b3fb0; }
+.sales-metrics > div, .sales-metrics > div + div, .sales-metrics > div:nth-child(n+3) {
+  border: 1px solid color-mix(in srgb, var(--tone) 28%, white);
+}
+
+/* Engagement board: neutral columns, quieter headers and count pills. */
+.sales-board .deal-column { background: #f3f6f9; border: 1px solid #e3e9ef; border-top: 1px solid #e3e9ef; }
+.sales-board .deal-column h2 { border-left: 0; padding-left: 0; font-weight: 600; }
+.sales-board .deal-column > header span { background: #e6ecf2; color: #40566c; font: 500 12px/1 Inter, sans-serif; padding: 4px 8px; border-radius: 99px; }
+.sales-board .deal-card .bp-initials { background: #eef2f6; color: #40566c; }
+
+/* Edit pipeline stages: white rows, quiet text buttons, Delete in red. */
+#dialog .stage-order { gap: 8px; }
+#dialog .stage-chip { background: #fff; border: 1px solid #e1e7ee; border-radius: 8px; padding: 8px 10px; gap: 10px; }
+#dialog .stage-chip:hover { border-color: #c7d3df; }
+#dialog .stage-chip strong { flex: 1; font-size: 15px; font-weight: 500; }
+#dialog .stage-chip .stage-grip { color: #9aa8b6; }
+#dialog .stage-chip .button { min-height: 32px; padding: 0 12px; font-size: 13px; font-weight: 500; border-color: transparent; background: transparent; color: #40566c; }
+#dialog .stage-chip .button:hover { background: #f1f5f9; }
+#dialog .stage-chip .button[data-action="ws-remove-column"] { color: #b3261e; }
+#dialog .stage-chip .button[data-action="ws-remove-column"]:hover { background: #fde8e8; }
+
+/* New / edit engagement form: the client line and the note span both columns,
+   so the remaining fields pair up left/right without uneven gaps. */
+#dialog .form-grid > .chosen-client { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid #dbe5ef; border-radius: 8px; background: #f4f8fc; }
+#dialog .form-grid > .chosen-client small { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+#dialog .form-grid > .chosen-client strong { font-size: 15px; font-weight: 600; }
+#dialog :is([data-form="ws-create"],[data-form="ws-save"]) .form-grid > .field:has(textarea) { grid-column: 1 / -1; }
