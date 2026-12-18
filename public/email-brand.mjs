@@ -4,7 +4,7 @@ const sections = {
   client_intake: 'Client onboarding',
   agreement_signed: 'Signed agreement',
   billing_completed: 'Billing update',
-  weekly_report: 'Weekly client update',
+  weekly_report: 'Weekly update',
   guest_ack: 'Hospitality Hangout',
   outreach_draft: 'Introductions',
 };

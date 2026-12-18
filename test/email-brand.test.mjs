@@ -7,7 +7,7 @@ test('every workspace email uses the brand, preserves plain text and escapes cli
   const cases=[
     ['team_invite','Team access','Accept invitation'],['password_reset','Account security','Reset password'],
     ['client_intake','Client onboarding','Open client intake'],['agreement_signed','Signed agreement'],
-    ['billing_completed','Billing update'],['weekly_report','Weekly client update'],['guest_ack','Hospitality Hangout'],
+    ['billing_completed','Billing update'],['weekly_report','Weekly update'],['guest_ack','Hospitality Hangout'],
     ['outreach_draft','Introductions'],['new_notification','Workspace update'],
   ];
   for (const [kind,section,action] of cases) {

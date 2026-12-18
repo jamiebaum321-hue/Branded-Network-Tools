@@ -6,6 +6,7 @@ import { pipelineEditor } from './pipeline-editor.mjs';
 import { applyFilters, applySort, boardFilterController, filterChips, filterDrawer, matchesSearch, searchText, sortMenu, toolButtons } from './board-filters.mjs';
 import { sections } from './intake-fields.mjs';
 import { fileLimitMiB, uploadPartBytes } from './solution-model.mjs';
+import { weekRange } from './week-range.mjs';
 
 const choices = (values) => Object.entries(values).map(([id, name]) => ({ id, name }));
 const options = (keys) => keys.map((id) => ({ id, name: stages[id] }));
@@ -272,7 +273,7 @@ export function workView(data, owners, zone, formOnly=false) {
               'Weekly client report',
               'audience',
               choices({ client: 'Include in draft', internal: 'Internal only' }),
-              'client'
+              'internal'
             )
           : '')
     ) +
@@ -341,11 +342,6 @@ export function profileView(data) {
 }
 
 // "Dec 14 – Dec 20, 2026"; both years shown when the week crosses New Year.
-function weekRange(start,end) {
-  const day=(value,year)=>new Date(value+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',...(year?{year:'numeric'}:{}),timeZone:'UTC'});
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(start||'')||!/^\d{4}-\d{2}-\d{2}$/.test(end||'')) return `${start} to ${end}`;
-  return start.slice(0,4)===end.slice(0,4)?`${day(start)} – ${day(end,true)}`:`${day(start,true)} – ${day(end,true)}`;
-}
 export function reportsView(report,clientId) {
   const period=new URLSearchParams({start_day:report.start_day,end_day:report.end_day,revision:report.revision});
   const downloads=(base,suffix='')=>[['pdf','Export PDF'],['xlsx','Export workbook']].map(([fmt,label])=>
@@ -361,7 +357,7 @@ export function reportsView(report,clientId) {
     <article class="panel weekly-preview" aria-label="Weekly update preview"><header class="weekly-head"><div><small>Weekly update</small><h3>${h(report.client)}</h3></div><p class="weekly-range">${icon('calendar')}<time datetime="${h(report.start_day)}">${h(weekRange(report.start_day,report.end_day))}</time></p></header>
     ${report.sections.filter(s=>s.items.length).map(s=>`<section><h4>${h(s.title)}<span class="weekly-count" aria-label="${s.items.length} item${s.items.length===1?'':'s'}">${s.items.length}</span></h4><ul>${s.items.map(item=>`<li class="multiline">${h(item)}</li>`).join('')}</ul></section>`).join('')}
     ${(empty=>empty.length?`<div class="weekly-empty"><b>Nothing this week</b>${empty.map(s=>`<span>${h(s.title)}</span>`).join('')}</div>`:'')(report.sections.filter(s=>!s.items.length))}</article>
-    ${report.saved.length?`<details class="panel"><summary>Previously saved updates</summary>${report.saved.map(r=>`<details><summary>${h(r.start_day)} to ${h(r.end_day)} · Revision ${r.version}</summary><p class="multiline">${h(r.body)}</p><div class="actions">${downloads('/api/engagements/'+encodeURIComponent(r.engagement_id)+'/reports/'+encodeURIComponent(r.id)+'/','?version='+r.version)}</div></details>`).join('')}</details>`:''}</section>`;
+    ${report.saved.length?`<details class="panel"><summary>Previously saved updates</summary>${report.saved.map(r=>`<details><summary>${h(weekRange(r.start_day,r.end_day))} · Revision ${r.version}</summary><p class="multiline">${h(r.body)}</p><div class="actions">${downloads('/api/engagements/'+encodeURIComponent(r.engagement_id)+'/reports/'+encodeURIComponent(r.id)+'/','?version='+r.version)}</div></details>`).join('')}</details>`:''}</section>`;
 }
 function detailView(columns, data, owners, user, query, zone) {
   const e = data.deal,
@@ -432,7 +428,7 @@ export function operations(data) {
 
       ])
     )}
-    ${panel('Email delivery', dispatches || emptyState('No messages queued.'))}</div>`;
+    <div id="email-delivery">${panel('Email delivery', dispatches || emptyState('No messages queued.'))}</div></div>`;
 }
 function editForm(e, users, user, context={}) {
   const key = e.id ? 'ws-save' : 'ws-create',

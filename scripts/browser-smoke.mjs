@@ -265,6 +265,9 @@ await page.locator('.map-filter summary').click();
   await log.getByLabel('Activity', { exact: true }).selectOption('newsletter');
   await log.getByLabel('Status', { exact: true }).selectOption('done');
   await log.getByLabel('Action, introduction or outcome').fill('Published the pilot newsletter');
+  // New activity defaults to Internal only, so opt this one into the client's weekly draft.
+  assert.equal(await log.getByLabel('Weekly client report').inputValue(), 'internal');
+  await log.getByLabel('Weekly client report').selectOption('client');
   await button(log, 'Record activity').click();
   await page.getByRole('heading', { name: 'Published the pilot newsletter' }).waitFor();
   await page.getByRole('link', { name: 'Weekly updates' }).click();

@@ -46,12 +46,14 @@ const assets = new Map(Object.entries({
   '/headers.css': ['headers.css','text/css; charset=utf-8'],
   '/pipelines.css': ['pipelines.css','text/css; charset=utf-8'],
   '/stat-tiles.css': ['stat-tiles.css','text/css; charset=utf-8'],
+  '/looks-done.css': ['looks-done.css','text/css; charset=utf-8'],
   '/intro-tracker.mjs': ['intro-tracker.mjs','text/javascript; charset=utf-8'],
   '/map-actions.mjs': ['map-actions.mjs','text/javascript; charset=utf-8'],
   '/client-actions.mjs': ['client-actions.mjs','text/javascript; charset=utf-8'],
   '/email-brand.mjs': ['email-brand.mjs','text/javascript; charset=utf-8'],
   '/solution-ui.mjs': ['solution-ui.mjs', 'text/javascript; charset=utf-8'],
   '/solution-model.mjs': ['solution-model.mjs', 'text/javascript; charset=utf-8'],
+  '/week-range.mjs': ['week-range.mjs', 'text/javascript; charset=utf-8'],
   '/solutions.css': ['solutions.css', 'text/css; charset=utf-8'],
   '/workspace.css': ['workspace.css', 'text/css; charset=utf-8'],
   '/ui.mjs': ['ui.mjs', 'text/javascript; charset=utf-8'],
@@ -171,7 +173,14 @@ export function createApp(store, config) {
   route('GET', '/api/today', ({ actor }) => today(store, actor));
   route('POST', '/api/today/seen', ({ actor, data }) => acknowledgeToday(store, actor,
     validate(object({ reply_cursor: int(0, Number.MAX_SAFE_INTEGER) }), data).reply_cursor));
-  route('GET', '/api/alerts', ({ actor }) => { refreshDue(store); return alerts(store, actor); });
+  route('GET', '/api/alerts', ({ actor }) => {
+    refreshDue(store);
+    const result = alerts(store, actor);
+    // Admins are the ones who can retry or confirm a failed email, so only they get the count for the banner.
+    if (actor.kind === 'user' && actor.role === 'admin')
+      result.mail_problems = store.get("SELECT count(*) n FROM dispatches WHERE status IN ('failed','check_delivery')").n;
+    return result;
+  });
   route('POST', '/api/alerts/seen', ({ actor, data }) => seeAlerts(store, actor,
     validate(object({ ids: list(str(80), 30) }), data).ids));
   route('GET', '/api/board', ({ actor, url }) => ({ groups: board(store, actor, boardQuery(url)) }));

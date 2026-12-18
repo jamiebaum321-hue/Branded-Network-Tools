@@ -247,6 +247,8 @@ test('weekly preview and exports use one revision across engagements without sen
   await f.admin('/api/engagements/'+c.id+'/work',{kind:'note',title:'Internal only memo',status:'done',audience:'internal'});
   await f.admin(root+'/notes',{source_key:'brief',body:'Warm introduction from the owner'});
   const preview=await f.admin(root+'/weekly-update');
+  // Same title and date style as the on-screen header, e.g. "Dec 7 – Dec 13, 2026".
+  assert.match(preview.body,/^Weekly update · Juniper Group\n\n[A-Z][a-z]{2} \d{1,2} – [A-Z][a-z]{2} \d{1,2}, \d{4}\n\n/);
   assert.match(preview.body,/Reviewed the launch dates/);assert.match(preview.body,/Warm introduction/);assert.doesNotMatch(preview.body,/Internal only memo/);
   const downloads=f.store.get('SELECT count(*) n FROM dispatches').n;
   const range=new URLSearchParams({start_day:preview.start_day,end_day:preview.end_day,revision:preview.revision});
@@ -1349,6 +1351,9 @@ test('adding an introduction puts the person on the client map as Waiting with a
   assert.equal(node.email,'morgan@harbor.example');assert.equal(node.owner_id,saylor.user.id);assert.equal(node.due,'2030-01-05');assert.equal(node.events.length,1);
   const intro=(await as('/api/introductions')).intros.find(i=>i.key===added.key);
   assert.equal(intro.status,'waiting');assert.equal(intro.client,'Intro Client');
+  // The client card counts the same open map introductions as the summary.
+  const listed=(await f.admin('/api/clients')).items;
+  assert.equal(listed.find(c=>c.id===client.id).active_introductions,1);assert.equal(listed.find(c=>c.id===other.id).active_introductions,0);
   // Owners must be on the client's team, and members can't add to clients they can't open.
   await f.admin('/api/introductions',{...body,client_id:other.id,source_key:'add-2'},'POST',400);
   await as('/api/introductions',{...body,client_id:other.id,source_key:'add-3',owner_id:''},'POST',404);
@@ -1654,4 +1659,46 @@ test('the weekly update Send button queues one email for the owner or an admin, 
   assert.match(mail[0].subject,/Send Table/);assert.match(mail[0].subject,/Weekly update/);
   const again=await f.admin(root+'/weekly-update');
   assert.equal(again.saved[0].status,'queued');assert.equal(again.saved[0].recipient,'owner@sendtable.example');
+});
+
+test('follow-up activity shows looks-done hints once per day, and Mark done clears them', async t=>{
+  const f=await fixture(t);
+  const deal=await f.admin('/api/workspaces/solutions/engagements',{client_mode:'new',company:'Hint Client'});
+  const cid=deal.client_id,root='/api/clients/'+cid;
+  await f.admin('/api/engagements/'+deal.id,{version:1,stage:'signed',details:{deal_value:0}},'PATCH');
+  const link=(await f.admin(root+'/form-link',{})).path;
+  await f.check('/api'+link+'/submit',{method:'POST',body:{company:'Hint Client',contact_name:'Lee',contact_email:'lee@example.test',
+    priority_targets:[{company:'Harbor Group',contact:'Sam'},{company:'Keep Group',contact:'Kim'}]}});
+  const [a,b]=(await f.admin(root+'/workspace')).connections;
+  const log=(key,at,sk)=>f.admin(root+'/introductions/activity',{key,kind:'followup',occurred_at:at,source_key:sk});
+  // Two follow-ups on one day count once; a later day fills the next box.
+  await log(a.key,'2026-12-08T17:00:00Z','f1');await log(b.key,'2026-12-08T18:00:00Z','f2');await log(a.key,'2026-12-10T17:00:00Z','f3');
+  const board=async()=>(await f.admin('/api/project-library/follow-ups?date=2026-12-15')).projects[0];
+  let p=await board(),steps=p.rows.find(r=>r.id===cid).steps;
+  assert.match(steps.follow_1.hint.why,/^Follow-up logged Dec (7|8)$/);
+  assert(steps.follow_2.hint && !steps.follow_3?.hint);
+  assert(steps.monthly.hint);
+  assert.notEqual(steps.follow_1.status,'done');
+  assert.equal(p.looks_done,3);
+  assert.equal((await f.admin('/api/project-library?date=2026-12-15')).projects.find(x=>x.id==='follow-ups').looks_done,3);
+  // Confirming saves the milestone; its hint goes away and nothing else is ticked.
+  await f.admin(root+'/milestones',{step:'follow_1',period:'',status:'done',version:0},'PUT');
+  p=await board();steps=p.rows.find(r=>r.id===cid).steps;
+  assert.equal(steps.follow_1.status,'done');assert(!steps.follow_1.hint);
+  assert.notEqual(steps.follow_2.status,'done');assert.equal(p.looks_done,2);
+});
+
+test('admins get a failed-email count for the banner and members do not', async t=>{
+  const f=await fixture(t);
+  const {setup}=await f.admin('/api/admin/accounts',{name:'Robin',email:'robin@example.test',role:'member',workspaces:['solutions']});
+  const member=await f.activate(setup.path);
+  assert.equal((await f.admin('/api/alerts')).mail_problems,0);
+  const sent={id:'mail-1'};
+  f.store.run("INSERT INTO dispatches(id,dedupe_key,kind,recipient,subject,body,created_at) VALUES(?,?,?,?,?,?,?)",sent.id,'test:mail-1','team_invite','robin@example.test','Invite','Hello',new Date().toISOString());
+  assert.equal((await f.admin('/api/alerts')).mail_problems,0);
+  f.store.run("UPDATE dispatches SET status='failed' WHERE id=?",sent.id);
+  assert.equal((await f.admin('/api/alerts')).mail_problems,1);
+  f.store.run("UPDATE dispatches SET status='check_delivery' WHERE id=?",sent.id);
+  assert.equal((await f.admin('/api/alerts')).mail_problems,1);
+  assert.equal((await f.as(member.cookie)('/api/alerts')).mail_problems,undefined);
 });

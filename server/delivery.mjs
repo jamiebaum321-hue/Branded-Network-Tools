@@ -1,6 +1,7 @@
 import { AppError, audit, clientFor, decode, id, iso, requireHuman } from './store.mjs';
 import { engagement, day, queueMail } from './engagements.mjs';
 import { kinds, tiers } from '../public/business-lines.mjs';
+import { weekRange, weeklyTitle } from '../public/week-range.mjs';
 import { email, int, object, str, validate } from './validation.mjs';
 import { getSubmission } from './clients.mjs';
 import { filesFor } from './files.mjs';
@@ -184,8 +185,8 @@ export function newReport(s, a, key, input, zone) {
     const make = (heading, rows) =>
       heading + '\n' + (rows.length ? rows.map((v) => '• ' + v).join('\n') : 'No items recorded.');
     const body = [
-      evidence.client + ' · Weekly update',
-      evidence.start_day + ' to ' + evidence.end_day,
+      weeklyTitle(evidence.client),
+      weekRange(evidence.start_day, evidence.end_day),
       make('Introductions',evidence.activity.weekly_intros),
       make('Social media activity',evidence.activity.weekly_social),
       make('Press activity',evidence.activity.weekly_press),
@@ -268,7 +269,7 @@ export function updateReport(s, a, key, rid, input) {
         report: rid,
         kind: 'weekly_report',
         to,
-        subject: e.company + ' · Weekly update · ' + r.end_day,
+        subject: weeklyTitle(e.company) + ' · ' + weekRange(r.start_day, r.end_day),
         body: d.body,
       });
       status = 'queued';
