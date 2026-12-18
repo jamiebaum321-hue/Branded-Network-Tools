@@ -1,5 +1,5 @@
-// Introductions tracker page: counts that filter the list, people grouped by company (or client),
-// and a side panel with one person's update timeline.
+// Overview page (/introductions): what is due today, then the introductions tracker (status filters,
+// people grouped by company or client, a side panel with one person's timeline), then a small "at a glance" row.
 import { btn, emptyState, field, formatDate, h, icon, select } from './ui.mjs';
 import { introKinds } from './solution-model.mjs';
 
@@ -69,7 +69,65 @@ function panel(i, data, query, user, zone) {
     <a class="text-link" href="/clients/${h(i.client_id)}">Open ${h(i.client)} profile ${icon('arrow')}</a></aside>`;
 }
 
-export function introductionsPage(data, query, user, zone) {
+const addDays = (date, n) => new Date(Date.parse(date + 'T12:00:00Z') + n * day).toISOString().slice(0, 10);
+const shortDate = date => formatDate(date + 'T12:00:00Z', 'UTC', { year: undefined });
+const stepName = key => key.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+
+// Everything with a follow-up date: open introductions, open deals and unfinished project milestones.
+function dueItems(data, board, projects) {
+  const items = [];
+  for (const i of data.intros) if (i.status !== 'closed' && i.due) items.push({ due: i.due, kind: 'Introduction', title: i.person || i.company,
+    sub: [i.company, 'for ' + i.client].filter(Boolean).join(' · '), todo: i.next_action, owner: i.owner,
+    link: `<a class="button" href="${h(href(new URLSearchParams(), { open: openKey(i) }))}">Open</a>` });
+  // Same rule as the Pipelines page's open-deal count: not signed, and in a live stage (not Won or Lost).
+  const live = new Set((board?.stages || []).filter(st => !['signed', 'dead'].includes(st.id)).map(st => st.id));
+  for (const d of board?.deals || []) if (!d.signed_at && live.has(d.stage) && d.details?.due) items.push({ due: d.details.due, kind: 'Deal', title: d.company,
+    sub: d.title, todo: d.details.next_action, owner: d.owner, link: `<a class="button" href="/work/solutions/${h(encodeURIComponent(d.id))}">Open deal</a>` });
+  for (const p of projects || []) for (const [key, step] of Object.entries(p.steps || {})) if (step.due && step.status !== 'done')
+    items.push({ due: step.due, kind: 'Milestone', title: p.name, sub: stepName(key), todo: step.notes, owner: p.owner, link: '<a class="button" href="/projects">Open projects</a>' });
+  return items.sort((a, b) => a.due.localeCompare(b.due));
+}
+
+function dueToday(items, today) {
+  const now = items.filter(i => i.due <= today), soon = items.filter(i => i.due > today && i.due < addDays(today, 14)).slice(0, 3);
+  const when = i => i.due < today ? `<span class="ov-late">Overdue since ${h(shortDate(i.due))}</span>` : '';
+  const next = soon.length ? `<p class="ov-next">Next: ${soon.map(i => `<b>${h(i.title)}</b> on ${h(shortDate(i.due))}`).join(', ')}</p>` : '';
+  return `<section class="ov-section ov-due" aria-labelledby="ov-due-title"><div class="ov-head"><h2 id="ov-due-title">Due today <span class="ov-count">${now.length}</span></h2>${next}</div>
+    ${now.length ? `<ul>${now.map(i => `<li><span class="ov-kind">${i.kind}</span><span class="ov-what"><b>${h(i.title)}</b><small>${h(i.sub || '')}</small></span>
+      <span class="ov-todo">${h(i.todo || '')}${when(i)}</span><span class="ov-owner">${h(i.owner || 'Unassigned')}</span>${i.link}</li>`).join('')}</ul>`
+      : '<p class="ov-clear">Nothing is due today.</p>'}</section>`;
+}
+
+function glance(data, items, board, library) {
+  const order = ['followup', 'waiting', 'replied', 'notstarted', 'bcc', 'closed'];
+  const total = data.intros.length, count = key => data.intros.filter(i => i.status === key).length;
+  let offset = 0;
+  const ring = order.filter(count).map(key => {
+    const length = count(key) / total * 188.5;
+    const arc = `<circle class="${tone(key)}" r="30" cx="50" cy="50" stroke-dasharray="${Math.max(length - 1.5, 0).toFixed(1)} 189" stroke-dashoffset="${(-offset).toFixed(1)}"/>`;
+    offset += length; return arc;
+  }).join('');
+  // The Today bar includes late items, so it matches the Due today count.
+  const days = Array.from({ length: 14 }, (_, n) => addDays(data.today, n)), per = days.map((d, n) => items.filter(i => n === 0 ? i.due <= d : i.due === d).length), most = Math.max(1, ...per);
+  // Bar heights are SVG attributes: the app's content security policy blocks inline style attributes.
+  const bars = `<svg viewBox="0 0 140 60" preserveAspectRatio="none" aria-hidden="true">${per.map((n, i) => { const height = n ? Math.max(6, Math.round(n / most * 60)) : 2;
+    return `<rect class="${i === 0 ? 'today' : ''}" x="${i * 10 + 1.5}" y="${60 - height}" width="7" height="${height}" rx="1.5"><title>${h(shortDate(days[i]))}: ${n} due</title></rect>`; }).join('')}</svg>
+    <div class="ov-days">${days.map((d, i) => `<small>${i === 0 ? 'Today' : i % 2 === 0 ? Number(d.slice(8)) : ''}</small>`).join('')}</div>`;
+  // Same numbers as the Project management page: each project's done and total milestones across clients.
+  const progress = (library || []).map(p => `<div class="ov-progress"><span>${h(p.name)}</span><small>${p.done} of ${p.total}</small><progress max="${p.total || 1}" value="${p.done}" aria-label="${h(p.name)}: ${p.done} of ${p.total} milestones done"></progress></div>`).join('')
+    || '<p class="muted">No projects yet.</p>';
+  // A deal sits in the Won column once it is signed, whatever its stage says, the same as on the Pipelines board.
+  const column = d => d.signed_at ? 'signed' : d.stage;
+  const stages = (board?.stages || []).filter(s => s.id !== 'dead').map(s => `<li><span>${h(s.name)}</span><b>${board.deals.filter(d => column(d) === s.id).length}</b></li>`).join('');
+  return `<section class="ov-section ov-glance" aria-label="At a glance">
+    <div><h3>Introductions by status</h3><div class="ov-ring"><svg viewBox="0 0 100 100" aria-hidden="true">${ring}</svg>
+      <span><b>${total - count('closed')}</b><small>open of ${total}</small></span></div></div>
+    <div><h3>Due in the next two weeks</h3><div class="ov-bars" role="img" aria-label="${per.reduce((a, b) => a + b, 0)} items due in the next two weeks">${bars}</div></div>
+    ${library ? `<div><h3>Project progress</h3>${progress}</div>` : ''}
+    ${board ? `<div><h3>Deals by stage</h3><ul class="ov-stages">${stages}</ul></div>` : ''}</section>`;
+}
+
+export function introductionsPage(data, query, user, zone, { board = null, projects = null, library = null } = {}) {
   const status = Object.hasOwn(statuses, query.get('status')) ? query.get('status') : '';
   const group = query.get('group') === 'client' ? 'client' : 'company';
   const owner = query.get('owner') || '', q = (query.get('q') || '').trim().toLowerCase();
@@ -79,7 +137,7 @@ export function introductionsPage(data, query, user, zone) {
   const shown = scoped.filter(i => !status || i.status === status);
   const count = key => scoped.filter(i => i.status === key).length;
   const tiles = `<nav class="intro-tiles" aria-label="Filter by status">${[['', 'Total', scoped.length], ...Object.entries(statuses).map(([k, v]) => [k, v, count(k)])]
-    .map(([k, label, n]) => `<a class="intro-tile ${tone(k)}" href="${h(href(query, { status: k, open: '' }))}"${status === k ? ' aria-current="true"' : ''}><b>${n}</b><span>${h(label)}</span></a>`).join('')}</nav>`;
+    .map(([k, label, n]) => `<a class="intro-tile ${tone(k)}" href="${h(href(query, { status: k, open: '' }))}"${status === k ? ' aria-current="true"' : ''}><b>${n}</b><span>${h(k ? label : 'All')}</span></a>`).join('')}</nav>`;
   const owners = [{ id: '', name: 'Everyone' }, { id: 'me', name: 'Mine' }, ...data.owners.filter(o => o.id !== user.id), { id: 'unassigned', name: 'Unassigned' }]
     .map(o => ({ ...o, name: 'Owner: ' + o.name }));
   const filters = `<form class="intro-filters" data-form="filter">${status ? `<input type="hidden" name="status" value="${h(status)}">` : ''}
@@ -92,9 +150,13 @@ export function introductionsPage(data, query, user, zone) {
     <small>${items.length} ${items.length === 1 ? 'intro' : 'intros'}</small></header>${head}
     ${items.map(i => row(i, data, query, zone, opened === i)).join('')}</section>`).join('');
   latest = data;
-  return `<div class="intro-page"><header class="intro-title"><div><span>Solutions</span><h1>Introductions Summary</h1></div>
-    ${btn('Add introduction', { action: 'intro-add', kind: 'primary', glyph: 'plus' })}</header>${tiles}${filters}
-    ${list || emptyState('No matching introductions.', data.intros.length ? 'Try another filter.' : 'Introductions appear here once a target on a client’s map moves past Identified.')}</div>
+  const items = dueItems(data, board, projects);
+  return `<div class="intro-page"><header class="intro-title"><div><span>Solutions</span><h1>Overview</h1></div>
+    ${btn('Add introduction', { action: 'intro-add', kind: 'primary', glyph: 'plus' })}</header>
+    <div class="ov-sheet">${dueToday(items, data.today)}
+    <section class="ov-section ov-intros" aria-labelledby="ov-intros-title"><div class="ov-head"><h2 id="ov-intros-title">Introductions</h2></div>${tiles}${filters}
+    ${list || emptyState('No matching introductions.', data.intros.length ? 'Try another filter.' : 'Introductions appear here once a target on a client’s map moves past Identified.')}</section>
+    ${glance(data, items, board, library)}</div></div>
     ${opened ? panel(opened, data, query, user, zone) : ''}`;
 }
 

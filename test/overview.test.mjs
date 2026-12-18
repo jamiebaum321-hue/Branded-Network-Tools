@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { introductionsPage } from '../public/intro-tracker.mjs';
+
+const today = '2026-12-17';
+const intro = (person, status, due, extra = {}) => ({ key: person, client_id: 'c1', client: 'Northline', company: person + ' Co', person, title: '', email: '',
+  status, owner_id: 'u1', owner: 'Taylor Reed', due, next_action: 'Follow up', latest: null, events: [], ...extra });
+const data = { today, clients: [], owners: [], intros: [
+  intro('Late Lee', 'waiting', '2026-12-10'),
+  intro('Today Tia', 'notstarted', today),
+  intro('Closed Cal', 'closed', '2026-12-01'),
+  intro('Soon Sam', 'replied', '2026-12-20'),
+  intro('Far Fay', 'bcc', '2027-01-20'),
+] };
+const stages = [{ id: 'outreach', name: 'Initial Contact' }, { id: 'first_engagement', name: 'Engagement' }, { id: 'signed', name: 'Signed / Won' }, { id: 'dead', name: 'Lost' }];
+const deal = (company, stage, due, signed_at = null) => ({ id: company, company, title: 'Advisory', stage, signed_at, owner: 'Taylor Reed', details: { due, next_action: 'Call' } });
+const board = { stages, deals: [
+  deal('Open Deal', 'outreach', '2026-12-15'),
+  deal('Lost Deal', 'dead', '2026-12-15'),
+  deal('Won Deal', 'signed', '2026-12-15', '2026-12-01T00:00:00Z'),
+  deal('Signed Mid Stage', 'first_engagement', '2026-12-15', '2026-12-02T00:00:00Z'),
+  deal('Client Only', 'active', '2026-12-15'),
+] };
+const projects = [{ name: 'Northline', owner: 'Taylor Reed', steps: {
+  kickoff: { status: 'working', due: '2026-12-16' }, intake: { status: 'done', due: '2026-12-01' }, follow_1: { status: 'waiting', due: '2026-12-21' } } }];
+const library = [{ name: 'Onboarding', done: 3, total: 12 }];
+const html = introductionsPage(data, new URLSearchParams(), { id: 'u1', name: 'Taylor Reed' }, 'UTC', { board, projects, library });
+const dueSection = html.slice(html.indexOf('ov-due'), html.indexOf('ov-intros'));
+const text = s => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+test('Due today lists late and today items only, and skips closed intros and won, lost or client-only deals', () => {
+  for (const name of ['Late Lee', 'Today Tia', 'Open Deal', 'Northline']) assert.match(dueSection, new RegExp(name));
+  for (const name of ['Closed Cal', 'Soon Sam', 'Far Fay', 'Lost Deal', 'Won Deal', 'Signed Mid Stage', 'Client Only']) assert.doesNotMatch(dueSection.slice(dueSection.indexOf('<ul>')), new RegExp(name));
+  assert.match(dueSection, /class="ov-count">4</);
+  assert.match(text(dueSection), /Overdue since Dec 10/);
+});
+
+test('Next line names items due in the next two weeks only', () => {
+  const next = text(dueSection.slice(dueSection.indexOf('ov-next'), dueSection.indexOf('</p>')));
+  assert.match(next, /Soon Sam on Dec 20/);
+  assert.match(next, /Northline on Dec 21/);
+  assert.doesNotMatch(next, /Far Fay/);
+});
+
+test('At a glance counts match the data', () => {
+  const glance = text(html.slice(html.indexOf('ov-glance')));
+  assert.match(glance, /4 open of 5/);
+  assert.match(glance, /Onboarding 3 of 12/);
+  // Signed deals count as Won whatever their stage, like the Pipelines board; Lost and client-only deals are not listed.
+  assert.match(glance, /Initial Contact 1/);
+  assert.match(glance, /Engagement 0/);
+  assert.match(glance, /Signed \/ Won 2/);
+  assert.doesNotMatch(glance, /Lost/);
+  assert.match(html, /aria-label="6 items due in the next two weeks"/);
+});
+
+test('Without deal or project access the introductions still render', () => {
+  const only = introductionsPage(data, new URLSearchParams(), { id: 'u1', name: 'Taylor Reed' }, 'UTC');
+  assert.match(only, /Late Lee/);
+  assert.doesNotMatch(only, /Deals by stage|Project progress/);
+});
