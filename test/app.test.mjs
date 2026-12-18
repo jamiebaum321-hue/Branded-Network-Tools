@@ -1846,3 +1846,46 @@ test('audit log side panel: entries carry a readable name, and Restore works onl
   await f.admin('/api/admin/audit/'+created.seq+'/restore',{},'POST',400);
   await f.admin('/api/admin/audit/999999/restore',{},'POST',404);
 });
+
+test('audit log Restore brings back deleted projects and map connections, but not a connection whose client is deleted', async t=>{
+  const f=await fixture(t),c=await f.addClient('Restore Diner'),lib='/api/project-library';
+  // Project: stages and milestone notes come back with it.
+  const p=await f.admin(lib,{name:'Comeback',icon:'flag',cadence:'once',stages:['Brief'],clients:[c.id]});
+  const before=(await f.admin(lib+'/'+p.id)).projects[0];
+  await f.admin('/api/clients/'+c.id+'/milestones',{step:before.stages[0].id,status:'done',notes:'Kept',period:'',version:0},'PUT');
+  await f.admin(lib+'/'+p.id,{version:(await f.admin(lib+'/'+p.id)).projects[0].version},'DELETE');
+  const gone=(await f.admin('/api/admin/audit?action=project.deleted')).items[0];
+  assert.equal(gone.record_name,'Comeback');assert.equal(gone.restorable,true);
+  await f.admin('/api/admin/audit/'+gone.seq+'/restore',{});
+  const back=(await f.admin(lib+'/'+p.id)).projects[0];
+  assert.equal(back.name,'Comeback');assert.equal(back.rows[0].steps[back.stages[0].id].notes,'Kept');
+  assert.equal((await f.admin('/api/admin/audit?action=project.deleted')).items[0].restorable,false);
+  await f.admin('/api/admin/audit/'+gone.seq+'/restore',{},'POST',409);
+
+  // Map connection: comes back on its own client's map with its history.
+  const deal=await f.admin('/api/workspaces/solutions/engagements',{client_mode:'new',company:'Map Return'});
+  const root='/api/clients/'+deal.client_id;
+  await f.admin(root+'/connections',{version:0,company:'Harbor Group',person:'Sam',category:'priority',health:'green',stage:'planning'},'PUT');
+  const nodes=async()=>(await f.admin(root+'/workspace')).connections;
+  const node=(await nodes()).find(n=>n.company==='Harbor Group');
+  await f.admin(root+'/introductions/activity',{key:node.key,kind:'sent',occurred_at:'2026-12-07T17:00:00Z',source_key:'r-1'});
+  await f.admin(root+'/connections',{key:node.key},'DELETE');
+  assert(!(await nodes()).some(n=>n.key===node.key));
+  const removed=()=>f.admin('/api/admin/audit?action=connection.removed').then(r=>r.items[0]);
+  const entry=await removed();
+  assert.equal(entry.restorable,true);assert.equal(entry.client_name,'Map Return');
+  const {setup}=await f.admin('/api/admin/accounts',{name:'Member',email:'restore-member@example.test',role:'member',workspaces:['solutions']});
+  await f.as((await f.activate(setup.path)).cookie)('/api/admin/audit/'+entry.seq+'/restore',{},'POST',403);
+  await f.admin('/api/admin/audit/'+entry.seq+'/restore',{});
+  const returned=(await nodes()).find(n=>n.key===node.key);
+  assert(returned);assert.equal(returned.events.length,1);
+  assert.equal((await removed()).restorable,false);
+  assert.deepEqual((await f.admin('/api/admin/audit?verb=restored')).items.map(r=>r.action).sort(),['connection.restored','project.restored']);
+
+  // Removed again, then its client is deleted: no Restore, and the panel says why.
+  await f.admin(root+'/connections',{key:node.key},'DELETE');
+  await f.admin(root,{confirm:'DELETE'},'DELETE');
+  const blocked=await removed();
+  assert.equal(blocked.restorable,false);assert.match(blocked.restore_blocked,/Restore the client first/);
+  await f.admin('/api/admin/audit/'+blocked.seq+'/restore',{},'POST',409);
+});

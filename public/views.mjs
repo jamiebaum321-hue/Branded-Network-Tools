@@ -414,7 +414,7 @@ export function auditRows(rows, zone) {
     const actor = row.actor === 'claude' ? 'Claude' : row.actor;
     // The side panel reads this entry straight from the row, so Load more and Previous/Next need no extra requests.
     const entry = { seq: row.seq, module: pretty(module), action: pretty(verb.replaceAll('.', ' ')), tone, glyph, entity: pretty(row.entity), entity_id: row.entity_id || '',
-      record_name: row.record_name || '', client_name: row.client_name || '', actor, actor_id: row.actor_id || '', at: row.at, details: row.details || {}, restorable: Boolean(row.restorable) };
+      record_name: row.record_name || '', client_name: row.client_name || '', actor, actor_id: row.actor_id || '', at: row.at, details: row.details || {}, restorable: Boolean(row.restorable), restore_blocked: row.restore_blocked || '' };
     return `<tr class="audit-row" data-audit="${h(JSON.stringify(entry))}"><td><span class="audit-name">${h(row.record_name || pretty(row.entity))}</span>${row.entity_id ? `<span class="audit-sub" title="${h(row.entity_id)}">${h(row.entity_id)}</span>` : ''}</td>
       <td><span class="audit-module">${icon(auditModuleIcon[module] || 'history')}${h(pretty(module))}</span></td>
       <td><span class="audit-action ${tone}">${icon(glyph)}${h(entry.action)}</span></td>
