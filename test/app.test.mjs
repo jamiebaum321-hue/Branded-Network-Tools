@@ -1809,4 +1809,5 @@ test('board cards carry the client file count and the same active introduction c
   assert.equal(Number(card.file_count),1);
   assert.equal(card.intro_count,listed.active_introductions);
   assert.equal(card.intro_count,2);
+  assert.equal(card.client_owner_id,client.owner_id);
 });

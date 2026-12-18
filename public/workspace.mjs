@@ -126,9 +126,13 @@ function cardIcons(row, today) {
     ${d.contact_email?tool('mail','Email '+(d.contact||row.company),'',{href:'mailto:'+d.contact_email}):off('mail','No contact email')}
   </footer>`.replace(/\n\s*/g,'');
 }
+// Cards ticked for bulk actions. Kept across re-renders of the board, dropped when an engagement leaves it.
+const picked=new Set();
 function boardCard(row, extra='', today='') {
   const d=row.details, contact=d.contact || row.intake_contact || '', note=d.pipeline_note || row.card_note || d.next_action || '';
-  return `<article class="deal-card" draggable="true"${extra} data-deal="${h(row.id)}" data-version="${row.version}" data-stage="${h(row.signed_at?'signed':row.stage)}" data-company="${h(row.company)}">
+  const on=picked.has(row.id);
+  return `<article class="deal-card${on?' is-picked':''}" draggable="true"${extra} data-deal="${h(row.id)}" data-version="${row.version}" data-stage="${h(row.signed_at?'signed':row.stage)}" data-company="${h(row.company)}" data-client="${h(row.client_id||'')}" data-client-owner="${h(row.client_owner_id||'')}">
+    <label class="card-pick" title="Select"><input type="checkbox" data-pick value="${h(row.id)}" aria-label="Select ${h(row.company)}"${on?' checked':''}></label>
     <span class="card-top" aria-hidden="true"><span class="bp-initials">${h(initials(row.company))}</span>${icon('diagonal')}</span>
     <a class="deal-card-link" draggable="false" href="${base(row.line,row.id)}" title="${h([row.title,contact,note].filter(Boolean).join(' · '))}"><strong>${h(row.company)}</strong></a>${contact?`<span class="lead-contact">${h(contact)}</span>`:''}${note?`<span class="lead-note">${h(note)}</span>`:''}${cardIcons(row,today)}</article>`;
 }
@@ -140,6 +144,31 @@ const mailStatus = (k) =>
     check_delivery: 'Verify delivery',
     failed: 'Failed',
   })[k] || '';
+// Bulk actions bar: appears once a card is ticked. Delete is the existing Delete client (admins and client owners).
+const bulkBar=(admin)=>`<div class="bulk-bar" data-bulk-bar role="region" aria-label="Selected engagements"${picked.size?'':' hidden'}>
+  <span class="bulk-count" data-bulk-count aria-live="polite">${picked.size} selected</span>
+  ${btn('Edit',{action:'ws-bulk-edit',glyph:'edit',kind:'quiet'})}${btn('Delete',{action:'ws-bulk-delete',glyph:'trash',kind:'quiet',data:'data-bulk-delete'+(admin?'':' hidden')})}
+  <button type="button" class="icon-button bulk-clear" data-action="ws-bulk-clear" aria-label="Clear selection" title="Clear selection">${icon('close')}</button></div>`;
+// Bulk edit side panel: pick a field, set its new value; fields left alone don't change.
+function bulkDrawer(data, admin) {
+  const keep='No change', stagesForBulk=data.stages.filter(stage=>stage.id!=='signed');
+  const rows=[
+    ['Stage',select('Stage','stage',stagesForBulk,'',keep)+'<p class="quiet">To move to Signed / Won, drag each card so its contract value can be entered.</p>'],
+    ...(admin?[['Owner',select('Owner','owner_id',data.owners,'',keep)]]:[]),
+    [labels.source,field(labels.source,'source','',{max:300,placeholder:'Leave empty for no change'})],
+    [labels.direction,select(labels.direction,'direction',choices({inbound:'Inbound',outbound:'Outbound',none:'Unspecified'}),'',keep)],
+    [labels.due,field(labels.due,'due','',{type:'date'})+'<label class="check"><input type="checkbox" name="clear_due"> Clear the follow-up date</label>'],
+  ];
+  return `<dialog class="filter-drawer bulk-drawer" id="bulk-edit" aria-labelledby="bulk-edit-title">
+    <form data-form="ws-bulk-edit" class="filter-drawer-form">
+      <div class="drawer-head"><div><h2 id="bulk-edit-title">Bulk edit <span class="bulk-count" data-bulk-count>${picked.size} selected</span></h2><p class="quiet">Select a field to edit</p></div><button type="button" class="icon-button" data-action="ws-bulk-close" aria-label="Close">${icon('close')}</button></div>
+      <div class="drawer-search"><label class="field"><span class="visually-hidden">Search fields</span><span class="field-control">${icon('search')}<input type="search" data-field-search placeholder="Search fields" aria-label="Search fields" autocomplete="off"></span></label></div>
+      <div class="drawer-body"><details class="filter-group" open><summary>${icon('down')}Engagement details</summary>${rows.map(([label,control])=>
+        `<details class="filter-field" data-label="${h(label.toLowerCase())}"><summary><span>${h(label)}</span>${icon('chevron')}</summary><div class="filter-control">${control}</div></details>`).join('')}</details>
+        <p class="quiet drawer-empty" hidden>No fields match.</p></div>
+      <div class="drawer-foot">${btn('Cancel',{action:'ws-bulk-close',kind:'quiet'})}${btn('Apply changes',{type:'submit',kind:'primary'})}</div>
+    </form></dialog>`;
+}
 // Collapsed stage columns are remembered in this browser, by stage id.
 const foldKey='branded-folded-stages';
 function foldedStages() {
@@ -150,6 +179,7 @@ function boardView(data, query, admin) {
   const owner=query.get('owner') || '', search=query.get('q') || '';
   // Advanced filters and sort come from the address; search hides cards in place so typing never reloads the board.
   const filtered=applySort(applyFilters(data.deals,query),query), visible=filtered.filter(row=>matchesSearch(row,search));
+  for(const id of [...picked]) if(!data.deals.some(row=>row.id===id)) picked.delete(id);
   const totals=salesSummary(data.deals,data.today), compact=localStorage.getItem('branded-card-density')==='compact', folded=foldedStages();
   const definitions={won:'Total contract value of signed engagements',lost:'Total contract value of closed-lost opportunities',
     mrr:'Monthly recurring revenue from active signed retainers',arr:'Annual recurring revenue equals monthly recurring revenue multiplied by 12'};
@@ -161,8 +191,9 @@ function boardView(data, query, admin) {
     <div class="sales-toolbar"><form class="compact-filter" data-form="board-search" role="search">${field('Search pipeline','q',search,{type:'search',placeholder:'Company or contact',glyph:'search'})}${select('Owner','owner',data.owners,owner,'All owners')}${toolButtons(query,data)}</form>
     <div class="actions"><button type="button" class="density-switch" role="switch" aria-checked="${compact}" aria-label="Compact cards" data-action="ws-density"><i aria-hidden="true"></i>Compact cards</button>${admin?action('Edit stages','ws-columns','','settings'):''}</div></div>
     ${filterChips(query,data,base('solutions'))}${filterDrawer(query,data)}${sortMenu(query)}
+    ${bulkBar(admin)}${bulkDrawer(data,admin)}
     <div class="board-scrollbar" hidden tabindex="0" role="region" aria-label="Scroll pipeline stages horizontally"><div></div></div>
-    <div class="deal-board sales-board${compact?' compact-cards':''}" aria-label="Solutions sales stages">${data.stages.map(({id,name,color})=>{
+    <div class="deal-board sales-board${compact?' compact-cards':''}${picked.size?' is-picking':''}" aria-label="Solutions sales stages">${data.stages.map(({id,name,color})=>{
       const rows=filtered.filter(row=>(row.signed_at?'signed':row.stage)===id), shown=rows.filter(row=>matchesSearch(row,search)).length, slim=folded.has(id);
       return `<section class="deal-column tone-${color}${slim?' is-folded':''}" data-ws-stage="${h(id)}"><header><h2>${h(name)}</h2><span>${shown}</span>
         <button type="button" class="column-fold" data-action="ws-fold" data-id="${h(id)}" aria-expanded="${!slim}" aria-label="${slim?'Expand':'Collapse'} ${h(name)}" title="${slim?'Expand':'Collapse'} stage">${icon('chevron')}</button></header>
@@ -538,6 +569,25 @@ export function workspaceController({
     if(!control.matches('[data-form="ws-stage"] [name="stage"]')) return;
     for(const group of control.form.querySelectorAll('[data-stage-terms]')) group.hidden=group.dataset.stageTerms!==control.value;
   });
+  // Ticking a card updates the bulk bar in place, so the board doesn't redraw while choosing.
+  const syncBulk=()=>{
+    const bar=document.querySelector('[data-bulk-bar]'), board=document.querySelector('.sales-board');
+    if(!bar) return;
+    bar.hidden=!picked.size;
+    board?.classList.toggle('is-picking',picked.size>0);
+    for(const label of document.querySelectorAll('[data-bulk-count]')) label.textContent=picked.size+' selected';
+    const user=getUser(), cards=[...document.querySelectorAll('.deal-card')].filter(card=>picked.has(card.dataset.deal));
+    const canDelete=user?.role==='admin' || (cards.length>0 && cards.every(card=>card.dataset.client && card.dataset.clientOwner===user?.id));
+    bar.querySelector('[data-bulk-delete]').hidden=!canDelete;
+  };
+  document.addEventListener('change',event=>{
+    const box=event.target;
+    if(!box.matches('[data-pick]')) return;
+    if(box.checked) picked.add(box.value); else picked.delete(box.value);
+    box.closest('.deal-card')?.classList.toggle('is-picked',box.checked);
+    syncBulk();
+  });
+  const pickedCards=()=>[...document.querySelectorAll('.deal-card')].filter(card=>picked.has(card.dataset.deal));
   const stageEditor=pipelineEditor({api,showDialog,render,notify});
   const currentKey = () => document.querySelector('[data-engagement-context]')?.dataset.engagementContext || location.pathname.split('/')[3];
   const currentDeal = () => api('/api/engagements/' + encodeURIComponent(currentKey()));
@@ -664,6 +714,32 @@ async function uploadFiles(f,values,external) {
       if(!stage) throw new Error('Reopen the stage editor.');
       showDialog('Delete '+stage.name,form('ws-delete-column',`<p>${remaining?`${remaining} engagement${remaining===1?'':'s'} will move to the stage you select.`:'This stage is empty.'}</p>`+
         (remaining?select('Move engagements to','destination',columns.filter(c=>c.id!==key && !['signed','dead'].includes(c.id))):'')+submit('Delete stage'),key));
+    },
+    'ws-bulk-clear': ()=>{
+      picked.clear();
+      for(const box of document.querySelectorAll('[data-pick]:checked')) { box.checked=false; box.closest('.deal-card')?.classList.remove('is-picked'); }
+      syncBulk();
+    },
+    'ws-bulk-edit': ()=>{
+      const drawer=document.getElementById('bulk-edit');
+      if(!drawer || !picked.size) return;
+      drawer.querySelector('form').reset();
+      drawer.showModal();
+      drawer.querySelector('[data-field-search]')?.focus();
+    },
+    'ws-bulk-close': ()=>document.getElementById('bulk-edit')?.close(),
+    'ws-bulk-delete': ()=>{
+      const clients=new Map(pickedCards().filter(card=>card.dataset.client).map(card=>[card.dataset.client,card.dataset.company]));
+      if(!clients.size) throw new Error('These engagements have no client to delete.');
+      const names=[...clients.values()];
+      showDialog(clients.size===1?'Delete client':'Delete '+clients.size+' clients',form('ws-bulk-delete',
+        `<div class="delete-warning"><strong>Delete ${clients.size===1?h(names[0]):clients.size+' clients'}?</strong>
+        ${clients.size>1?`<ul class="bulk-delete-list">${names.map(name=>`<li>${h(name)}</li>`).join('')}</ul>`:''}
+        <p>This removes ${clients.size===1?'the client':'each client'} from the Client Portal, the pipeline and every project board, and turns off their intake link. Use it for clients created by mistake.</p>
+        <p>Their records are kept, so an admin can restore ${clients.size===1?'it':'them'} from Recently deleted on the Client Portal.</p></div>`
+        +hidden('clients',[...clients.keys()].join(','))
+        +field('Type DELETE to confirm','confirm','',{required:true,max:10,autocomplete:'off',placeholder:'DELETE'})
+        +`<div class="actions">${btn(clients.size===1?'Delete client':'Delete '+clients.size+' clients',{kind:'danger',type:'submit'})}${btn('Cancel',{action:'close-dialog'})}</div>`));
     },
     'ws-fold': async b=>{
       const folded=foldedStages(), key=b.dataset.id, keyboard=b.matches(':focus-visible');
@@ -819,6 +895,40 @@ async function uploadFiles(f,values,external) {
         details: splitDetails(v),
       });
       await saved('Stage updated.');
+    },
+    // Each engagement saves on its own, so one that changed meanwhile or isn't allowed doesn't stop the rest.
+    async 'ws-bulk-edit'(f, v) {
+      const change={}, details={};
+      if(v.get('stage')) change.stage=v.get('stage');
+      if(v.get('owner_id')) change.owner_id=v.get('owner_id');
+      if(String(v.get('source')||'').trim()) details.source=String(v.get('source')).trim();
+      if(v.get('direction')) details.direction=v.get('direction')==='none'?'':v.get('direction');
+      if(v.has('clear_due')) details.due=''; else if(v.get('due')) details.due=v.get('due');
+      if(Object.keys(details).length) change.details=details;
+      if(!Object.keys(change).length) throw new Error('Choose at least one field to change.');
+      const cards=pickedCards(), failed=[];
+      for(const card of cards) {
+        try {
+          const body={version:Number(card.dataset.version),...change};
+          if(body.stage===card.dataset.stage) delete body.stage;
+          if(Object.keys(body).length>1) await api('/api/engagements/'+encodeURIComponent(card.dataset.deal),'PATCH',body);
+          picked.delete(card.dataset.deal);
+        } catch(error) { failed.push(card.dataset.company+': '+error.message); }
+      }
+      document.getElementById('bulk-edit')?.close();
+      await render();
+      const done=cards.length-failed.length;
+      notify(failed.length?`${done} of ${cards.length} saved. Not saved: ${failed.join(' · ')}`:done===1?'1 engagement updated.':done+' engagements updated.');
+    },
+    async 'ws-bulk-delete'(f, v) {
+      if(String(v.get('confirm')).trim()!=='DELETE') throw new Error('Type DELETE in capital letters to confirm.');
+      const ids=String(v.get('clients')).split(',').filter(Boolean), failed=[];
+      for(const key of ids) {
+        try { await api('/api/clients/'+encodeURIComponent(key),'DELETE',{confirm:'DELETE'}); }
+        catch(error) { failed.push(error.message); }
+      }
+      picked.clear();
+      await saved(failed.length?`${ids.length-failed.length} of ${ids.length} deleted. ${failed[0]}`:ids.length===1?'Client deleted.':ids.length+' clients deleted.');
     },
     async 'ws-followup'(f, v) {
       const due=v.get('due');

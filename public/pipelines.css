@@ -64,3 +64,28 @@
 .card-due { color: #40566c; white-space: nowrap; }
 .card-due.is-late { color: #b3261e; }
 .sales-board.compact-cards .card-icons { display: none; }
+
+/* Select cards for bulk actions: a checkbox shows on hover or keyboard focus, and stays once anything is ticked. */
+.card-pick { position: absolute; top: 12px; right: 12px; z-index: 2; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; background: #fff; opacity: 0; cursor: pointer; }
+.card-pick input { width: 18px; height: 18px; margin: 0; accent-color: #25639d; cursor: pointer; }
+.sales-board .deal-card:hover .card-pick, .card-pick:focus-within, .sales-board.is-picking .card-pick, .deal-card.is-picked .card-pick { opacity: 1; }
+.sales-board .deal-card:hover .card-top > .icon, .sales-board.is-picking .card-top > .icon, .deal-card.is-picked .card-top > .icon { visibility: hidden; }
+@media (hover: none) { .card-pick { opacity: 1; } .sales-board .card-top > .icon { visibility: hidden; } }
+.sales-board.compact-cards .card-pick { top: 50%; transform: translateY(-50%); right: 8px; }
+.sales-board .deal-card.is-picked { border-color: #25639d; box-shadow: 0 0 0 1px #25639d, var(--shadow-card); }
+.bulk-bar { display: flex; align-items: center; gap: 2px; margin: 0 0 12px; }
+.bulk-bar .bulk-count { margin-right: 4px; padding: 7px 14px; border-radius: 99px; background: #e8f0f8; color: #25639d; font: 600 14px/1 Inter, sans-serif; }
+.bulk-bar .button { min-height: 32px; padding: 0 8px; gap: 5px; border-color: transparent; border-radius: 6px; background: transparent; color: var(--ink); }
+.bulk-bar .button .icon { width: 15px; height: 15px; }
+.bulk-bar .button:hover { background: #eef3f8; }
+.bulk-bar .button[data-action="ws-bulk-delete"] { color: #b3261e; }
+.bulk-bar .button[data-action="ws-bulk-delete"]:hover { background: #fde8e8; }
+.bulk-bar .bulk-clear { display: grid; place-items: center; width: 28px; height: 28px; margin-left: 0; border-radius: 6px; background: transparent; }
+.bulk-bar .bulk-clear:hover { background: #eef3f8; }
+.bulk-drawer .drawer-head h2 { display: flex; align-items: center; gap: 10px; }
+.bulk-drawer .drawer-head .bulk-count { padding: 5px 10px; border-radius: 99px; background: #e8f0f8; color: #25639d; font: 600 13px/1 Inter, sans-serif; }
+.bulk-drawer .drawer-head p { margin: 4px 0 0; font-size: 14px; }
+.bulk-drawer .filter-control .quiet { margin: 6px 0 0; font-size: 12.5px; }
+.bulk-drawer .filter-control .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13.5px; }
+.bulk-drawer .filter-control .check input { width: 16px; height: 16px; min-height: 0; margin: 0; flex: none; accent-color: #25639d; }
+.bulk-delete-list { margin: 6px 0; padding-left: 20px; }
