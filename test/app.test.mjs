@@ -1702,3 +1702,17 @@ test('admins get a failed-email count for the banner and members do not', async 
   assert.equal((await f.admin('/api/alerts')).mail_problems,1);
   assert.equal((await f.as(member.cookie)('/api/alerts')).mail_problems,undefined);
 });
+
+test('board cards carry the client file count and the same active introduction count as Client Portal',async t=>{
+  const f=await fixture(t),client=await f.addClient('Juniper Hall'),root='/api/clients/'+client.id;
+  const deal=(await f.admin('/api/workspaces/solutions')).deals.find(d=>d.client_id===client.id);
+  await f.admin('/api/engagements/'+deal.id+'/files',{name:'deck.bin',purpose:'asset',data:Buffer.from('deck').toString('base64')});
+  const form='/api'+(await f.admin(root+'/form-link',{})).path;
+  await f.check(form+'/submit',{method:'POST',body:{company:'Juniper Hall',contact_name:'Jo',contact_email:'jo@example.test',
+    priority_targets:[{company:'Atlas Foods',contact:'Ana'},{company:'Birch Hotels',contact:'Ben'}]}});
+  const card=(await f.admin('/api/workspaces/solutions')).deals.find(d=>d.id===deal.id);
+  const listed=(await f.admin('/api/clients?q=Juniper')).items.find(c=>c.id===client.id);
+  assert.equal(Number(card.file_count),1);
+  assert.equal(card.intro_count,listed.active_introductions);
+  assert.equal(card.intro_count,2);
+});
