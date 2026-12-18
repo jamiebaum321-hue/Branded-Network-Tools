@@ -161,6 +161,21 @@ function show(html, focus, hash, tutorial) {
 function updateDot(data) {
   const dot = document.querySelector('#alert-dot');
   if (dot) dot.hidden = !data.unread;
+  showMailAlert(data.mail_problems || 0);
+}
+
+// Admin-only red bar at the top of every page while any email has failed or needs a delivery check.
+function showMailAlert(count) {
+  let bar = main.querySelector(':scope > .mail-alert');
+  if (!count) { bar?.remove(); return; }
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.className = 'mail-alert';
+    bar.setAttribute('role', 'alert');
+    main.prepend(bar);
+  }
+  bar.innerHTML = `${icon('mail')}<span><strong>${count} ${count === 1 ? 'email' : 'emails'} failed or need a delivery check.</strong></span>`
+    + `<a class="button" href="/admin?tab=operations#email-delivery">Review in Email delivery</a>`;
 }
 
 function refreshAlertDot() {

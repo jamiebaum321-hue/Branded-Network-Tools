@@ -46,3 +46,11 @@ summary:focus:not(:focus-visible) { outline: none; box-shadow: none; }
 details.mail-more { margin-top: 4px; border-top: 1px solid #eef1f4; }
 details.mail-more > summary { padding: 10px 0 0; color: #25639d; font-size: 13px; font-weight: 500; }
 details.mail-more[open] > summary { margin-bottom: 6px; }
+
+/* Admin banner on every page when an email failed or needs a delivery check (links to Email delivery). */
+.mail-alert { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 10px 12px 10px 14px; border: 1px solid #f3c9c6; border-radius: 12px; background: #fdecec; color: #8c1d18; font-size: 14px; }
+.mail-alert > svg { flex: none; width: 18px; height: 18px; }
+.mail-alert > span { flex: 1; min-width: 0; }
+.mail-alert strong { font-weight: 600; }
+.mail-alert .button { flex: none; background: #fff; border-color: #f3c9c6; color: #8c1d18; }
+@media (max-width: 640px) { .mail-alert { flex-wrap: wrap; } .mail-alert .button { width: 100%; justify-content: center; } }
