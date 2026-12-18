@@ -565,6 +565,12 @@ details.audit-details > code { position: absolute; right: 0; top: 36px; z-index:
 .file-download { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: #6b7a8a; }
 .file-download:hover { background: #eef3f8; color: #25639d; }
 .file-download .icon { width: 16px; height: 16px; }
+.file-more { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: #6b7a8a; cursor: pointer; }
+.file-more:is(:hover, :focus-visible) { background: #eef3f8; color: #25639d; }
+.file-more .icon { width: 18px; height: 18px; margin: 0; }
+.deleted-files { margin-top: 10px; font-size: 13.5px; }
+.deleted-files > summary { color: #6b7a8a; cursor: pointer; }
+.delete-alert { margin-top: 8px !important; padding: 8px 10px; border-radius: 6px; background: #fff; border: 1px solid #f3b7b9; }
 @container (max-width: 520px) {
   .file-purpose { display: none; }
   .file-purpose-inline { display: inline; }

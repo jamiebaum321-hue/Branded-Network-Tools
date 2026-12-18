@@ -21,7 +21,7 @@ export const searchNotes = {
         ${intakeSources}
         UNION ALL SELECT coalesce(e.client_id,f.client_id),f.id,f.created_at,f.purpose,l.rows
           FROM attachments f JOIN attachment_lists l ON l.file_id=f.id LEFT JOIN engagements e ON e.id=f.engagement_id
-          WHERE e.client_id IS NOT NULL OR f.submission_id IS NOT NULL
+          WHERE (e.client_id IS NOT NULL OR f.submission_id IS NOT NULL) AND f.deleted_at IS NULL
       ), notes(client_id,source,record_id,context,body,author,noted_at) AS (
         SELECT client_id,'client',id,company||' '||person,body,author,created_at FROM client_notes
         UNION ALL SELECT i.client_id,'intake',i.id,i.category||' '||coalesce(json_extract(item.value,'$.company'),

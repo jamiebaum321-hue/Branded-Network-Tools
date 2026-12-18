@@ -3,11 +3,17 @@
 /* Cards and panels set display, which would otherwise beat the hidden attribute. */
 .sales-screen [hidden], .filter-drawer [hidden] { display: none !important; }
 
-/* Toolbar buttons */
-.compact-filter .board-tool { gap: 7px; color: var(--ink); white-space: nowrap; }
-.compact-filter .board-tool:hover { background: var(--hover-wash); border-color: #b9c9d6; }
-.compact-filter .board-tool.is-on { border-color: #9dbbd6; background: var(--blue-bg); color: var(--blue-fg); }
+/* Toolbar buttons (Pipelines board, Overview introductions, Client Portal list, Audit log) */
+.board-tool { gap: 7px; color: var(--ink); white-space: nowrap; }
+.board-tool:hover { background: var(--hover-wash); border-color: #b9c9d6; }
+.board-tool.is-on { border-color: #9dbbd6; background: var(--blue-bg); color: var(--blue-fg); }
 .board-tool .tool-count { display: inline-grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: var(--primary); color: #fff; font-size: 11px; font-weight: 700; }
+
+/* Client Portal list: search, owner and the two tool buttons on one line */
+.client-search.list-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 9px; max-width: none; }
+.client-search.list-toolbar .field { margin: 0; }
+.client-search.list-toolbar .field:first-child { flex: 1 1 260px; max-width: 420px; }
+.client-search.list-toolbar .board-tool { min-height: 42px; }
 
 /* Chips for filters in use */
 .filter-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -8px 0 16px; }

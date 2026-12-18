@@ -115,6 +115,21 @@ test('new and existing engagements share one client profile and separate agreeme
   assert.equal(list.length,1);assert.equal(list[0].stage,'first_engagement');assert.equal(list[0].details.contact,'Mara');
   await f.admin(root,{client_mode:'new',company:'Broken stage',stage:'signed'},'POST',400);
   assert.equal((await f.admin('/api/clients?q=Broken%20stage')).items.length,0);
+  // Client Portal filters and sort: Stage and Signed follow the client's main engagement, empty values sort last.
+  const ids=async q=>(await f.admin('/api/clients?'+q)).items.map(c=>c.id);
+  const listed=await f.admin('/api/clients');
+  assert(listed.stages.some(s=>s.id==='signed'));
+  assert.deepEqual(await ids('stage=signed'),[first.client_id]);
+  assert.deepEqual(await ids('stage=first_engagement'),[direct.id]);
+  assert.deepEqual(await ids('stage=signed&stage=first_engagement&sort=name&dir=desc'),[first.client_id,direct.id]);
+  const day=new Date().toISOString().slice(0,10);
+  assert.deepEqual(await ids('signed_from='+day),[first.client_id]);
+  assert.deepEqual(await ids('signed_to=2000-01-01'),[]);
+  assert.equal((await ids('sort=signed'))[0],first.client_id);
+  assert.equal((await ids('sort=signed&dir=desc'))[0],first.client_id);
+  assert.equal((await ids('owner='+listed.items[0].owner_id)).length,listed.items.length);
+  assert.deepEqual(await ids('owner=nobody'),[]);
+  await f.admin('/api/clients?sort=nonsense',undefined,'GET',400);
   const member=await f.admin('/api/admin/accounts',{name:'New member',email:'member-only@example.test',role:'member',workspaces:['solutions']});
   const as=f.as((await f.activate(member.setup.path)).cookie);
   await as(root,{client_mode:'existing',client_id:first.client_id},'POST',404);
@@ -819,7 +834,7 @@ test('persistent store keeps accounts across restarts and only runs migrations o
     const reopened = openStore(file);
     try {
       assert.equal(reopened.get('SELECT email FROM users').email, adminEmail);
-      assert.equal(reopened.get('PRAGMA user_version').user_version, 10);
+      assert.equal(reopened.get('PRAGMA user_version').user_version, 11);
     } finally { reopened.db.close(); }
   } finally {
     for (const suffix of ['', '-wal', '-shm']) rmSync(`${file}${suffix}`, { force: true });
@@ -1263,6 +1278,20 @@ test('a connection deleted from the map stays off it and returns when added agai
   assert.equal((await f.admin('/api/admin/audit?q=%25')).items.filter(r=>!/%/.test(r.entity+r.entity_id+r.action)).length,0);
   assert.equal((await f.admin('/api/admin/audit?to=2000-01-01')).items.length,0);
   assert((await f.admin('/api/admin/audit?from=2000-01-01')).items.length===all.items.length);
+  // Audit log sort: oldest first reverses the default, Module and Action sort by name, paging moves by position.
+  const oldest=(await f.admin('/api/admin/audit?sort=at&dir=asc')).items.map(r=>r.seq);
+  assert.deepEqual(oldest,[...oldest].sort((a,b)=>a-b));
+  const modules=(await f.admin('/api/admin/audit?sort=module')).items.map(r=>r.action);
+  assert.deepEqual(modules,[...modules].sort());
+  const verbs=(await f.admin('/api/admin/audit?sort=verb&dir=desc')).items.map(r=>r.action.split('.').slice(1).join('.'));
+  assert.deepEqual(verbs,[...verbs].sort().reverse());
+  const byModule2=await f.admin('/api/admin/audit?sort=module&module=connection');
+  assert(byModule2.items.every(r=>r.action.startsWith('connection.')));
+  if(byModule2.next!==null){
+    const page2=await f.admin('/api/admin/audit?sort=module&module=connection&offset='+byModule2.next);
+    assert(!page2.items.some(r=>byModule2.items.some(x=>x.seq===r.seq)));
+  }
+  await f.admin('/api/admin/audit?sort=bogus',undefined,'GET',400);
 });
 
 test('only the client owner or an admin can delete a connection from the map', async t=>{
@@ -1701,6 +1730,71 @@ test('admins get a failed-email count for the banner and members do not', async 
   f.store.run("UPDATE dispatches SET status='check_delivery' WHERE id=?",sent.id);
   assert.equal((await f.admin('/api/alerts')).mail_problems,1);
   assert.equal((await f.as(member.cookie)('/api/alerts')).mail_problems,undefined);
+});
+
+test('files can be renamed, soft-deleted and restored; agreement and intake files need DELETE typed', async t=>{
+  const f=await fixture(t);f.config.mail={sender:'staff@example.test'};
+  const deal=await f.admin('/api/workspaces/solutions/engagements',{company:'Wrong File Co',details:{monthly:100000}});
+  const path='/api/engagements/'+deal.id;
+  await f.admin(path,{version:1,stage:'signed'},'PATCH');
+  const agreement=await f.admin(path+'/files',{name:'signed.pdf',purpose:'agreement',data:Buffer.from('%PDF-1.7\nwrong one').toString('base64')});
+  const asset=await f.admin(path+'/files',{name:'notes.csv',purpose:'asset',data:Buffer.from('a,b').toString('base64')});
+  const cid=(await f.admin(path)).deal.client_id;
+  assert.equal((await f.admin(path)).dispatches.filter(d=>d.status==='queued').length,1);
+
+  // Rename keeps the extension and is logged.
+  assert.equal((await f.admin('/api/files/'+asset.id,{name:'Client notes'},'PATCH')).name,'Client notes.csv');
+  assert.equal((await f.admin('/api/files/'+asset.id,{name:'Final.pdf'},'PATCH')).name,'Final.pdf.csv');
+  await f.admin('/api/files/'+asset.id,{name:'  '},'PATCH',400);
+
+  // A normal file deletes straight away, disappears everywhere and can be restored.
+  await f.admin('/api/files/'+asset.id,{},'DELETE');
+  assert(!(await f.admin(path)).files.some(x=>x.id===asset.id));
+  assert(!(await f.admin('/api/clients/'+cid)).files.some(x=>x.id===asset.id));
+  assert.equal(Number((await f.admin('/api/workspaces/solutions')).deals.find(d=>d.id===deal.id).file_count),1);
+  await f.admin('/api/files/'+asset.id,undefined,'GET',404);
+  assert.deepEqual((await f.admin('/api/clients/'+cid+'/deleted-files')).items.map(x=>[x.id,x.deleted_by]),[[asset.id,'First Admin']]);
+  await f.admin('/api/files/'+asset.id,{},'DELETE',404);
+  await f.admin('/api/files/'+asset.id+'/restore',{});
+  assert((await f.admin('/api/clients/'+cid)).files.some(x=>x.id===asset.id));
+  assert.equal((await f.admin('/api/clients/'+cid+'/deleted-files')).items.length,0);
+
+  // While an accounting email waits, the only agreement on the deal cannot be deleted, even with the right name.
+  let usage=await f.admin('/api/files/'+agreement.id+'/usage');
+  assert.equal(usage.protected,true);assert.equal(usage.queued_accounting,1);assert.equal(usage.blocked,true);
+  await f.admin('/api/files/'+agreement.id,{confirm:'DELETE'},'DELETE',409);
+  // Once the right agreement is uploaded, the wrong one can go, with DELETE typed.
+  const right=await f.admin(path+'/files',{name:'signed-final.pdf',purpose:'agreement',data:Buffer.from('%PDF-1.7\nright one').toString('base64')});
+  usage=await f.admin('/api/files/'+agreement.id+'/usage');assert.equal(usage.blocked,false);
+  await f.admin('/api/files/'+agreement.id,{},'DELETE',400);
+  await f.admin('/api/files/'+agreement.id,{confirm:'delete'},'DELETE',400);
+  await f.admin('/api/files/'+agreement.id,{confirm:'DELETE'},'DELETE');
+  assert.equal((await f.request(accountingFileUrl(f.config,agreement.id))).status,404);
+  assert.equal((await f.admin('/api/files/'+right.id+'/usage')).blocked,true);
+  // The waiting accounting email then goes out with only the right agreement.
+  f.config.accountingEmail='ap@example.test';
+  const packets=[];await drainMail(f.store,f.config,'test',async(url,options)=>{packets.push(JSON.parse(options.body));return new Response(null,{status:202});});
+  assert.equal(packets.length,1);assert.deepEqual(packets[0].message.attachments.map(a=>a.name),['signed-final.pdf']);
+
+  // Submitted intake files are protected the same way; unsubmitted ones cannot be touched from here.
+  const onboard='/api'+(await f.admin('/api/clients/'+cid+'/form-link',{})).path;
+  const intake=(await f.check(onboard+'/files',{method:'POST',body:{name:'logo.png',purpose:'logo',data:Buffer.from('89504e470d0a1a0a00','hex').toString('base64')}})).result;
+  await f.admin('/api/files/'+intake.id,{},'DELETE',404);
+  await f.check(onboard+'/submit',{method:'POST',body:{company:'Wrong File Co',contact_name:'Ana',contact_email:'ana@example.test',icp:'Hotels',priorities:'Intros',kpis:'Meetings',billing_email:'ap@example.test'}});
+  assert.equal((await f.admin('/api/files/'+intake.id+'/usage')).intake,true);
+  await f.admin('/api/files/'+intake.id,{},'DELETE',400);
+  await f.admin('/api/files/'+intake.id,{confirm:'DELETE'},'DELETE');
+  assert(!(await f.admin(path)).latest.files.some(x=>x.id===intake.id));
+
+  // Someone without access to the client cannot see, rename or delete its files.
+  const {setup}=await f.admin('/api/admin/accounts',{name:'Outsider',email:'out@example.test',role:'member',workspaces:['solutions']});
+  const out=f.as((await f.activate(setup.path)).cookie);
+  await out('/api/files/'+asset.id,{name:'x'},'PATCH',404);
+  await out('/api/files/'+asset.id,{},'DELETE',404);
+  await out('/api/clients/'+cid+'/deleted-files',undefined,'GET',404);
+
+  const actions=(await f.admin('/api/admin/audit')).items.map(r=>r.action);
+  for(const a of ['file.renamed','file.deleted','file.restored']) assert(actions.includes(a),a);
 });
 
 test('board cards carry the client file count and the same active introduction count as Client Portal',async t=>{

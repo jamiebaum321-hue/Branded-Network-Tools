@@ -56,7 +56,7 @@ export function mapInputs(s,ids) {
     row=>({...row,answers:decode(row.answers)}));
   collect('intakes',`SELECT coalesce(e.client_id,f.client_id) client_id,f.id,f.name,f.purpose,f.created_at,l.rows
     FROM attachments f JOIN attachment_lists l ON l.file_id=f.id LEFT JOIN engagements e ON e.id=f.engagement_id
-    WHERE (e.client_id IS NOT NULL OR f.submission_id IS NOT NULL) AND coalesce(e.client_id,f.client_id) ${selected} ORDER BY f.created_at DESC,f.id`,
+    WHERE (e.client_id IS NOT NULL OR f.submission_id IS NOT NULL) AND f.deleted_at IS NULL AND coalesce(e.client_id,f.client_id) ${selected} ORDER BY f.created_at DESC,f.id`,
     row=>({id:row.id,file:row.name,submitted_at:row.created_at,answers:{[row.purpose]:decode(row.rows)}}));
   collect('notes','SELECT client_id,id,body,author,created_at,company,person,category FROM client_notes WHERE client_id '+selected+' ORDER BY created_at DESC,id');
   collect('suggestions',`SELECT s.*,r.tier,r.next_action FROM suggestions s LEFT JOIN introduction_research r ON r.suggestion_id=s.id
