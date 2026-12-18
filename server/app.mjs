@@ -24,6 +24,7 @@ import { submissionPdf } from './pdf.mjs';
 import { importSeed } from './seed.mjs';
 import { boundedInt, choice, int, list, object, str, validate } from './validation.mjs';
 import { assertWebOrigin, empty, json, protect, readJson, readSession, sessionCookie } from './http.mjs';
+import { lastAccountEmails, lastSent } from './client-emails.mjs';
 
 const assets = new Map(Object.entries({
   '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
@@ -56,6 +57,7 @@ const assets = new Map(Object.entries({
   '/file-actions.mjs': ['file-actions.mjs','text/javascript; charset=utf-8'],
   '/audit-panel.mjs': ['audit-panel.mjs','text/javascript; charset=utf-8'],
   '/outside-close.mjs': ['outside-close.mjs','text/javascript; charset=utf-8'],
+  '/email-status.mjs': ['email-status.mjs','text/javascript; charset=utf-8'],
   '/audit-panel.css': ['audit-panel.css','text/css; charset=utf-8'],
   '/email-brand.mjs': ['email-brand.mjs','text/javascript; charset=utf-8'],
   '/solution-ui.mjs': ['solution-ui.mjs', 'text/javascript; charset=utf-8'],
@@ -227,7 +229,7 @@ export function createApp(store, config) {
     signed_from: selectQuery(url, 'signed_from', str(10)), signed_to: selectQuery(url, 'signed_to', str(10)),
     sort: selectQuery(url, 'sort', choice('name', 'owner', 'signed', 'intake')), dir: selectQuery(url, 'dir', choice('asc', 'desc')) }));
   route('POST', '/api/clients', ({ actor, data }) => ({ client: createClient(store, actor, data) }));
-  route('GET', `/api/clients/${ident}`, ({ actor, ids }) => ({...clientDetail(store,actor,ids[0]),intake_email_ready:mailReady(config)}));
+  route('GET', `/api/clients/${ident}`, ({ actor, ids }) => ({...clientDetail(store,actor,ids[0]),intake_email_ready:mailReady(config),last_intake:lastSent(store,[ids[0]],'client_intake')[ids[0]]||null}));
   route('PATCH', `/api/clients/${ident}`, ({ actor, ids, data }) => ({ client: updateClient(store, actor, ids[0], data) }));
   route('POST', `/api/clients/${ident}/form-link`, ({ actor, ids }) => copyFormLink(store, actor, ids[0], config.linkSecret));
   route('POST', `/api/clients/${ident}/form-link/email`,({actor,ids,data})=>queueIntakeEmail(store,actor,ids[0],data,config,mailReady(config)));
@@ -267,7 +269,7 @@ export function createApp(store, config) {
     return { submission: submitIntake(store, ids[0], data, config.linkSecret,config) };
   }, options);
 
-  route('GET', '/api/admin/accounts', ({ actor }) => ({ items: listAccounts(store, actor), email_ready: mailReady(config) }));
+  route('GET', '/api/admin/accounts', ({ actor }) => ({ items: listAccounts(store, actor), email_ready: mailReady(config), last_emails: lastAccountEmails(store) }));
   route('POST', '/api/admin/accounts', ({ actor, data }) => inviteAccount(store, actor, data, config));
   route('PATCH', `/api/admin/accounts/${ident}`, ({ actor, ids, data }) => ({ user: changeAccount(store, actor, ids[0], data) }));
   route('POST', `/api/admin/accounts/${ident}/setup`, ({ actor, ids, data }) => resetAccount(store, actor, ids[0], data, config));

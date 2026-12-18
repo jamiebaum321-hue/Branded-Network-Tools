@@ -54,3 +54,18 @@ details.mail-more[open] > summary { margin-bottom: 6px; }
 .mail-alert strong { font-weight: 600; }
 .mail-alert .button { flex: none; background: #fff; border-color: #f3c9c6; color: #8c1d18; }
 @media (max-width: 640px) { .mail-alert { flex-wrap: wrap; } .mail-alert .button { width: 100%; justify-content: center; } }
+
+/* Email status: "Last sent … · Accepted" under Send buttons, and the client Emails tab. */
+.last-sent { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 0; color: #6b7a8a; font-size: 12.5px; }
+.last-sent > svg { flex: none; width: 14px; height: 14px; }
+.last-sent .mail-status { padding-block: 1px; font-size: 11.5px; }
+.last-sent.compact { margin-top: 4px; font-size: 11.5px; }
+.last-sent.quiet { color: #8a96a3; }
+.section-toolbar + .last-sent, .weekly-update .last-sent { justify-content: flex-end; }
+.client-mail { grid-template-columns: minmax(0, 1fr) auto; }
+.client-mail > .mail-kind { grid-column: 1; color: #25639d; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+.client-mail > .mail-status { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+.mail-note { margin-top: 10px; font-size: 12.5px; }
+.client-mail > :is(strong, small) { white-space: normal; }
+.mail-row > .mail-cancel { grid-column: 1 / -1; justify-self: start; margin-top: 4px; padding: 4px 10px; min-height: 0; font-size: 12.5px; }
+.mail-row > .mail-cancel svg { width: 14px; height: 14px; }

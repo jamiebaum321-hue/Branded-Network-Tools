@@ -1,6 +1,7 @@
 import { sections } from './intake-fields.mjs';
 import { listTools } from './board-filters.mjs';
 import { mapButton } from './map-button.mjs';
+import { lastSentLine } from './email-status.mjs';
 import { badge, brand, btn, emptyState, field, formatDate, h, heading, hidden, icon, initials, link, orbitArt,
   localInput, outboundLink, pathId, pipelineTabs, select, stageBadge, stageDuration, stageOptions, stages, timeLabel } from './ui.mjs';
 
@@ -375,10 +376,10 @@ export function alertRows(data, zone) {
     <div class="row-main"><strong>${h(row.title)}</strong><small>${h(row.client_name)} · ${h(timeLabel(row.occurred_at, zone))}</small></div>${row.seen_at ? '' : badge('New', 'blue')}${navArrow()}</a>`).join('') : emptyState('You’re caught up.');
 }
 
-const adminSections = [['accounts', 'Team', 'team'], ['operations','Workspace settings','settings'], ['audit', 'Audit log', 'history'], ['import', 'Import JSON', 'upload'], ['mcp', 'MCP access', 'lock']];
+const adminSections = [['accounts', 'Team', 'team'], ['operations','Workspace settings','settings'], ['email','Email delivery','mail'], ['audit', 'Audit log', 'history'], ['import', 'Import JSON', 'upload'], ['mcp', 'MCP access', 'lock']];
 const roleOptions = [{ id: 'member', name: 'Team member' }, { id: 'admin', name: 'Admin' }];
 
-function accountList(rows, emailReady) {
+function accountList(rows, emailReady, lastEmails = {}, zone) {
   return `<div class="panel flush admin-list">${rows.map(user => `<details><summary><span class="account-avatar" aria-hidden="true">${h(initials(user.name))}</span><strong>${h(user.name)}</strong><span class="chip">${h(user.role === 'admin' ? 'Admin' : 'Member')}</span>${(([label, tone]) => `<span class="chip ${tone}">${label}</span>`)(user.enabled ? user.has_password ? ['Active', 'ok'] : ['Invited', 'wait'] : ['Disabled', 'off'])}</summary>
     <p class="muted wrap">${h(user.email)}</p>${subjectForm('edit-account', user.id, `${fieldset(`${field('Name', 'name', user.name, { max: 100, required: true })}
     ${select('Role', 'role', roleOptions, user.role)}${select('Status', 'enabled', [{ id: 'true', name: 'Enabled' }, { id: 'false', name: 'Disabled' }], user.enabled ? 'true' : 'false')}
@@ -387,7 +388,7 @@ function accountList(rows, emailReady) {
     <div class="actions">${btn('Save account', { type: 'submit', kind: 'primary' })}
     ${user.enabled && emailReady ? btn(user.has_password ? 'Email password reset' : 'Resend invitation', { action: 'email-account', glyph: 'mail',
       data: `data-id="${h(user.id)}" data-email="${h(user.email)}" data-kind="${user.has_password ? 'Password reset' : 'Invitation'}"` }) : ''}
-    ${user.enabled ? btn('Copy setup link', { action: 'setup-link', data: `data-id="${h(user.id)}"` }) : ''}</div>`)}</details>`).join('')}</div>`;
+    ${user.enabled ? btn('Copy setup link', { action: 'setup-link', data: `data-id="${h(user.id)}"` }) : ''}</div>${lastEmails[user.id] ? lastSentLine(lastEmails[user.id], zone) : ''}`)}</details>`).join('')}</div>`;
 }
 
 export function inviteForm(emailReady) {
@@ -529,11 +530,11 @@ export function adminPage(tab, data, context, query, zone, preview, workspaceSet
       <th scope="col">Done by</th><th scope="col">Date &amp; time</th><th scope="col"><span class="visually-hidden">Details</span></th></tr></thead><tbody id="audit-list">${auditRows(data.items, zone)}</tbody></table></div>`
       : emptyState(auditEmpty(query, verbs, modules))}${pageMore('more-audit', data.next)}</section>`;
   }
-  else if (tab === 'operations') content = workspaceSettings;
+  else if (tab === 'operations' || tab === 'email') content = workspaceSettings;
   else if (tab === 'import') content = `<div class="stack"><section class="panel stack"><div><h2>Seed existing records</h2><p class="muted">Preview a version 1 JSON export, review its counts, then apply it.</p></div>
     ${subjectForm('preview-import', '', `<label class="field"><span>JSON export</span><input type="file" name="file" accept=".json,application/json" required></label><div>${btn('Preview import', { kind: 'primary', type: 'submit', glyph: 'upload' })}</div>`)}</section>${importPreview(preview)}</div>`;
   else if (tab === 'mcp') content = `<div class="stack">${claudePanel(data,zone,true)}<section class="panel stack"><div class="section-head">${sectionLabel('Claude job credentials', 'lock')}${btn('Create credential', { action: 'new-job', kind: 'primary', glyph: 'plus' })}</div>
     <p class="muted">For scheduled jobs limited to specific clients. Use the connector above for full workspace access.</p></section><div class="panel flush">${tokenList(data.items, context, zone)}</div></div>`;
-  else content = `<div class="stack"><div class="section-head">${sectionLabel('Team accounts', 'team')}${btn('Invite people', { action: 'invite-account', glyph: 'plus', kind: 'primary', data: `data-email-ready="${data.email_ready ? 1 : 0}"` })}</div>${accountList(data.items, data.email_ready)}</div>`;
+  else content = `<div class="stack"><div class="section-head">${sectionLabel('Team accounts', 'team')}${btn('Invite people', { action: 'invite-account', glyph: 'plus', kind: 'primary', data: `data-email-ready="${data.email_ready ? 1 : 0}"` })}</div>${accountList(data.items, data.email_ready, data.last_emails, zone)}</div>`;
   return `${heading('Settings', 'Manage your team, workspace access and email delivery.', '', { art: 'workspace-controls' })}${nav}${content}`;
 }

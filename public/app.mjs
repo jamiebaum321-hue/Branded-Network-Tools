@@ -3,7 +3,7 @@ import { guideFor } from './tutorial-content.mjs';
 import { createTutorials } from './tutorials.mjs';
 import { solutionController } from './solution-ui.mjs';
 import { introController, introductionsPage } from './intro-tracker.mjs';
-import { workspaceController, intakeAssets, operations } from './workspace.mjs';
+import { workspaceController, intakeAssets, operations, emailDelivery } from './workspace.mjs';
 import { connectBoardScrollbar } from './pipeline-editor.mjs';
 import { mapActions } from './map-actions.mjs';
 import { clientActions } from './client-actions.mjs';
@@ -102,7 +102,7 @@ function showAccountDelivery(result, label, email) {
   if (dialog.open) dialog.close();
   if (result.delivery === 'accepted') notify(label + ' sent to ' + email + '.');
   else if (['queued', 'sending'].includes(result.delivery)) notify(label + ' queued for ' + email + '.');
-  else showDialog('Check email delivery', '<p>Open Settings → Workspace settings → Email delivery for the status of the message to ' + h(email) + '.</p>', { glyph: 'mail' });
+  else showDialog('Check email delivery', '<p>Open Settings → Email delivery for the status of the message to ' + h(email) + '.</p>', { glyph: 'mail' });
 }
 
 const queryPath = (path, query) => `${path}${query.size ? `?${query}` : ''}`;
@@ -191,7 +191,7 @@ function showMailAlert(count) {
     main.prepend(bar);
   }
   bar.innerHTML = `${icon('mail')}<span><strong>${count} ${count === 1 ? 'email' : 'emails'} failed or need a delivery check.</strong></span>`
-    + `<a class="button" href="/admin?tab=operations#email-delivery">Review in Email delivery</a>`;
+    + `<a class="button" href="/admin?tab=email">Review in Email delivery</a>`;
 }
 
 function refreshAlertDot() {
@@ -286,17 +286,17 @@ async function render({ focus = false } = {}) {
       html = await solutions.client(data,ctx,query,zone);
     } else if (path === '/admin') {
       if (user.role !== 'admin') throw new RequestError(403, { error: 'Ask an admin for access.' });
-      const tab = ['audit','import','mcp','operations'].includes(query.get('tab')) ? query.get('tab') : 'accounts';
+      const tab = ['audit','import','mcp','operations','email'].includes(query.get('tab')) ? query.get('tab') : 'accounts';
       const ctxPromise = getContext();
       let data;
       if (tab === 'audit') {
         const [page, accounts] = await Promise.all([api(queryPath('/api/admin/audit', query)), api('/api/admin/accounts')]);
         data = { ...page, users: accounts.items };
-      } else data = tab === 'import' ? {} : await api(tab === 'mcp' ? '/api/admin/job-tokens' : tab==='operations' ? '/api/admin/operations' : '/api/admin/accounts');
+      } else data = tab === 'import' ? {} : await api(tab === 'mcp' ? '/api/admin/job-tokens' : ['operations','email'].includes(tab) ? '/api/admin/operations' : '/api/admin/accounts');
       const ctx = await ctxPromise;
       if (current !== revision) return;
       context = ctx;
-      html = adminPage(tab, data, ctx, query, zone, imported, tab==='operations'?operations(data):'');
+      html = adminPage(tab, data, ctx, query, zone, imported, tab==='operations'?operations(data):tab==='email'?emailDelivery(data):'');
     } else throw new RequestError(404, { error: 'This page doesn’t exist.' });
     if (current !== revision) return;
     show(html, focus, hash, path.startsWith('/inquire/') && history.state?.inquirySent ? 'received' : undefined);

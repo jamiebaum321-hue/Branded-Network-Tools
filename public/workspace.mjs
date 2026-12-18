@@ -7,6 +7,7 @@ import { applyFilters, applySort, boardFilterController, filterChips, filterDraw
 import { sections } from './intake-fields.mjs';
 import { fileLimitMiB, uploadPartBytes } from './solution-model.mjs';
 import { weekRange } from './week-range.mjs';
+import { cancelButton, lastSentLine, mailStatus, mailTone } from './email-status.mjs';
 
 const choices = (values) => Object.entries(values).map(([id, name]) => ({ id, name }));
 const options = (keys) => keys.map((id) => ({ id, name: stages[id] }));
@@ -137,14 +138,6 @@ function boardCard(row, extra='', today='') {
     <button type="button" class="deal-card-open" draggable="false" data-action="ws-preview" data-id="${h(row.id)}" aria-label="Preview ${h(row.company)}" title="${h([row.title,contact,note].filter(Boolean).join(' · '))}"></button>
     <button type="button" class="deal-card-name" draggable="false" data-action="ws-activity" data-id="${h(row.id)}" data-client="${h(row.client_id||'')}" title="Notes &amp; activity"><strong>${h(row.company)}</strong></button>${contact?`<span class="lead-contact">${h(contact)}</span>`:''}${note?`<span class="lead-note">${h(note)}</span>`:''}${cardIcons(row,today)}</article>`;
 }
-const mailStatus = (k) =>
-  ({
-    queued: 'Queued',
-    sending: 'Sending',
-    accepted: 'Accepted',
-    check_delivery: 'Verify delivery',
-    failed: 'Failed',
-  })[k] || '';
 // Card popup: the money, stage and SCA at a glance, with a way into the full page.
 function previewView(record, stageName, today) {
   const e=record.deal, d=e.details, due=d.due||'', late=due && today && due<today;
@@ -412,11 +405,11 @@ export function profileView(data) {
 }
 
 // "Dec 14 – Dec 20, 2026"; both years shown when the week crosses New Year.
-export function reportsView(report,clientId) {
+export function reportsView(report,clientId,zone) {
   const period=new URLSearchParams({start_day:report.start_day,end_day:report.end_day,revision:report.revision});
   const downloads=(base,suffix='')=>[['pdf','Export PDF'],['xlsx','Export workbook']].map(([fmt,label])=>
     `<a class="button" href="${h(base+fmt+suffix)}" download>${icon('download')}${label}</a>`).join('');
-  return `<section class="weekly-update"><header class="section-toolbar"><h2>Weekly update</h2><div class="actions">${downloads('/api/clients/'+encodeURIComponent(clientId)+'/weekly-update/','?'+period)}${report.send?btn('Send to client',{action:'sol-weekly-send',kind:'primary',glyph:'mail',data:`data-client="${h(clientId)}" data-start="${h(report.start_day)}" data-end="${h(report.end_day)}"`}):''}</div></header>
+  return `<section class="weekly-update"><header class="section-toolbar"><h2>Weekly update</h2><div class="actions">${downloads('/api/clients/'+encodeURIComponent(clientId)+'/weekly-update/','?'+period)}${report.send?btn('Send to client',{action:'sol-weekly-send',kind:'primary',glyph:'mail',data:`data-client="${h(clientId)}" data-start="${h(report.start_day)}" data-end="${h(report.end_day)}"`}):''}</div></header>${report.send?lastSentLine(report.last_sent,zone):''}
     <form class="report-period" data-form="filter">${hidden('tab','reports')}${field('Period starts','start_day',report.start_day,{type:'date',required:true})}
     ${field('Period ends','end_day',report.end_day,{type:'date',required:true})}${submit('Update preview')}</form>
     <details class="panel weekly-example"><summary>View a sample weekly update</summary><h3>Example · Harbor Kitchen</h3>
@@ -475,20 +468,23 @@ export function operations(data) {
         `<article class="ws-entry"><strong>${h(s.label)}</strong><small>${h(lines[s.line].name)} · ${h(s.owner)} · ${s.active ? 'Active' : 'Disabled'}</small><small>${s.inquiries} inquiries · ${s.in_discussion} in active sales discussions · ${s.signed} signed</small>${s.active ? `<div class="actions">${action('Copy inquiry link', 'ws-source-link', s.id, 'link')}${action('Disable link', 'ws-source-disable', s.id)}</div>` : ''}</article>`
     )
     .join('');
+  return `<div class="ws-detail-grid">
+    ${panel('Team access', userAccess)}${panel('Inbound inquiry links', action('Create inquiry link', 'ws-source', '', 'plus', 'primary') + (sources || emptyState('No active inquiry links.')))}</div>`;
+}
+// Settings > Email delivery: how email is sent, then every message with its status.
+export function emailDelivery(data) {
   // One line per message with a status chip. Provider IDs move to the hover title; problems keep their detail and form.
-  const mailTone = { accepted: 'ok', queued: 'wait', sending: 'wait', check_delivery: 'bad', failed: 'bad' };
   const mailRow = (m) => {
     const problem = ['failed', 'check_delivery'].includes(m.status);
-    return `<article class="mail-row"${m.detail && !problem ? ` title="${h(m.detail)}"` : ''}><strong>${h(m.subject)}</strong><small>${h(m.recipient || 'Waiting for accounting address')}</small><span class="mail-status ${mailTone[m.status] || ''}">${h(mailStatus(m.status))}</span>${
+    return `<article class="mail-row"${m.detail && !problem ? ` title="${h(m.detail)}"` : ''}><strong>${h(m.subject)}</strong><small>${h(m.recipient || (m.status === 'cancelled' ? 'No recipient' : 'Waiting for accounting address'))}</small><span class="mail-status ${mailTone[m.status] || ''}">${h(mailStatus(m.status))}</span>${cancelButton(m, true)}${
       problem ? `${m.detail ? `<p>${h(m.detail)}</p>` : ''}${form('ws-reconcile', select('After checking delivery', 'decision', choices({ confirmed_sent: 'Confirm sent', retry: 'Retry delivery' })) + submit('Record decision'), m.id)}` : ''}</article>`;
   };
-  const shownMail = 5;
+  const shownMail = 20;
   const dispatches = data.mail.length
     ? `<div class="mail-list">${data.mail.slice(0, shownMail).map(mailRow).join('')}</div>${
         data.mail.length > shownMail ? `<details class="mail-more"><summary>Show all ${data.mail.length} messages</summary><div class="mail-list">${data.mail.slice(shownMail).map(mailRow).join('')}</div></details>` : ''}`
     : '';
-  return `<div class="ws-detail-grid">
-    ${panel('Team access', userAccess)}${panel('Inbound inquiry links', action('Create inquiry link', 'ws-source', '', 'plus', 'primary') + (sources || emptyState('No active inquiry links.')))}
+  return `<div class="stack email-delivery">
     ${panel(
       'Workspace email',
       fields([
@@ -497,10 +493,10 @@ export function operations(data) {
           h(data.demo ? 'Local demo' : data.delivery_provider || 'Awaiting configuration'),
         ],
         ['Accounting', h(data.accounting || 'Unassigned')],
-
       ])
     )}
-    <div id="email-delivery">${panel('Email delivery', dispatches || emptyState('No messages queued.'))}</div></div>`;
+    <div id="email-delivery">${panel('Messages', dispatches || emptyState('No messages queued.'))}</div>
+    <p class="muted mail-note">Accepted means our email service took the message. It doesn’t confirm the email reached the inbox.</p></div>`;
 }
 function editForm(e, users, user, context={}) {
   const key = e.id ? 'ws-save' : 'ws-create',
@@ -890,6 +886,16 @@ async function uploadFiles(f,values,external) {
         )
       );
     },
+    'mail-cancel': (b) =>
+      showDialog(
+        'Cancel this email?',
+        form(
+          'mail-cancel',
+          `<p><strong>${h(b.dataset.subject)}</strong></p><p>It will never be sent, even if the address is set later. The Audit log records that you cancelled it.</p>` +
+            submit('Cancel email'),
+          b.dataset.id
+        )
+      ),
     'ws-source-link': (b) => clipboard(location.origin + '/inquire/' + b.dataset.id, 'Inquiry link copied.'),
     'ws-source-disable': (b) =>
       showDialog(
@@ -1042,6 +1048,10 @@ async function uploadFiles(f,values,external) {
         workspaces: v.getAll('workspaces'),
       });
       await saved('Workspace assignments updated.');
+    },
+    async 'mail-cancel'(f) {
+      await api('/api/admin/dispatches/' + encodeURIComponent(f.dataset.id) + '/cancel', 'POST', {});
+      await saved('Email cancelled. It won’t be sent.');
     },
     async 'ws-reconcile'(f, v) {
       await api('/api/admin/dispatches/' + f.dataset.id, 'POST', Object.fromEntries(v));

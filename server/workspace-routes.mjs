@@ -23,6 +23,7 @@ import { ready, reconcileMatch, resolveMail } from './mail.mjs';
 import { salesColumns, addSalesColumn, removeSalesColumn, renameSalesColumn, reorderSalesColumns } from './sales-stages.mjs';
 import { weeklyReportFile } from './pdf.mjs';
 import { mapInputs, relationshipMap } from './solution-clients.mjs';
+import { cancelDispatch } from './client-emails.mjs';
 
 // Board cards show the same active-introduction count as Client Portal: people on the map that aren't Closed.
 function withIntroductions(s, rows) {
@@ -205,6 +206,7 @@ export function registerWorkspaceRoutes(route, s, config) {
     audit(s, actor, 'inquiry.disabled', 'inquiry_source', ids[0]);
     return { ok: true };
   });
+  route('POST', '/api/admin/dispatches/' + key + '/cancel', ({ actor, ids }) => cancelDispatch(s, actor, ids[0]));
   route('POST', '/api/admin/dispatches/' + key, ({ actor, ids, data }) => {
     const result = resolveMail(s, ids[0], data?.decision);
     audit(s, actor, 'dispatch.reconciled', 'dispatch', ids[0], null, { decision: data.decision });

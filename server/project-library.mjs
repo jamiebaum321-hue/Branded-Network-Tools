@@ -8,6 +8,7 @@ import { milestoneHints } from './milestone-hints.mjs';
 import { projectConnections } from './solution-clients.mjs';
 import { ready as mailReady } from './mail.mjs';
 import { sendFile } from './files.mjs';
+import { lastSent } from './client-emails.mjs';
 
 const cadence=choice('once','week','month');
 const clients=list(str(80),1000);
@@ -179,6 +180,10 @@ export function registerProjectLibrary(route,s,config) {
       const end=new Date(Date.parse(result.week+'T12:00:00Z')+6*86400000).toISOString().slice(0,10);
       const activity=weeklyActivity(s,board.rows.map(c=>c.id),result.week,end,config.timeZone);
       for(const c of board.rows) c.activity=activity.get(c.id);
+    }
+    if(board.stages?.some(t=>t.id==='intake_sent')) {
+      const last=lastSent(s,board.rows.map(c=>c.id),'client_intake');
+      for(const c of board.rows) c.last_intake=last[c.id]||null;
     }
     result.intake_email_ready=mailReady(config);
     result.time_zone=config.timeZone;
