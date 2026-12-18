@@ -88,8 +88,19 @@ function dueItems(data, board, projects) {
   return items.sort((a, b) => a.due.localeCompare(b.due));
 }
 
-function dueToday(items, today) {
-  const now = items.filter(i => i.due <= today), soon = items.filter(i => i.due > today && i.due < addDays(today, 14)).slice(0, 3);
+// Milestones whose activity suggests they are done. A person confirms each one on its board.
+function looksDone(library) {
+  const boards = (library || []).filter(p => p.looks_done > 0);
+  const total = boards.reduce((n, p) => n + p.looks_done, 0);
+  if (!total) return null;
+  const target = boards.length === 1 ? '/projects?board=' + encodeURIComponent(boards[0].id) : '/projects';
+  return { kind: 'Milestones', title: total + (total === 1 ? ' milestone looks done' : ' milestones look done'), sub: boards.map(p => p.name).join(' · '),
+    todo: total === 1 ? 'Confirm it' : 'Confirm them', owner: ' ', link: `<a class="button" href="${h(target)}">Review</a>` };
+}
+
+function dueToday(items, today, library) {
+  const hint = looksDone(library);
+  const now = [...(hint ? [hint] : []), ...items.filter(i => i.due <= today)], soon = items.filter(i => i.due > today && i.due < addDays(today, 14)).slice(0, 3);
   const when = i => i.due < today ? `<span class="ov-late">Overdue since ${h(shortDate(i.due))}</span>` : '';
   const next = soon.length ? `<p class="ov-next">Next: ${soon.map(i => `<b>${h(i.title)}</b> on ${h(shortDate(i.due))}`).join(', ')}</p>` : '';
   return `<section class="ov-section ov-due" aria-labelledby="ov-due-title"><div class="ov-head"><h2 id="ov-due-title">Due today <span class="ov-count">${now.length}</span></h2>${next}</div>
@@ -153,7 +164,7 @@ export function introductionsPage(data, query, user, zone, { board = null, proje
   const items = dueItems(data, board, projects);
   return `<div class="intro-page"><header class="intro-title"><div><span>Solutions</span><h1>Overview</h1></div>
     ${btn('Add introduction', { action: 'intro-add', kind: 'primary', glyph: 'plus' })}</header>
-    <div class="ov-sheet">${dueToday(items, data.today)}
+    <div class="ov-sheet">${dueToday(items, data.today, library)}
     <section class="ov-section ov-intros" aria-labelledby="ov-intros-title"><div class="ov-head"><h2 id="ov-intros-title">Introductions</h2></div>${tiles}${filters}
     ${list || emptyState('No matching introductions.', data.intros.length ? 'Try another filter.' : 'Introductions appear here once a target on a client’s map moves past Identified.')}</section>
     ${glance(data, items, board, library)}</div></div>

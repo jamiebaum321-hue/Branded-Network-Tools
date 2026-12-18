@@ -34,7 +34,7 @@ function libraryView(result,sales) {
     <div class="project-library">${result.projects.map(p=>`<article class="project-wrap"><a class="project-tile tile-${Math.max(0,Object.keys(projectIcons).indexOf(p.icon))%4}" href="${boardUrl(p.id)}">
       <div class="tile-cover">${projectArt(p.icon)}</div>
       <div class="tile-body"><div class="tile-title"><h2>${h(p.name)}</h2>${icon('arrow')}</div>${p.description?`<p>${h(p.description)}</p>`:''}
-      <small>${p.count} client${p.count===1?'':'s'} · ${p.stage_count} stages · ${frequencies[p.cadence]}</small>${percent(p.percent,p.name+' completion')}</div></a>${projectMenu(p)}</article>`).join('')}</div>
+      <small>${p.count} client${p.count===1?'':'s'} · ${p.stage_count} stages · ${frequencies[p.cadence]}</small>${p.looks_done?`<span class="ld-tag">${icon('check')}${p.looks_done} look${p.looks_done===1?'s':''} done</span>`:''}${percent(p.percent,p.name+' completion')}</div></a>${projectMenu(p)}</article>`).join('')}</div>
     ${paused.length?`<details class="panel project-dispositions"><summary>Paused and lost opportunities</summary>${paused.map(d=>`<p>${h(d.company)} · ${d.stage==='cold'?'Nurture':'Closed lost'} · ${h(d.details.due||d.details.outcome||'')}</p>`).join('')}${button('Update opportunity status','sol-disposition','edit')}</details>`:''}`;
 }
 function shift(result,p,cadence,delta) {
@@ -80,12 +80,16 @@ function boardView(result,query) {
   const onboarding=p.id==='onboarding' && p.name==='Onboarding';
   const description=onboarding && p.description==='From signed agreement to an approved delivery plan.'?'Track each client from intake through kickoff.':p.description;
   const cell=(c,t)=>{
-    const v=c.steps[t.id]||{},state=v.status||'pending',entries=c.activity?.[t.id];
-    return `<button class="step-cell state-${h(state)}" data-action="project-step" data-client="${h(c.id)}" data-step="${h(t.id)}" aria-label="${h([c.name,t.name,milestoneStates[state],v.notes].filter(Boolean).join(', '))}">
-      <span class="status-pill">${icon(state==='done'?'check':state==='pending'?'ring':'clock')}${milestoneStates[state]}</span>${v.notes?`<span class="cell-note" title="${h(v.notes)}">${h(v.notes)}</span>`:''}${v.due?`<small>Due ${h(v.due)}</small>`:''}${entries?.length?`<small>${entries.length} recorded</small>`:''}</button>${t.id==='intake_sent'?btn('Send intake form',{action:'sol-intake-send',kind:'quiet',glyph:'mail',data:`data-id="${h(c.id)}" data-company="${h(c.name)}" data-recipient="${h(c.contact_email)}" data-ready="${result.intake_email_ready?1:0}"`}):''}`;
+    const v=c.steps[t.id]||{},state=v.status||'pending',entries=c.activity?.[t.id],hint=state!=='done'&&v.hint;
+    const step=`<button class="step-cell state-${h(state)}" data-action="project-step" data-client="${h(c.id)}" data-step="${h(t.id)}" aria-label="${h([c.name,t.name,milestoneStates[state],hint&&'Looks done: '+hint.why,v.notes].filter(Boolean).join(', '))}">
+      <span class="status-pill">${icon(state==='done'?'check':state==='pending'?'ring':'clock')}${milestoneStates[state]}</span>${v.notes?`<span class="cell-note" title="${h(v.notes)}">${h(v.notes)}</span>`:''}${v.due?`<small>Due ${h(v.due)}</small>`:''}${hint?`<span class="ld-tag">${icon('check')}Looks done</span><small class="ld-why">${h(hint.why)}</small>`:entries?.length?`<small>${entries.length} recorded</small>`:''}</button>`;
+    // A hint never ticks the box. Mark done saves the milestone the same way the dialog does.
+    if(hint) return `<div class="ld-box">${step}${btn('Mark done',{action:'project-confirm',kind:'primary ld-confirm',data:`data-client="${h(c.id)}" data-step="${h(t.id)}"`})}</div>`;
+    return step+`${t.id==='intake_sent'?btn('Send intake form',{action:'sol-intake-send',kind:'quiet',glyph:'mail',data:`data-id="${h(c.id)}" data-company="${h(c.name)}" data-recipient="${h(c.contact_email)}" data-ready="${result.intake_email_ready?1:0}"`}):''}`;
   };
   return `${link('/projects','All projects','back','back-link')}${hero(onboarding?'Client onboarding':p.name,description,{eyebrow:'Project management',parent:'/projects'})}
     ${metricStrip([['Clients',p.rows.length],['Milestones done',counts.done+' / '+p.rows.length*p.stages.length],['In progress',(p.total?Math.round(100*counts.working/p.total):0)+'%',counts.working+' of '+p.total+' milestones'],['Waiting',(p.total?Math.round(100*counts.waiting/p.total):0)+'%',counts.waiting+' of '+p.total+' milestones']],'Project totals','project-metrics')}
+    ${p.looks_done?`<p class="ld-banner" role="status">${icon('check')}<span><b>${p.looks_done} ${p.looks_done===1?'milestone looks':'milestones look'} done.</b> The app found matching activity. Check and confirm each one.</span></p>`:''}
     <div class="board-heading"><div><h2>Client milestones</h2><small>${p.stages.length} stages</small></div>
     <div class="actions">${p.manage&&!p.all_clients?button('Add clients','project-enroll','team'):''}${exportLink(p.id,result.date)}${p.manage?button('Add stage','project-stage','plus','primary'):''}${projectMenu(p)}</div></div>
     <div class="project-lead"><div><strong>Overall completion</strong>${percent(p.percent,p.name+' completion')}</div><span>${frequencies[cadence]} project</span></div>
@@ -151,13 +155,21 @@ export function projectController({api,getUser,showDialog,render,navigate,notify
     'project-stage':()=>showDialog('Add project stage',form('project-stage',field('Stage name','name','',{required:true,max:90})+
       field('Phase','phase','Milestones',{required:true,max:60})+select('Schedule','cadence',choices(frequencies),board().cadence)+submit('Add stage'))),
     'project-enroll':()=>showDialog('Add clients',form('project-enroll',picker(current.clients.filter(c=>!board().rows.some(r=>r.id===c.id)))+submit('Add clients'))),
+    'project-confirm':async b=>{
+      const c=board().rows.find(r=>r.id===b.dataset.client),t=board().stages.find(s=>s.id===b.dataset.step),step=c.steps[t.id]||{};
+      b.disabled=true;
+      try {
+        await api('/api/clients/'+encodeURIComponent(c.id)+'/milestones','PUT',{step:t.id,period:t.period,status:'done',version:step.version||0});
+        await saved(t.name+' marked done for '+c.name+'.');
+      } finally {b.disabled=false;}
+    },
     'project-step':async b=>{
       const c=board().rows.find(r=>r.id===b.dataset.client),t=board().stages.find(s=>s.id===b.dataset.step);
       const step=c.steps[t.id]||{}, owners=(await api('/api/clients/'+c.id)).owners;
       const review=t.id==='intake_review'?await api('/api/clients/'+c.id+'/intake-review'):null;
       const entries=c.activity?.[t.id];
       showDialog(t.name,form('sol-step',hidden('client',c.id)+hidden('step',t.id)+hidden('period',t.period)+hidden('version',step.version||0)+
-        `<p>${h(c.name)}${t.period?' · '+h(t.period):''}</p>`+select('Status','status',choices(step.evidence?{done:'Done'}:milestoneStates),step.status||'pending')+
+        `<p>${h(c.name)}${t.period?' · '+h(t.period):''}</p>`+(step.hint&&step.status!=='done'?`<p class="ld-banner">${icon('check')}<span><b>Looks done.</b> ${h(step.hint.why)}</span></p>`:'')+select('Status','status',choices(step.evidence?{done:'Done'}:milestoneStates),step.status||'pending')+
         select('Owner','owner_id',owners,step.owner_id||c.owner_id,'Unassigned')+field('Due date','due',step.due,{type:'date'})+
         (review?reviewControls(review,c.id):'')+
         (entries?`<div><h3>Recorded this week</h3>${entries.length?'<ul>'+entries.map(e=>'<li>'+h(e)+'</li>').join('')+'</ul>':'<p>No activity recorded for this week.</p>'}

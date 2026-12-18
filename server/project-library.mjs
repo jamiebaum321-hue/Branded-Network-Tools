@@ -4,6 +4,7 @@ import { checkLine, day, todayKey } from './engagements.mjs';
 import { projectGrid, projectWeek } from './solution-projects.mjs';
 import { milestoneStates, projectIcons } from '../public/solution-model.mjs';
 import { weeklyActivity } from './weekly-activity.mjs';
+import { milestoneHints } from './milestone-hints.mjs';
 import { projectConnections } from './solution-clients.mjs';
 import { ready as mailReady } from './mail.mjs';
 import { sendFile } from './files.mjs';
@@ -54,11 +55,12 @@ function createProject(s,actor,input) {
   });
 }
 
-function library(s,actor,date,key,details=false) {
+function library(s,actor,date,key,details=false,zone='UTC') {
   checkLine(s,actor,'solutions');
   day(date);
   const month=date.slice(0,7),week=projectWeek(date);
   const clients=projectGrid(s,actor,month,null,week,true);
+  const hints=milestoneHints(s,clients.map(c=>c.id),{week,month,zone});
   const enrollments=s.all('SELECT project_id,client_id FROM delivery_project_clients');
   const stages=s.all('SELECT * FROM delivery_stages WHERE archived=0 ORDER BY position,id');
   const ownerNames=new Map(s.all('SELECT id,name FROM users').map(u=>[u.id,u.name]));
@@ -69,7 +71,7 @@ function library(s,actor,date,key,details=false) {
     const assigned=clients.filter(c=>p.all_clients ? Boolean(p.creator || c.delivery_ready) : selected.has(c.id));
     if(!p.all_clients && !assigned.length && !canManage(p,actor)) continue;
     const columns=stages.filter(x=>x.project_id===p.id).map(stage=>({...stage,period:stage.cadence==='week'?week:stage.cadence==='month'?month:''}));
-    let done=0;
+    let done=0,looksDone=0;
     const rows=assigned.map(c=>{
       portfolioClients.add(c.id);
       const steps={};
@@ -77,6 +79,8 @@ function library(s,actor,date,key,details=false) {
       for(const stage of columns) {
         const existing=c.steps[stage.id];
         if(existing) steps[stage.id]={...existing,owner:ownerNames.get(existing.owner_id)||''};
+        const hint=hints.get(c.id)[stage.id];
+        if(hint && existing?.status!=='done') {steps[stage.id]={...steps[stage.id],hint};looksDone++;}
         totals[existing?.status||'pending']++;
         if(existing?.status==='done') complete++;
       }
@@ -84,7 +88,7 @@ function library(s,actor,date,key,details=false) {
       return {...c,steps,complete,percent:columns.length?Math.round(100*complete/columns.length):0};
     });
     const total=assigned.length*columns.length;
-    projects.push({...p,manage:canManage(p,actor),count:rows.length,stage_count:columns.length,done,total,
+    projects.push({...p,manage:canManage(p,actor),count:rows.length,looks_done:looksDone,stage_count:columns.length,done,total,
       percent:total?Math.round(100*done/total):0,...(details?{rows,stages:columns}:{})});
   }
   if(key && !projects.length) throw new AppError(404,'Project not found.');
@@ -158,12 +162,12 @@ function exportCsv(res,result) {
 export function registerProjectLibrary(route,s,config) {
   const root='/api/project-library',key='/([\\w-]{1,80})';
   const date=url=>url.searchParams.get('date')||todayKey(config.timeZone);
-  route('GET',root,({actor,url})=>library(s,actor,date(url)));
+  route('GET',root,({actor,url})=>library(s,actor,date(url),null,false,config.timeZone));
   route('POST',root,({actor,data})=>createProject(s,actor,data));
   route('GET',root+'/export',({actor,url,res})=>exportCsv(res,library(s,actor,date(url),null,true)));
   route('GET',root+key+'/export',({actor,url,ids,res})=>exportCsv(res,library(s,actor,date(url),ids[0],true)));
   route('GET',root+key,({actor,url,ids})=>{
-    const result=library(s,actor,date(url),ids[0],true), board=result.projects[0];
+    const result=library(s,actor,date(url),ids[0],true,config.timeZone), board=result.projects[0];
     result.archived=s.all(`SELECT c.name client,t.name,m.status,m.notes FROM project_steps m JOIN clients c ON c.id=m.client_id
       JOIN delivery_stages t ON t.id=m.step WHERE t.project_id=? AND t.archived=1 AND m.client_id IN (SELECT value FROM json_each(?))
       AND m.period IN ('',?,?) ORDER BY c.name,t.position`,board.id,JSON.stringify(board.rows.map(c=>c.id)),result.week,result.month);
