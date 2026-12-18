@@ -217,7 +217,10 @@ export function createApp(store, config) {
   route('POST', `/api/suggestions/${ident}/decision`, ({ actor, ids, data }) => ({ suggestion: decideSuggestion(store, actor, ids[0],
     validate(object({ decision: choice('approved','dismissed') }), data).decision) }));
 
-  route('GET', '/api/clients', ({ actor, url }) => listClients(store, actor, { ...pageQuery(url), q: selectQuery(url, 'q') }));
+  route('GET', '/api/clients', ({ actor, url }) => listClients(store, actor, { ...pageQuery(url), q: selectQuery(url, 'q'),
+    owner: selectQuery(url, 'owner', str(80)), stage: url.searchParams.getAll('stage').slice(0, 30).map(v => validate(str(80), v, 'stage')),
+    signed_from: selectQuery(url, 'signed_from', str(10)), signed_to: selectQuery(url, 'signed_to', str(10)),
+    sort: selectQuery(url, 'sort', choice('name', 'owner', 'signed', 'intake')), dir: selectQuery(url, 'dir', choice('asc', 'desc')) }));
   route('POST', '/api/clients', ({ actor, data }) => ({ client: createClient(store, actor, data) }));
   route('GET', `/api/clients/${ident}`, ({ actor, ids }) => ({...clientDetail(store,actor,ids[0]),intake_email_ready:mailReady(config)}));
   route('PATCH', `/api/clients/${ident}`, ({ actor, ids, data }) => ({ client: updateClient(store, actor, ids[0], data) }));
@@ -271,6 +274,8 @@ export function createApp(store, config) {
     user_id: selectQuery(url, 'user_id', str(80)), action: selectQuery(url, 'action', str(100)),
     module: selectQuery(url, 'module', str(60)), verb: selectQuery(url, 'verb', str(60)), q: selectQuery(url, 'q', str(120)),
     from: selectQuery(url, 'from', str(10)), to: selectQuery(url, 'to', str(10)),
+    sort: selectQuery(url, 'sort', choice('at', 'actor', 'module', 'verb')), dir: selectQuery(url, 'dir', choice('asc', 'desc')),
+    offset: boundedInt(url.searchParams.get('offset'), 0, 1000000),
   }, config.timeZone));
   route('POST', '/api/admin/import/(preview|apply)', ({ actor, ids, data }) => importSeed(store, actor, data, ids[0] === 'preview'),
     { bodyLimit: 5 * 1024 * 1024 });

@@ -314,7 +314,10 @@ export function oauthReader(store, subject) {
 
 // Filters: user, exact action, module (the part before the dot), the part after the dot,
 // a search over the record type and ID, and a local-date range.
-export function auditPage(store, actor, { after, action, user_id, module, verb, q, from, to }, zone = 'UTC') {
+// Sort keys for the audit log: Date & time (newest first by default), Done by, Module, Action.
+const auditSorts = { at: 'seq', actor: 'lower(actor)', module: 'action', verb: "substr(action,instr(action,'.')+1)" };
+
+export function auditPage(store, actor, { after, action, user_id, module, verb, q, from, to, sort, dir, offset = 0 }, zone = 'UTC') {
   requireAdmin(actor);
   const filters = [];
   const params = [];
@@ -327,11 +330,20 @@ export function auditPage(store, actor, { after, action, user_id, module, verb, 
   if (q) { filters.push("(LOWER(entity) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(entity_id,'')) LIKE ? ESCAPE '\\' OR LOWER(action) LIKE ? ESCAPE '\\')"); params.push(like(q), like(q), like(q)); }
   if (from) { filters.push('at>=?'); params.push(new Date(midnight(from, zone)).toISOString()); }
   if (to) { filters.push('at<?'); params.push(new Date(midnight(to, zone, 1)).toISOString()); }
-  const rows = store.all(`SELECT * FROM audit_log ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}
-    ORDER BY seq DESC LIMIT 51`, ...params);
-  const items = rows.slice(0, 50).map(row => ({ ...row, details: JSON.parse(row.details) }));
+  const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
   const actions = store.all('SELECT DISTINCT action FROM audit_log ORDER BY action').map(row => row.action);
-  return { items, next: rows.length > 50 ? items.at(-1).seq : null, actions };
+  const key = auditSorts[sort];
+  if (!key) {
+    const rows = store.all(`SELECT * FROM audit_log ${where} ORDER BY seq DESC LIMIT 51`, ...params);
+    const items = rows.slice(0, 50).map(row => ({ ...row, details: JSON.parse(row.details) }));
+    return { items, next: rows.length > 50 ? items.at(-1).seq : null, actions };
+  }
+  // A chosen sort pages by position instead of by the newest event seen; newest first breaks ties.
+  const desc = dir === 'desc' ? 'DESC' : 'ASC';
+  const rows = store.all(`SELECT * FROM audit_log ${where} ORDER BY ${key} ${desc},seq DESC LIMIT 51 OFFSET ?`,
+    ...params, offset);
+  const items = rows.slice(0, 50).map(row => ({ ...row, details: JSON.parse(row.details) }));
+  return { items, next: rows.length > 50 ? offset + 50 : null, actions };
 }
 
 export function cleanExpired(store) {

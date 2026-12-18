@@ -272,7 +272,7 @@ async function render({ focus = false } = {}) {
       const [data, ctx] = await Promise.all([api(queryPath('/api/clients', query)), getContext()]);
       if (current !== revision) return;
       context = ctx;
-      html = clientsPage(data, query, user, zone);
+      html = clientsPage({ ...data, owners: ctx.owners }, query, user, zone);
     } else if (/^\/clients\/[\w-]+\/submissions\/[\w-]+$/.test(path)) {
       const {submission,previous,file_changes}=await api(`/api${path}?compare=1`);
       html = submissionPage(submission,zone,previous,file_changes);
@@ -550,7 +550,8 @@ async function moreRows(button, type) {
     html = activityItems(result.items.filter(row => !document.getElementById(`activity-${row.id}`)), zone);
     cursor = result.next_cursor;
   } else {
-    q.set('after', next);
+    // A chosen sort pages by position; the default newest-first order pages by the last event shown.
+    q.set(q.get('sort') ? 'offset' : 'after', next);
     result = await api(queryPath('/api/admin/audit', q));
     target = document.querySelector('#audit-list');
     html = auditRows(result.items, zone);
