@@ -47,14 +47,17 @@
 .sales-board .deal-column.is-folded .column-fold .icon { transform: none; }
 .sales-board .deal-column.is-folded > :is(.deal-card,.empty-stage) { display: none; }
 
-/* Engagement cards: the whole card opens the engagement (stretched link); icons sit above that link. */
+/* Engagement cards: clicking the card opens a preview popup (a button stretched over the card);
+   the company name opens the Notes & activity panel; icons and the checkbox sit above both. */
 .sales-board .deal-card { position: relative; cursor: grab; }
-.sales-board .deal-card .deal-card-link { color: inherit; text-decoration: none; }
-.sales-board .deal-card .deal-card-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
-.sales-board .deal-card .deal-card-link:focus-visible { outline: none; }
-.sales-board .deal-card:has(.deal-card-link:focus-visible) { outline: 2px solid #25639d; outline-offset: 2px; }
-.card-icons { position: relative; z-index: 1; display: flex; align-items: center; gap: 1px; margin-top: 12px; padding-top: 8px; margin-inline: -4px; border-top: 1px solid #e4e9ee; }
-.card-icon { flex: none; position: relative; display: inline-flex; align-items: center; gap: 3px; min-width: 26px; height: 28px; padding: 0 4px; border: 0; border-radius: 6px; background: transparent; color: #5b6b7b; font: 500 12px/1 Inter, sans-serif; text-decoration: none; cursor: pointer; }
+.sales-board .deal-card .deal-card-open { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
+.sales-board .deal-card .deal-card-open:focus-visible { outline: none; }
+.sales-board .deal-card:has(.deal-card-open:focus-visible) { outline: 2px solid #25639d; outline-offset: 2px; }
+.sales-board .deal-card .deal-card-name { position: relative; z-index: 1; align-self: flex-start; max-width: 100%; padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sales-board .deal-card .deal-card-name:hover strong { color: #25639d; text-decoration: underline; text-underline-offset: 3px; }
+.sales-board .deal-card .deal-card-name:focus-visible { outline: 2px solid #25639d; outline-offset: 2px; border-radius: 3px; }
+.card-icons { pointer-events: none; position: relative; z-index: 1; display: flex; align-items: center; gap: 1px; margin-top: 12px; padding-top: 8px; margin-inline: -4px; border-top: 1px solid #e4e9ee; }
+.card-icon { pointer-events: auto; flex: none; position: relative; display: inline-flex; align-items: center; gap: 3px; min-width: 26px; height: 28px; padding: 0 4px; border: 0; border-radius: 6px; background: transparent; color: #5b6b7b; font: 500 12px/1 Inter, sans-serif; text-decoration: none; cursor: pointer; }
 .card-icon .icon { width: 16px; height: 16px; flex: none; }
 .card-icon:hover { background: #eef3f8; color: #25639d; }
 .card-icon:focus-visible { outline: 2px solid #25639d; outline-offset: 0; }
@@ -89,3 +92,31 @@
 .bulk-drawer .filter-control .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13.5px; }
 .bulk-drawer .filter-control .check input { width: 16px; height: 16px; min-height: 0; margin: 0; flex: none; accent-color: #25639d; }
 .bulk-delete-list { margin: 6px 0; padding-left: 20px; }
+
+/* Card preview popup. */
+.deal-preview { display: grid; gap: 18px; }
+.deal-preview .preview-money { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.deal-preview .preview-money > div { padding: 14px 16px; border: 1px solid #e3e9ef; border-radius: 12px; background: #fff; }
+.deal-preview .preview-money small { display: block; color: var(--muted); font-size: 12.5px; }
+.deal-preview .preview-money strong { display: block; margin-top: 6px; font: 600 24px/1.1 Inter, sans-serif; letter-spacing: -.02em; }
+.deal-preview .preview-money strong + small { margin-top: 6px; font-size: 12px; line-height: 1.4; }
+.deal-preview .preview-money .empty-value { font-size: 16px; font-weight: 500; color: var(--muted); }
+.deal-preview .is-late { color: #b3261e; }
+.deal-preview .preview-sca { padding-top: 14px; border-top: 1px solid #e6ecf1; }
+.deal-preview .preview-sca h3 { margin: 0 0 8px; font-size: 15px; }
+.deal-preview .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.deal-preview .actions .button { border-radius: 8px; }
+@media (max-width: 600px) { .deal-preview .preview-money { grid-template-columns: 1fr; } }
+
+/* Notes & activity side panel (opened from a card's name). */
+dialog.activity-drawer { width: min(560px, 100vw); }
+.activity-drawer .filter-drawer-form { grid-template-rows: auto auto 1fr; }
+.activity-drawer .activity-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.activity-drawer .activity-who h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-drawer .activity-who .bp-initials { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 99px; background: #eef2f6; color: #40566c; font: 600 13px/1 Inter, sans-serif; flex: none; }
+.activity-drawer .activity-tools { display: flex; gap: 8px; }
+.activity-drawer .activity-tools .icon-button { display: grid; place-items: center; color: var(--ink); }
+.activity-drawer .activity-bar { display: flex; align-items: center; justify-content: space-between; padding: 12px 24px; border-bottom: 1px solid #e6ecf1; }
+.activity-drawer .activity-bar h3 { margin: 0; font-size: 15px; }
+.activity-drawer .drawer-body { padding: 16px 20px 24px; background: #f6f8fb; }
+.activity-drawer .drawer-body > .text-link { display: inline-flex; margin-top: 12px; }

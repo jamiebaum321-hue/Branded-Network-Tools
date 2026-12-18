@@ -70,15 +70,19 @@ function peopleView(data) {
 
 function notesView(feed,client,zone,detail,owners) {
   return `<div class="section-toolbar"><h2>Notes &amp; activity</h2>${action('Add note','sol-note','','draft')}</div>${detail?`<details class="panel feed-composer"><summary>Record activity</summary>${workView(detail,owners,zone,true)}</details>`:''}
-    <div class="client-feed">${feed.items.map(item=>{
+    ${clientFeed(feed,client,zone)}
+    ${feed.next?link(clientUrl(client,'notes')+'&before='+encodeURIComponent(feed.next),'Older activity','down'):''}`;
+}
+// The Notes & activity timeline, shared by the client page and the Pipelines activity side panel.
+export function clientFeed(feed,client,zone) {
+  return `<div class="client-feed">${feed.items.map(item=>{
       const title=item.kind==='submission'?'Intake submitted · Version '+item.version:item.title;
       const glyph={submission:'intake',note:'draft',work:'flag',activity:'history',milestone:'check',intake:'intake',introduction:'network'}[item.kind];
       return `<article class="feed-entry"><span class="feed-icon">${icon(glyph)}</span><div><small>${h(item.author)} · <time datetime="${h(item.at)}">${h(formatDate(item.at,zone))}</time></small>
         <h3>${h(title)}</h3>${item.body?`<p class="multiline">${h(item.body)}</p>`:''}${item.detail?`<small>${h(item.detail)}</small>`:''}
         ${item.kind==='submission'?link('/clients/'+client+'/submissions/'+item.id,item.version>1?'View submission and changes':'View submission','history'):''}
         ${item.kind==='work'?action('Update outcome','ws-item',`data-id="${h(item.id)}" data-engagement="${h(item.engagement_id)}"`):''}</div></article>`;
-    }).join('')||emptyState('No notes or activity yet.')}</div>
-    ${feed.next?link(clientUrl(client,'notes')+'&before='+encodeURIComponent(feed.next),'Older activity','down'):''}`;
+    }).join('')||emptyState('No notes or activity yet.')}</div>`;
 }
 
 function profilePage(p,user) {

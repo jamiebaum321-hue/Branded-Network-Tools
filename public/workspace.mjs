@@ -134,7 +134,8 @@ function boardCard(row, extra='', today='') {
   return `<article class="deal-card${on?' is-picked':''}" draggable="true"${extra} data-deal="${h(row.id)}" data-version="${row.version}" data-stage="${h(row.signed_at?'signed':row.stage)}" data-company="${h(row.company)}" data-client="${h(row.client_id||'')}" data-client-owner="${h(row.client_owner_id||'')}">
     <label class="card-pick" title="Select"><input type="checkbox" data-pick value="${h(row.id)}" aria-label="Select ${h(row.company)}"${on?' checked':''}></label>
     <span class="card-top" aria-hidden="true"><span class="bp-initials">${h(initials(row.company))}</span>${icon('diagonal')}</span>
-    <a class="deal-card-link" draggable="false" href="${base(row.line,row.id)}" title="${h([row.title,contact,note].filter(Boolean).join(' · '))}"><strong>${h(row.company)}</strong></a>${contact?`<span class="lead-contact">${h(contact)}</span>`:''}${note?`<span class="lead-note">${h(note)}</span>`:''}${cardIcons(row,today)}</article>`;
+    <button type="button" class="deal-card-open" draggable="false" data-action="ws-preview" data-id="${h(row.id)}" aria-label="Preview ${h(row.company)}" title="${h([row.title,contact,note].filter(Boolean).join(' · '))}"></button>
+    <button type="button" class="deal-card-name" draggable="false" data-action="ws-activity" data-id="${h(row.id)}" data-client="${h(row.client_id||'')}" title="Notes &amp; activity"><strong>${h(row.company)}</strong></button>${contact?`<span class="lead-contact">${h(contact)}</span>`:''}${note?`<span class="lead-note">${h(note)}</span>`:''}${cardIcons(row,today)}</article>`;
 }
 const mailStatus = (k) =>
   ({
@@ -144,6 +145,20 @@ const mailStatus = (k) =>
     check_delivery: 'Verify delivery',
     failed: 'Failed',
   })[k] || '';
+// Card popup: the money, stage and SCA at a glance, with a way into the full page.
+function previewView(record, stageName, today) {
+  const e=record.deal, d=e.details, due=d.due||'', late=due && today && due<today;
+  const value=key=>d[key]==null?'<span class="empty-value">Not set</span>':h(money(d[key]));
+  const sca=scaSummary(d), worked=d.deal_value==null && contractValue(d)>0;
+  const total=d.deal_value!=null || worked?h(money(contractValue(d))):'<span class="empty-value">Not set</span>';
+  return `<div class="deal-preview">
+    <div class="preview-money"><div><small>${h(labels.deal_value)} (USD)</small><strong>${total}</strong>${worked?'<small>Worked out from the retainer, project fee and term, the same way the Won total counts it.</small>':''}</div><div><small>${h(labels.monthly)} (USD)</small><strong>${value('monthly')}</strong></div></div>
+    ${fields([['Stage',h(stageName||stages[e.stage]||e.stage)],['Owner',h(e.owner||'—')],
+      [labels.due,due?`<span class="${late?'is-late':''}">${h(formatDate(due+'T12:00:00Z','UTC',{year:'numeric'}))}${late?' · overdue':''}</span>`:'—'],
+      ['Contact',h([d.contact,d.contact_email].filter(Boolean).join(' · ')||'—')],[labels.source,h(d.source||'—')],['Next action',h(d.next_action||'—')]])}
+    <section class="preview-sca"><h3>SCA</h3>${sca||'<p class="quiet">No SCA details yet.</p>'}</section>
+    <div class="actions">${`<a class="button primary" href="${base(e.line,e.id)}">${icon('diagonal')}Open in full</a>`}${btn('Notes & activity',{action:'ws-activity',glyph:'history',data:`data-id="${h(e.id)}" data-client="${h(e.client_id||'')}"`})}</div></div>`;
+}
 // Bulk actions bar: appears once a card is ticked. Delete is the existing Delete client (admins and client owners).
 const bulkBar=(admin)=>`<div class="bulk-bar" data-bulk-bar role="region" aria-label="Selected engagements"${picked.size?'':' hidden'}>
   <span class="bulk-count" data-bulk-count aria-live="polite">${picked.size} selected</span>
@@ -587,6 +602,34 @@ export function workspaceController({
     box.closest('.deal-card')?.classList.toggle('is-picked',box.checked);
     syncBulk();
   });
+  // Notes & activity side panel, opened from a card's name. It lives outside the page so a board refresh keeps it open.
+  const todayKey=()=>new Intl.DateTimeFormat('en-CA',{timeZone:getZone()}).format(new Date());
+  async function openActivity(id, clientId, refresh=false) {
+    let drawer=document.getElementById('activity-panel');
+    if(refresh && !drawer?.open) return;
+    const record=await api('/api/engagements/'+encodeURIComponent(id)), client=clientId||record.deal.client_id;
+    const feed=client?await api('/api/clients/'+encodeURIComponent(client)+'/timeline'):{items:[]};
+    const {clientFeed}=await import('./solution-ui.mjs');
+    if(!drawer) {
+      drawer=document.createElement('dialog');
+      drawer.className='filter-drawer activity-drawer'; drawer.id='activity-panel'; drawer.setAttribute('aria-labelledby','activity-title');
+      document.body.append(drawer);
+    }
+    const full=client?'/clients/'+encodeURIComponent(client)+'?tab=notes':base(record.deal.line,record.deal.id)+'?tab=activity';
+    drawer.dataset.id=id; drawer.dataset.client=client||'';
+    drawer.innerHTML=`<div class="filter-drawer-form"><div class="drawer-head"><div class="activity-who"><span class="bp-initials" aria-hidden="true">${h(initials(record.deal.company))}</span><h2 id="activity-title">${h(record.deal.company)}</h2></div>
+      <div class="activity-tools"><a class="icon-button" href="${h(full)}" aria-label="Open Notes &amp; activity in full" title="Open in full">${icon('diagonal')}</a><button type="button" class="icon-button" data-action="ws-activity-close" aria-label="Close">${icon('close')}</button></div></div>
+      <div class="activity-bar"><h3>Notes &amp; activity</h3>${btn('Record activity',{action:'ws-log',glyph:'edit',kind:'quiet',data:`data-id="${h(id)}"`})}</div>
+      <div class="drawer-body">${clientFeed(feed,client,getZone())}${feed.next?`<a class="text-link" href="${h(full)}">${icon('down')}Older activity</a>`:''}</div></div>`;
+    // The preview popup closes first, so forms opened from the panel stack above it.
+    if(!refresh) document.getElementById('dialog')?.close();
+    if(!drawer.open) drawer.showModal();
+  }
+  document.addEventListener('click',event=>{
+    if(event.target.matches?.('dialog.activity-drawer')) event.target.close();
+    if(event.target.closest?.('dialog.activity-drawer a[href]')) document.getElementById('activity-panel')?.close();
+    if(event.target.closest?.('.deal-preview a[href]')) document.getElementById('dialog')?.close();
+  });
   const pickedCards=()=>[...document.querySelectorAll('.deal-card')].filter(card=>picked.has(card.dataset.deal));
   const stageEditor=pipelineEditor({api,showDialog,render,notify});
   const currentKey = () => document.querySelector('[data-engagement-context]')?.dataset.engagementContext || location.pathname.split('/')[3];
@@ -715,6 +758,13 @@ async function uploadFiles(f,values,external) {
       showDialog('Delete '+stage.name,form('ws-delete-column',`<p>${remaining?`${remaining} engagement${remaining===1?'':'s'} will move to the stage you select.`:'This stage is empty.'}</p>`+
         (remaining?select('Move engagements to','destination',columns.filter(c=>c.id!==key && !['signed','dead'].includes(c.id))):'')+submit('Delete stage'),key));
     },
+    'ws-preview': async b=>{
+      const card=b.closest('.deal-card'), stageName=card?.closest('[data-ws-stage]')?.querySelector('h2')?.textContent;
+      const record=await api('/api/engagements/'+encodeURIComponent(b.dataset.id));
+      showDialog(record.deal.company,previewView(record,stageName,todayKey()),{glyph:'building'});
+    },
+    'ws-activity': async b=>openActivity(b.dataset.id,b.dataset.client),
+    'ws-activity-close': ()=>document.getElementById('activity-panel')?.close(),
     'ws-bulk-clear': ()=>{
       picked.clear();
       for(const box of document.querySelectorAll('[data-pick]:checked')) { box.checked=false; box.closest('.deal-card')?.classList.remove('is-picked'); }
@@ -943,11 +993,15 @@ async function uploadFiles(f,values,external) {
       const d = Object.fromEntries([...v].filter(([, v]) => v !== ''));
       await api('/api/engagements/' + f.dataset.id + '/work', 'POST', d);
       await saved('Activity recorded.');
+      const panel=document.getElementById('activity-panel');
+      if(panel?.open) await openActivity(panel.dataset.id,panel.dataset.client,true);
     },
     async 'ws-outcome'(f, v) {
       const {engagement_id,...changes}=Object.fromEntries(v);
       await api('/api/engagements/'+encodeURIComponent(engagement_id)+'/work/'+f.dataset.id,'PATCH',changes);
       await saved('Outcome recorded.');
+      const panel=document.getElementById('activity-panel');
+      if(panel?.open) await openActivity(panel.dataset.id,panel.dataset.client,true);
     },
     'ws-file': (f,v)=>uploadFiles(f,v,false),
     'ws-intake-file': (f,v)=>uploadFiles(f,v,true),
