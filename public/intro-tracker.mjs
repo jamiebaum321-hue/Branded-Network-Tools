@@ -79,7 +79,9 @@ function dueItems(data, board, projects) {
   for (const i of data.intros) if (i.status !== 'closed' && i.due) items.push({ due: i.due, kind: 'Introduction', title: i.person || i.company,
     sub: [i.company, 'for ' + i.client].filter(Boolean).join(' · '), todo: i.next_action, owner: i.owner,
     link: `<a class="button" href="${h(href(new URLSearchParams(), { open: openKey(i) }))}">Open</a>` });
-  for (const d of board?.deals || []) if (!d.signed_at && d.details?.due) items.push({ due: d.details.due, kind: 'Deal', title: d.company,
+  // Same rule as the Pipelines page's open-deal count: not signed, and in a live stage (not Won or Lost).
+  const live = new Set((board?.stages || []).filter(st => !['signed', 'dead'].includes(st.id)).map(st => st.id));
+  for (const d of board?.deals || []) if (!d.signed_at && live.has(d.stage) && d.details?.due) items.push({ due: d.details.due, kind: 'Deal', title: d.company,
     sub: d.title, todo: d.details.next_action, owner: d.owner, link: `<a class="button" href="/work/solutions/${h(encodeURIComponent(d.id))}">Open deal</a>` });
   for (const p of projects || []) for (const [key, step] of Object.entries(p.steps || {})) if (step.due && step.status !== 'done')
     items.push({ due: step.due, kind: 'Milestone', title: p.name, sub: stepName(key), todo: step.notes, owner: p.owner, link: '<a class="button" href="/projects">Open projects</a>' });
@@ -96,7 +98,7 @@ function dueToday(items, today) {
       : '<p class="ov-clear">Nothing is due today.</p>'}</section>`;
 }
 
-function glance(data, items, board, projects) {
+function glance(data, items, board, library) {
   const order = ['followup', 'waiting', 'replied', 'notstarted', 'bcc', 'closed'];
   const total = data.intros.length, count = key => data.intros.filter(i => i.status === key).length;
   let offset = 0;
@@ -105,25 +107,27 @@ function glance(data, items, board, projects) {
     const arc = `<circle class="${tone(key)}" r="30" cx="50" cy="50" stroke-dasharray="${Math.max(length - 1.5, 0).toFixed(1)} 189" stroke-dashoffset="${(-offset).toFixed(1)}"/>`;
     offset += length; return arc;
   }).join('');
-  const days = Array.from({ length: 14 }, (_, n) => addDays(data.today, n)), per = days.map(d => items.filter(i => i.due === d).length), most = Math.max(1, ...per);
+  // The Today bar includes late items, so it matches the Due today count.
+  const days = Array.from({ length: 14 }, (_, n) => addDays(data.today, n)), per = days.map((d, n) => items.filter(i => n === 0 ? i.due <= d : i.due === d).length), most = Math.max(1, ...per);
   // Bar heights are SVG attributes: the app's content security policy blocks inline style attributes.
   const bars = `<svg viewBox="0 0 140 60" preserveAspectRatio="none" aria-hidden="true">${per.map((n, i) => { const height = n ? Math.max(6, Math.round(n / most * 60)) : 2;
     return `<rect class="${i === 0 ? 'today' : ''}" x="${i * 10 + 1.5}" y="${60 - height}" width="7" height="${height}" rx="1.5"><title>${h(shortDate(days[i]))}: ${n} due</title></rect>`; }).join('')}</svg>
     <div class="ov-days">${days.map((d, i) => `<small>${i === 0 ? 'Today' : i % 2 === 0 ? Number(d.slice(8)) : ''}</small>`).join('')}</div>`;
-  const milestones = (projects || []).filter(p => Object.keys(p.steps || {}).length).map(p => {
-    const steps = Object.values(p.steps), done = steps.filter(s => s.status === 'done').length;
-    return `<div class="ov-progress"><span>${h(p.name)}</span><small>${done} of ${steps.length}</small><progress max="${steps.length}" value="${done}" aria-label="${h(p.name)} milestones done"></progress></div>`;
-  }).join('') || '<p class="muted">No milestones set yet.</p>';
-  const stages = (board?.stages || []).filter(s => s.id !== 'dead').map(s => `<li><span>${h(s.name)}</span><b>${board.deals.filter(d => d.stage === s.id).length}</b></li>`).join('');
+  // Same numbers as the Project management page: each project's done and total milestones across clients.
+  const progress = (library || []).map(p => `<div class="ov-progress"><span>${h(p.name)}</span><small>${p.done} of ${p.total}</small><progress max="${p.total || 1}" value="${p.done}" aria-label="${h(p.name)}: ${p.done} of ${p.total} milestones done"></progress></div>`).join('')
+    || '<p class="muted">No projects yet.</p>';
+  // A deal sits in the Won column once it is signed, whatever its stage says, the same as on the Pipelines board.
+  const column = d => d.signed_at ? 'signed' : d.stage;
+  const stages = (board?.stages || []).filter(s => s.id !== 'dead').map(s => `<li><span>${h(s.name)}</span><b>${board.deals.filter(d => column(d) === s.id).length}</b></li>`).join('');
   return `<section class="ov-section ov-glance" aria-label="At a glance">
     <div><h3>Introductions by status</h3><div class="ov-ring"><svg viewBox="0 0 100 100" aria-hidden="true">${ring}</svg>
       <span><b>${total - count('closed')}</b><small>open of ${total}</small></span></div></div>
     <div><h3>Due in the next two weeks</h3><div class="ov-bars" role="img" aria-label="${per.reduce((a, b) => a + b, 0)} items due in the next two weeks">${bars}</div></div>
-    ${projects ? `<div><h3>Client milestones</h3>${milestones}</div>` : ''}
+    ${library ? `<div><h3>Project progress</h3>${progress}</div>` : ''}
     ${board ? `<div><h3>Deals by stage</h3><ul class="ov-stages">${stages}</ul></div>` : ''}</section>`;
 }
 
-export function introductionsPage(data, query, user, zone, { board = null, projects = null } = {}) {
+export function introductionsPage(data, query, user, zone, { board = null, projects = null, library = null } = {}) {
   const status = Object.hasOwn(statuses, query.get('status')) ? query.get('status') : '';
   const group = query.get('group') === 'client' ? 'client' : 'company';
   const owner = query.get('owner') || '', q = (query.get('q') || '').trim().toLowerCase();
@@ -152,7 +156,7 @@ export function introductionsPage(data, query, user, zone, { board = null, proje
     <div class="ov-sheet">${dueToday(items, data.today)}
     <section class="ov-section ov-intros" aria-labelledby="ov-intros-title"><div class="ov-head"><h2 id="ov-intros-title">Introductions</h2></div>${tiles}${filters}
     ${list || emptyState('No matching introductions.', data.intros.length ? 'Try another filter.' : 'Introductions appear here once a target on a client’s map moves past Identified.')}</section>
-    ${glance(data, items, board, projects)}</div></div>
+    ${glance(data, items, board, library)}</div></div>
     ${opened ? panel(opened, data, query, user, zone) : ''}`;
 }
 
