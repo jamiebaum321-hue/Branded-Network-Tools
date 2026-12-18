@@ -1810,3 +1810,38 @@ test('board cards carry the client file count and the same active introduction c
   assert.equal(card.intro_count,listed.active_introductions);
   assert.equal(card.intro_count,2);
 });
+
+test('audit log side panel: entries carry a readable name, and Restore works only on deletes that can come back', async t=>{
+  const f=await fixture(t);
+  const deal=await f.admin('/api/workspaces/solutions/engagements',{client_mode:'new',company:'Panel Foods'});
+  const cid=deal.client_id;
+  const file=await f.admin('/api/engagements/'+deal.id+'/files',{name:'brief.csv',purpose:'asset',data:Buffer.from('a,b').toString('base64')});
+  await f.admin('/api/files/'+file.id,{},'DELETE');
+  await f.admin('/api/clients/'+cid,{confirm:'DELETE'},'DELETE');
+  const entry=action=>f.admin('/api/admin/audit?verb=deleted').then(p=>p.items.find(r=>r.action===action));
+
+  // Names come from the record itself, even after it was deleted; files also name their client.
+  const clientGone=await entry('client.deleted'), fileGone=await entry('file.deleted');
+  assert.equal(clientGone.record_name,'Panel Foods');assert.equal(clientGone.restorable,true);
+  assert.equal(fileGone.record_name,'brief.csv');assert.equal(fileGone.client_name,'Panel Foods');assert.equal(fileGone.restorable,true);
+  // Other entries are never restorable.
+  assert((await f.admin('/api/admin/audit')).items.filter(r=>!r.action.endsWith('.deleted')).every(r=>r.restorable===false));
+
+  // Members can't restore; admins can, once. The restore is logged as Restored.
+  const {setup}=await f.admin('/api/admin/accounts',{name:'Member',email:'panel-member@example.test',role:'member',workspaces:['solutions']});
+  const member=f.as((await f.activate(setup.path)).cookie);
+  await member('/api/admin/audit/'+clientGone.seq+'/restore',{},'POST',403);
+  await f.admin('/api/admin/audit/'+clientGone.seq+'/restore',{});
+  assert.equal((await f.admin('/api/clients/'+cid)).client.name,'Panel Foods');
+  assert.equal((await entry('client.deleted')).restorable,false);
+  await f.admin('/api/admin/audit/'+clientGone.seq+'/restore',{},'POST',409);
+  await f.admin('/api/admin/audit/'+fileGone.seq+'/restore',{});
+  assert((await f.admin('/api/clients/'+cid)).files.some(x=>x.id===file.id));
+  const restored=(await f.admin('/api/admin/audit?verb=restored')).items.map(r=>r.action).sort();
+  assert.deepEqual(restored,['client.restored','file.restored']);
+
+  // Entries that aren't restorable deletes are refused, and unknown entries are 404.
+  const created=(await f.admin('/api/admin/audit?action=client.created')).items[0];
+  await f.admin('/api/admin/audit/'+created.seq+'/restore',{},'POST',400);
+  await f.admin('/api/admin/audit/999999/restore',{},'POST',404);
+});
