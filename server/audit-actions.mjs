@@ -7,7 +7,7 @@ export const knownAuditActions = Object.freeze([
   'account.reset_requested', 'account.setup_link_issued', 'account.updated', 'activity.message_linked', 'activity.updated',
   'agreement.historical', 'alerts.read', 'card.created', 'card.stage_changed', 'card.updated', 'card.viewed', 'claude.connected',
   'claude.disconnected', 'claude.refresh_reuse', 'client.contact_saved', 'client.created', 'client.deleted', 'client.note_added',
-  'client.note_edited', 'client.restored', 'client.updated', 'connection.removed', 'connection.saved', 'dispatch.reconciled',
+  'client.note_edited', 'client.restored', 'client.updated', 'connection.removed', 'connection.saved', 'dispatch.cancelled', 'dispatch.reconciled',
   'draft.reviewed', 'draft.template_created', 'engagement.created', 'engagement.followup', 'engagement.reopened', 'engagement.shared',
   'engagement.updated', 'file.added', 'file.deleted', 'file.renamed', 'file.restored', 'followup.completed', 'inquiry.disabled',
   'intake.email_queued', 'intake.imported', 'intake.link_copied', 'intake.link_created', 'intake.links_revoked', 'intake.pdf_exported',

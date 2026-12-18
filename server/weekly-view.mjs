@@ -9,6 +9,7 @@ import { sendFile } from './files.mjs';
 import { weeklyReportFile } from './pdf.mjs';
 import { weekRange, weeklyTitle } from '../public/week-range.mjs';
 import { milestoneStates, relationshipStages, healthStates } from '../public/solution-model.mjs';
+import { lastSent } from './client-emails.mjs';
 
 function weeklyPreview(s,actor,client,query,zone) {
   const c=clientFor(s,actor,client);
@@ -98,7 +99,7 @@ export function registerWeeklyView(route,s,config,root) {
       (SELECT d.recipient FROM dispatches d WHERE d.report_id=r.id ORDER BY d.created_at DESC LIMIT 1) recipient FROM report_versions r
       JOIN engagements e ON r.engagement_id=e.id WHERE e.client_id=? ORDER BY r.end_day DESC,r.created_at DESC,r.id`,ids[0]);
     const send=canSend(actor,{owner_id})?{to:clientContact(s,ids[0],engagement_id)}:null;
-    return {...preview,saved,send};
+    return {...preview,saved,send,last_sent:lastSent(s,[ids[0]],'weekly_report')[ids[0]]||null};
   });
   route('POST',path+'/send',({actor,ids,data})=>sendWeeklyUpdate(s,actor,ids[0],data,config.timeZone));
   route('GET',path+'/(pdf|xlsx)',async({actor,ids,url,res})=>{

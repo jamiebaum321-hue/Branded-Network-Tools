@@ -89,7 +89,12 @@ export const guides = {
   'settings-operations': guide('Workspace settings', [
     ['.ws-detail-grid > :first-child', 'Assign workspace access', 'Expand a team member in Team access to choose the workspaces they can open.'],
     ['[data-action="ws-source"]', 'Create an inquiry link', 'Choose an owner for a new inquiry link. Copy the link from its entry to share it.'],
-    ['.ws-detail-grid > :last-child', 'Review email delivery', 'Find a message by recipient and subject. Its status shows whether the provider accepted it or it needs attention.'],
+    ['.ws-detail-grid > :last-child', 'Share inquiry links', 'Each link shows how many inquiries it brought in and how many signed.'],
+  ]),
+  'settings-email': guide('Email delivery', [
+    ['.email-delivery > :first-child', 'Check how email is sent', 'Delivery configuration shows the email service in use. Accounting shows where signed-deal handoffs go.'],
+    ['#email-delivery', 'Review email delivery', 'Find a message by recipient and subject. Its status shows whether the provider accepted it or it needs attention.'],
+    ['.mail-note', 'Know what Accepted means', 'Accepted means the email service took the message. Check a client’s Emails tab for that client’s history.'],
   ]),
   'settings-audit': guide('Audit log', [
     ['[name="user_id"]', 'Choose a user', 'Select a user to review their activity, or keep All users to see the whole team.'],

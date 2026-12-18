@@ -7,6 +7,7 @@ import { clientWorkspace, recordIntroduction, removeConnection, saveClientNote, 
 import { deleteClient, deletedClients, restoreClient } from './clients.mjs';
 import { projectGrid, saveBrief, saveStep } from './solution-projects.mjs';
 import { addIntroduction, introductionTracker } from './intro-tracker.mjs';
+import { clientEmails } from './client-emails.mjs';
 
 export function registerSolutionRoutes(route,s,config) {
   registerProjectLibrary(route,s,config);
@@ -23,6 +24,7 @@ export function registerSolutionRoutes(route,s,config) {
   route('GET','/api/admin/deleted-clients',({actor})=>deletedClients(s,actor));
   route('POST','/api/admin/deleted-clients/([\\w-]{1,80})/restore',({actor,ids})=>restoreClient(s,actor,ids[0]));
   route('GET',root+'/timeline',({actor,ids,url})=>timeline(s,actor,ids[0],url.searchParams.get('before')));
+  route('GET',root+'/emails',({actor,ids})=>clientEmails(s,actor,ids[0]));
   route('GET',root+'/workspace',({actor,ids})=>clientWorkspace(s,actor,ids[0]));
   route('GET',root+'/intake-review',({actor,ids})=>{
     clientFor(s,actor,ids[0]);

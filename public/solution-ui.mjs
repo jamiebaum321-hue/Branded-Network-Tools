@@ -3,6 +3,7 @@ import { btn, emptyState, field, formatDate, h, hero, hidden, icon, initials, li
 import { lines, stages, statuses as workStatuses } from './business-lines.mjs';
 import { clientForm } from './views.mjs';
 import { overview, profileView, reportsView, workView } from './workspace.mjs';
+import { emailsView, lastSentLine } from './email-status.mjs';
 import { departments, groupInfo, groups, healthStates, introKinds, introOrigins, relationshipStages } from './solution-model.mjs';
 
 const choices = (values) => Object.entries(values).map(([id,name])=>({id,name}));
@@ -112,17 +113,18 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
   }
   async function client(info,ctx,query,zone) {
     const c=info.client;
-    const tabs={intake:'Client intake',map:'Introduction map',people:'Client group',notes:'Notes & activity',reports:'Weekly updates',account:'SCA'};
+    const tabs={intake:'Client intake',map:'Introduction map',people:'Client group',notes:'Notes & activity',reports:'Weekly updates',emails:'Emails',account:'SCA'};
     const requested=query.get('tab'),tab=['activity','history'].includes(requested)?'notes':Object.hasOwn(tabs,requested)?requested:'intake';
     const selected=info.engagements.find(e=>e.id===query.get('engagement'))?.id || info.engagement_id;
     const range=new URLSearchParams();
     for(const key of ['start_day','end_day']) if(query.get(key)) range.set(key,query.get(key));
-    const [data,detail,feed,weekly,pipeline]=await Promise.all([
+    const [data,detail,feed,weekly,pipeline,emails]=await Promise.all([
       ['map','people'].includes(tab)?api('/api/clients/'+c.id+'/workspace'):null,
       selected?api('/api/engagements/'+selected):null,
       tab==='notes'?api('/api/clients/'+c.id+'/timeline'+(query.get('before')?'?before='+encodeURIComponent(query.get('before')):'')):null,
       tab==='reports'?api('/api/clients/'+c.id+'/weekly-update?'+range):null,
       tab==='account'?api('/api/workspaces/solutions'):null,
+      tab==='emails'?api('/api/clients/'+c.id+'/emails'):null,
     ]);
     const owners=info.owners || ctx.owners, files=info.files || detail?.files || [];
     const logo=files.find(file=>file.purpose==='logo' && file.mime?.startsWith('image/'));
@@ -131,14 +133,15 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
     const intakeActions=`<section class="${complete?'intake-share':'intake-share awaiting-intake'}">
       <div><h2>${complete?'Request an updated intake':'Awaiting client intake'}</h2>${complete?'':'<p>Send the form to collect this client’s goals, team contacts and files.</p>'}</div>
       <div class="actions">${btn('Send client intake form',{action:'sol-intake-send',kind:'primary',glyph:'mail',data:`data-id="${h(c.id)}" data-company="${h(c.name)}" data-ready="${info.intake_email_ready?1:0}" data-recipient="${h(recipient)}"`})}
-      ${action('Copy link','form-link',`data-id="${h(c.id)}"`,'link')}</div></section>`;
+      ${action('Copy link','form-link',`data-id="${h(c.id)}"`,'link')}</div>${lastSentLine(info.last_intake,zone)}</section>`;
     const stageName=key=>pipeline?.stages.find(s=>s.id===key)?.name || stages[key] || key;
     const engagements=info.engagements.length>1?`<nav class="engagement-list" aria-label="Client engagements">${info.engagements.map(e=>
       `<a href="${clientUrl(c.id,'account')}&amp;engagement=${h(e.id)}" ${selected===e.id?'aria-current="page"':''}><strong>${h(e.title)}</strong><small>${h(stageName(e.stage))} · ${h(formatDate(e.created_at,zone))}</small></a>`).join('')}</nav>`:'';
     const views={
       map:()=>mapView(data,query,getUser()?.role==='admin'||data.client.owner_id===getUser()?.id),people:()=>peopleView(data),notes:()=>notesView(feed,c.id,zone,detail,owners),
       intake:()=>`${complete?'':intakeActions}${detail?profileView({...detail,files}):''}${complete?intakeActions:''}`,
-      reports:()=>reportsView(weekly,c.id),
+      reports:()=>reportsView(weekly,c.id,zone),
+      emails:()=>emailsView(emails,zone,getUser()?.role==='admin'),
       account:()=>`${engagements}${detail?`<div class="actions">${action('Edit SCA and billing','ws-edit','','edit')}
         ${detail.deal.stage==='unassigned'?action('Record existing agreement','ws-history'):!lines.solutions.delivery.includes(detail.deal.stage)?link('/work/solutions/'+detail.deal.id,'Open in pipeline','board'):
           !detail.deal.signed_at?action('Record existing agreement','ws-history'):''}</div>${overview(detail,owners,getUser(),zone)}`:''}

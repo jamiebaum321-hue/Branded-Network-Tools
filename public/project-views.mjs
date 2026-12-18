@@ -3,6 +3,7 @@ import { submittedAnswer } from './views.mjs';
 import { sections } from './intake-fields.mjs';
 import { introKinds, relationshipStages } from './solution-model.mjs';
 import { lines } from './business-lines.mjs';
+import { lastSentLine } from './email-status.mjs';
 import { milestoneStates, projectIcons } from './solution-model.mjs';
 
 const frequencies={once:'One-time',week:'Weekly',month:'Monthly'};
@@ -85,7 +86,7 @@ function boardView(result,query) {
       <span class="status-pill">${icon(state==='done'?'check':state==='pending'?'ring':'clock')}${milestoneStates[state]}</span>${v.notes?`<span class="cell-note" title="${h(v.notes)}">${h(v.notes)}</span>`:''}${v.due?`<small>Due ${h(v.due)}</small>`:''}${hint?`<span class="ld-tag">${icon('check')}Looks done</span><small class="ld-why">${h(hint.why)}</small>`:entries?.length?`<small>${entries.length} recorded</small>`:''}</button>`;
     // A hint never ticks the box. Mark done saves the milestone the same way the dialog does.
     if(hint) return `<div class="ld-box">${step}${btn('Mark done',{action:'project-confirm',kind:'primary ld-confirm',data:`data-client="${h(c.id)}" data-step="${h(t.id)}"`})}</div>`;
-    return step+`${t.id==='intake_sent'?btn('Send intake form',{action:'sol-intake-send',kind:'quiet',glyph:'mail',data:`data-id="${h(c.id)}" data-company="${h(c.name)}" data-recipient="${h(c.contact_email)}" data-ready="${result.intake_email_ready?1:0}"`}):''}`;
+    return step+`${t.id==='intake_sent'?btn('Send intake form',{action:'sol-intake-send',kind:'quiet',glyph:'mail',data:`data-id="${h(c.id)}" data-company="${h(c.name)}" data-recipient="${h(c.contact_email)}" data-ready="${result.intake_email_ready?1:0}"`})+lastSentLine(c.last_intake,result.time_zone,{compact:true}):''}`;
   };
   return `${link('/projects','All projects','back','back-link')}${hero(onboarding?'Client onboarding':p.name,description,{eyebrow:'Project management',parent:'/projects'})}
     ${metricStrip([['Clients',p.rows.length],['Milestones done',counts.done+' / '+p.rows.length*p.stages.length],['In progress',(p.total?Math.round(100*counts.working/p.total):0)+'%',counts.working+' of '+p.total+' milestones'],['Waiting',(p.total?Math.round(100*counts.waiting/p.total):0)+'%',counts.waiting+' of '+p.total+' milestones']],'Project totals','project-metrics')}
