@@ -2,6 +2,7 @@
 // people grouped by company or client, a side panel with one person's timeline), then a small "at a glance" row.
 import { btn, emptyState, field, formatDate, h, icon, select } from './ui.mjs';
 import { introKinds } from './solution-model.mjs';
+import { listTools } from './board-filters.mjs';
 
 export const statuses = { followup:'Needs follow-up', bcc:'Moved to BCC', waiting:'Waiting', replied:'Replied', notstarted:'Not started', closed:'Closed' };
 // Each status has one colour, defined in intro-tracker.css (.status-<key>) and used for its count, pill and row edge.
@@ -39,6 +40,33 @@ function row(i, data, query, zone, open) {
     <span class="intro-last">${lastActivity(i)}</span>
     <span class="intro-due">${followUp(i, data.today, zone)}<small>${h(i.owner || 'Unassigned')}</small></span></a>`;
 }
+
+const unique = (rows, id, name) => [...new Map(rows.filter(r => id(r)).map(r => [String(id(r)), name(r)]))]
+  .map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+
+// Advanced filters and Sort, using the names already shown on this page (column heads, Add introduction form).
+function introTools(user, zone) {
+  const localDay = at => at ? new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(at)) : '';
+  const lastDay = i => localDay(i.latest?.at);
+  const group = 'Introductions';
+  return listTools({ id: 'intro', ownerLabel: 'Everyone', sortNote: 'Rows are sorted inside each group.',
+    fields: [
+      { key: 'status', label: 'Status', group, type: 'pick', get: i => i.status, options: () => Object.entries(statuses).map(([id, name]) => ({ id, name })) },
+      { key: 'client', label: 'Introduced to', group, type: 'pick', get: i => i.client_id, options: d => unique(d.intros, i => i.client_id, i => i.client) },
+      { key: 'company', label: 'Company', group, type: 'pick', get: i => i.company, options: d => unique(d.intros, i => i.company, i => i.company) },
+      { key: 'owner', label: 'Owner', group, type: 'owner', options: d => owners(d, user),
+        match: (i, v) => v === 'unassigned' ? !i.owner_id : i.owner_id === (v === 'me' ? user.id : v) },
+      { key: 'activity', label: 'Last activity', group, type: 'date', get: lastDay },
+      { key: 'due', label: 'Follow-up date', group, type: 'date', get: i => i.due },
+    ],
+    sorts: [
+      { key: 'person', label: 'Person', get: i => i.person || i.company, text: true },
+      { key: 'client', label: 'Introduced to', get: i => i.client, text: true },
+      { key: 'activity', label: 'Last activity', get: i => i.latest?.at || '' },
+      { key: 'due', label: 'Follow-up date', get: i => i.due },
+    ] });
+}
+const owners = (data, user) => [{ id: 'me', name: 'Mine' }, ...data.owners.filter(o => o.id !== user.id), { id: 'unassigned', name: 'Unassigned' }];
 
 function groups(list, by) {
   const map = new Map();
@@ -139,22 +167,26 @@ function glance(data, items, board, library) {
 }
 
 export function introductionsPage(data, query, user, zone, { board = null, projects = null, library = null } = {}) {
-  const status = Object.hasOwn(statuses, query.get('status')) ? query.get('status') : '';
+  const tools = introTools(user, zone);
+  const picked = query.getAll('status').filter(k => Object.hasOwn(statuses, k));
+  const status = picked.length === 1 ? picked[0] : '';
   const group = query.get('group') === 'client' ? 'client' : 'company';
-  const owner = query.get('owner') || '', q = (query.get('q') || '').trim().toLowerCase();
-  const ownerMatch = i => !owner || (owner === 'unassigned' ? !i.owner_id : i.owner_id === (owner === 'me' ? user.id : owner));
+  const q = (query.get('q') || '').trim().toLowerCase();
   const textMatch = i => !q || [i.person, i.company, i.client, i.title].join(' ').toLowerCase().includes(q);
-  const scoped = data.intros.filter(i => ownerMatch(i) && textMatch(i));
-  const shown = scoped.filter(i => !status || i.status === status);
+  // The status tiles count everything that passes the other filters, so each tile shows what clicking it would list.
+  const others = new URLSearchParams(query);
+  others.delete('status');
+  const scoped = tools.applyFilters(data.intros.filter(textMatch), others);
+  const shown = tools.applySort(scoped.filter(i => !picked.length || picked.includes(i.status)), query);
   const count = key => scoped.filter(i => i.status === key).length;
   const tiles = `<nav class="intro-tiles" aria-label="Filter by status">${[['', 'Total', scoped.length], ...Object.entries(statuses).map(([k, v]) => [k, v, count(k)])]
-    .map(([k, label, n]) => `<a class="intro-tile ${tone(k)}" href="${h(href(query, { status: k, open: '' }))}"${status === k ? ' aria-current="true"' : ''}><b>${n}</b><span>${h(k ? label : 'All')}</span></a>`).join('')}</nav>`;
-  const owners = [{ id: '', name: 'Everyone' }, { id: 'me', name: 'Mine' }, ...data.owners.filter(o => o.id !== user.id), { id: 'unassigned', name: 'Unassigned' }]
-    .map(o => ({ ...o, name: 'Owner: ' + o.name }));
-  const filters = `<form class="intro-filters" data-form="filter">${status ? `<input type="hidden" name="status" value="${h(status)}">` : ''}
-    <label class="intro-search">${icon('search')}<input type="search" name="q" value="${h(query.get('q') || '')}" placeholder="Search person, company or client" aria-label="Search"></label>
+    .map(([k, label, n]) => `<a class="intro-tile ${tone(k)}" href="${h(href(query, { status: k, open: '' }))}"${(k ? status === k : !picked.length) ? ' aria-current="true"' : ''}><b>${n}</b><span>${h(k ? label : 'All')}</span></a>`).join('')}</nav>`;
+  const ownerChoices = [{ id: '', name: 'Everyone' }, ...owners(data, user)].map(o => ({ ...o, name: 'Owner: ' + o.name }));
+  const filters = `<form class="intro-filters" data-form="list-search" data-live-search role="search">
+    <label class="intro-search">${icon('search')}<input type="search" name="q" value="${h(query.get('q') || '')}" placeholder="Search person, company or client" aria-label="Search" autocomplete="off"></label>
     ${select('Group by', 'group', [{ id: 'company', name: 'Group by company' }, { id: 'client', name: 'Group by client' }], group)}
-    ${select('Owner', 'owner', owners, owner)}${btn('Apply', { type: 'submit' })}</form>`;
+    ${select('Owner', 'owner', ownerChoices, query.get('owner') || '')}${tools.toolButtons(query, data)}</form>
+    ${tools.filterChips(query, data, '/introductions')}`;
   const head = `<div class="intro-row intro-head" aria-hidden="true"><span>Person</span><span>Introduced to</span><span>Status</span><span>Last activity</span><span>Follow-up</span></div>`;
   const opened = data.intros.find(i => openKey(i) === query.get('open'));
   const list = groups(shown, group).map(([name, items]) => `<section class="intro-group"><header>${icon(group === 'client' ? 'team' : 'building')}<b>${h(name)}</b>
@@ -168,7 +200,7 @@ export function introductionsPage(data, query, user, zone, { board = null, proje
     <section class="ov-section ov-intros" aria-labelledby="ov-intros-title"><div class="ov-head"><h2 id="ov-intros-title">Introductions</h2></div>${tiles}${filters}
     ${list || emptyState('No matching introductions.', data.intros.length ? 'Try another filter.' : 'Introductions appear here once a target on a client’s map moves past Identified.')}</section>
     ${glance(data, items, board, library)}</div></div>
-    ${opened ? panel(opened, data, query, user, zone) : ''}`;
+    ${opened ? panel(opened, data, query, user, zone) : ''}${tools.filterDrawer(query, data)}${tools.sortMenu(query)}`;
 }
 
 const teamOptions = (client, selected = '') => (client?.team || []).map(u =>

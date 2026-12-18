@@ -1,8 +1,19 @@
 import { sections } from './intake-fields.mjs';
+import { listTools } from './board-filters.mjs';
 import { badge, brand, btn, emptyState, field, formatDate, h, heading, hidden, icon, initials, link, orbitArt,
   localInput, outboundLink, pathId, pipelineTabs, select, stageBadge, stageDuration, stageOptions, stages, timeLabel } from './ui.mjs';
 
 const names = rows => rows.map(row => ({ id: row.id, name: row.name }));
+
+// Client Portal list and Settings > Audit log: same Advanced filters and Sort as the Pipelines board.
+// Both lists load from the server in pages, so the server does the filtering and sorting; these only draw the controls.
+const clientTools = listTools({ id: 'clients', fields: [
+  { key: 'owner', label: 'Owner', group: 'Clients', type: 'owner', options: d => d.owners || [] },
+  { key: 'stage', label: 'Stage', group: 'Clients', type: 'pick', options: d => (d.stages || []).map(s => ({ id: s.id, name: s.name })) },
+  { key: 'signed', label: 'Signed', group: 'Clients', type: 'date' },
+], sorts: [{ key: 'name', label: 'Client name' }, { key: 'owner', label: 'Owner' }, { key: 'signed', label: 'Signed' }, { key: 'intake', label: 'Intake' }] });
+const auditTools = listTools({ id: 'audit', fields: [],
+  sorts: [{ key: 'at', label: 'Date & time' }, { key: 'actor', label: 'Done by' }, { key: 'module', label: 'Module' }, { key: 'verb', label: 'Action' }] });
 const fieldset = (content) => `<div class="form-grid">${content}</div>`;
 const identity = row => `<div class="row-main"><strong>${h(row.person || row.company)}</strong>${row.person ? `<small>${h(row.company)}</small>` : ''}</div>`;
 const navArrow = () => `<span class="row-chevron">${icon('chevron')}</span>`;
@@ -249,8 +260,9 @@ export function clientRows(rows, zone) {
 export function clientsPage(data, query, user, zone) {
   return `${heading('Client Portal', 'Client profiles, introduction maps and team contacts.', btn('New engagement',{action:'ws-new',glyph:'board'})+(user.role === 'admin' ? btn('Add client', { action: 'add-client', glyph: 'plus', kind: 'primary' }) : ''),
     { art: 'signal-clients', signature: true })}
-    <form class="client-search" data-form="filter">${field('Search clients', 'q', query.get('q'), { type: 'search', placeholder: 'Client name', max: 180, glyph: 'search' })}
-    <div class="actions">${btn('Search', { type: 'submit' })}${query.size ? btn('Clear', { action: 'clear-filters', kind: 'quiet' }) : ''}</div></form>
+    <form class="client-search list-toolbar" data-form="list-search" data-live-search role="search">${field('Search clients', 'q', query.get('q'), { type: 'search', placeholder: 'Client name', max: 180, glyph: 'search' })}
+    ${select('Owner', 'owner', data.owners || [], query.get('owner'), 'All owners')}${clientTools.toolButtons(query, data)}</form>
+    ${clientTools.filterChips(query, data, '/clients')}${clientTools.filterDrawer(query, data)}${clientTools.sortMenu(query)}
     <section aria-label="Client directory"><div class="client-grid" id="client-list">${data.items.length ? clientRows(data.items, zone) : `<div class="panel">${emptyState('No matching clients.')}</div>`}</div>${pageMore('more-clients', data.next_offset)}</section>
     <p class="quiet menu-hint">Right-click a client, or use its ••• button, to edit or delete it.</p>
     ${user.role === 'admin' ? '<details class="panel deleted-clients" data-deleted-clients><summary>Recently deleted</summary><div class="deleted-list"><p class="quiet">Loading…</p></div></details>' : ''}`;
@@ -472,6 +484,9 @@ export function jobTokenForm(context) {
     ${checkboxes('Or choose specific clients', 'client_ids', context.clients)}<div>${btn('Create credential', { kind: 'primary', type: 'submit' })}</div>`);
 }
 
+// Clear keeps the chosen sort; only the filters reset.
+const auditClear = query => '/admin?' + new URLSearchParams([['tab', 'audit'], ...[...query].filter(([k]) => k === 'sort' || k === 'dir')]);
+
 export function adminPage(tab, data, context, query, zone, preview, workspaceSettings) {
   const nav = `<nav class="subnav admin-tabs" aria-label="Admin sections">${adminSections.map(([key, label, glyph]) => `<a href="/admin?tab=${key}"${key === tab ? ' aria-current="page"' : ''}>${icon(glyph)}${label}</a>`).join('')}</nav>`;
   let content;
@@ -479,11 +494,11 @@ export function adminPage(tab, data, context, query, zone, preview, workspaceSet
     const actions = data.actions || [];
     const modules = [...new Set(actions.map(a => a.split('.')[0]))].map(id => ({ id, name: pretty(id) }));
     const verbs = [...new Set(actions.map(a => a.split('.').slice(1).join('.')).filter(Boolean))].sort().map(id => ({ id, name: pretty(id.replaceAll('.', ' ')) }));
-    content = `<form class="audit-filters" data-form="filter">${hidden('tab', 'audit')}
+    content = `<form class="audit-filters" data-form="filter">${hidden('tab', 'audit')}${['sort', 'dir'].filter(k => query.get(k)).map(k => hidden(k, query.get(k))).join('')}
     ${field('Search', 'q', query.get('q'), { placeholder: 'Search by name or ID', max: 120, glyph: 'search' })}
     ${select('User', 'user_id', names(data.users), query.get('user_id'), 'All users')}${select('Module', 'module', modules, query.get('module'), 'All modules')}
     ${select('Action', 'verb', verbs, query.get('verb'), 'All actions')}${field('From', 'from', query.get('from'), { type: 'date' })}${field('To', 'to', query.get('to'), { type: 'date' })}
-    <div class="actions">${btn('Apply', { type: 'submit' })}${[...query.keys()].some(k => k !== 'tab') ? `<a class="button quiet" href="/admin?tab=audit">Clear</a>` : ''}</div></form>
+    <div class="actions">${btn('Apply', { type: 'submit' })}${[...query.keys()].some(k => !['tab', 'sort', 'dir'].includes(k)) ? `<a class="button quiet" href="${h(auditClear(query))}">Clear</a>` : ''}${auditTools.toolButtons(query, data, { filters: false })}</div></form>${auditTools.sortMenu(query)}
     <section class="panel flush audit-panel">${data.items.length ? `<div class="audit-scroll"><table class="audit-table"><thead><tr><th scope="col">Name</th><th scope="col">Module</th><th scope="col">Action</th>
       <th scope="col">Done by</th><th scope="col">Date &amp; time</th><th scope="col"><span class="visually-hidden">Details</span></th></tr></thead><tbody id="audit-list">${auditRows(data.items, zone)}</tbody></table></div>`
       : emptyState('No matching audit events.')}${pageMore('more-audit', data.next)}</section>`;

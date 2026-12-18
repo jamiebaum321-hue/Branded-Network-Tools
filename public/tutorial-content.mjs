@@ -42,7 +42,7 @@ export const guides = {
     ['.project-sheet .actions a', 'Open the full client profile', 'Choose Open client for their intake and relationship map, or Close to return to the board.'],
   ]),
   clients: guide('Client Portal', [
-    ['.client-search', 'Find a client', 'Enter part of the company name and choose Search to narrow the directory.'],
+    ['.client-search', 'Find a client', 'Type part of the company name and the list narrows as you type. Use Advanced filters for Owner, Stage or Signed, and Sort to change the order.'],
     ['#client-list', 'Open the client profile', 'Select a client card to see their intake, introductions, team, notes and weekly updates.'],
     ['[data-action="ws-new"]', 'Start an engagement', 'Choose New engagement to connect a sales opportunity to an existing or new client.'],
   ]),

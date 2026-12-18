@@ -115,6 +115,21 @@ test('new and existing engagements share one client profile and separate agreeme
   assert.equal(list.length,1);assert.equal(list[0].stage,'first_engagement');assert.equal(list[0].details.contact,'Mara');
   await f.admin(root,{client_mode:'new',company:'Broken stage',stage:'signed'},'POST',400);
   assert.equal((await f.admin('/api/clients?q=Broken%20stage')).items.length,0);
+  // Client Portal filters and sort: Stage and Signed follow the client's main engagement, empty values sort last.
+  const ids=async q=>(await f.admin('/api/clients?'+q)).items.map(c=>c.id);
+  const listed=await f.admin('/api/clients');
+  assert(listed.stages.some(s=>s.id==='signed'));
+  assert.deepEqual(await ids('stage=signed'),[first.client_id]);
+  assert.deepEqual(await ids('stage=first_engagement'),[direct.id]);
+  assert.deepEqual(await ids('stage=signed&stage=first_engagement&sort=name&dir=desc'),[first.client_id,direct.id]);
+  const day=new Date().toISOString().slice(0,10);
+  assert.deepEqual(await ids('signed_from='+day),[first.client_id]);
+  assert.deepEqual(await ids('signed_to=2000-01-01'),[]);
+  assert.equal((await ids('sort=signed'))[0],first.client_id);
+  assert.equal((await ids('sort=signed&dir=desc'))[0],first.client_id);
+  assert.equal((await ids('owner='+listed.items[0].owner_id)).length,listed.items.length);
+  assert.deepEqual(await ids('owner=nobody'),[]);
+  await f.admin('/api/clients?sort=nonsense',undefined,'GET',400);
   const member=await f.admin('/api/admin/accounts',{name:'New member',email:'member-only@example.test',role:'member',workspaces:['solutions']});
   const as=f.as((await f.activate(member.setup.path)).cookie);
   await as(root,{client_mode:'existing',client_id:first.client_id},'POST',404);
@@ -1263,6 +1278,20 @@ test('a connection deleted from the map stays off it and returns when added agai
   assert.equal((await f.admin('/api/admin/audit?q=%25')).items.filter(r=>!/%/.test(r.entity+r.entity_id+r.action)).length,0);
   assert.equal((await f.admin('/api/admin/audit?to=2000-01-01')).items.length,0);
   assert((await f.admin('/api/admin/audit?from=2000-01-01')).items.length===all.items.length);
+  // Audit log sort: oldest first reverses the default, Module and Action sort by name, paging moves by position.
+  const oldest=(await f.admin('/api/admin/audit?sort=at&dir=asc')).items.map(r=>r.seq);
+  assert.deepEqual(oldest,[...oldest].sort((a,b)=>a-b));
+  const modules=(await f.admin('/api/admin/audit?sort=module')).items.map(r=>r.action);
+  assert.deepEqual(modules,[...modules].sort());
+  const verbs=(await f.admin('/api/admin/audit?sort=verb&dir=desc')).items.map(r=>r.action.split('.').slice(1).join('.'));
+  assert.deepEqual(verbs,[...verbs].sort().reverse());
+  const byModule2=await f.admin('/api/admin/audit?sort=module&module=connection');
+  assert(byModule2.items.every(r=>r.action.startsWith('connection.')));
+  if(byModule2.next!==null){
+    const page2=await f.admin('/api/admin/audit?sort=module&module=connection&offset='+byModule2.next);
+    assert(!page2.items.some(r=>byModule2.items.some(x=>x.seq===r.seq)));
+  }
+  await f.admin('/api/admin/audit?sort=bogus',undefined,'GET',400);
 });
 
 test('only the client owner or an admin can delete a connection from the map', async t=>{
