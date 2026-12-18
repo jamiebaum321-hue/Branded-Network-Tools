@@ -88,7 +88,8 @@ function panel(i, data, query, user, zone) {
     <header><div><h2>${h(i.person || i.company)}</h2><small>${h([i.title, i.company].filter(Boolean).join(' · '))}</small></div>
       <a class="intro-close" href="${h(href(query, { open: '' }))}" aria-label="Close">${icon('close')}</a></header>
     <div class="intro-meta"><span>Introduced to <b>${h(i.client)}</b>${i.introduced_at ? ' on ' + h(formatDate(i.introduced_at, zone, { year: undefined })) : ''}</span>${pill(i.status)}</div>
-    <div class="intro-next"><span>Next follow-up</span><b>${i.due ? followUp(i, data.today, zone) : 'Not set'}${i.owner ? ' · ' + h(i.owner) : ''}</b></div>
+    <div class="intro-next"><span>Next follow-up</span><b>${i.due ? followUp(i, data.today, zone) : 'Not set'}${i.owner ? ' · ' + h(i.owner) : ''}</b>
+      ${btn(i.due ? 'Change' : 'Set', { action: 'intro-due', kind: 'quiet', data: `data-client="${h(i.client_id)}" data-key="${h(i.key)}" aria-label="${i.due ? 'Change' : 'Set'} follow-up date"` })}</div>
     ${i.next_action ? `<p class="intro-action">${icon('flag')}${h(i.next_action)}</p>` : ''}
     <h3>Updates</h3>
     ${i.events.length ? `<ol class="intro-timeline">${i.events.map((e, n) => `<li${n === 0 ? ' class="latest"' : ''}><b>${h(introKinds[e.kind] || e.kind)}</b>
@@ -210,7 +211,19 @@ const teamOptions = (client, selected = '') => (client?.team || []).map(u =>
 
 // "Add introduction": creates the person on the chosen client's Introduction map and logs the intro email as sent.
 export function introController({ api, render, showDialog, notify, getZone }) {
+  const connection = async (client, key) => {
+    const node = (await api('/api/clients/' + encodeURIComponent(client) + '/workspace')).connections.find(n => n.key === key);
+    if (!node) throw new Error('This introduction is no longer on the map. Refresh the page.');
+    return node;
+  };
   const actions = {
+    'intro-due': async b => {
+      const { client, key } = b.dataset, node = await connection(client, key);
+      showDialog('Follow-up date · ' + (node.contact_name || node.person || node.company), `<form class="stack" data-form="intro-due">
+        <input type="hidden" name="client" value="${h(client)}"><input type="hidden" name="key" value="${h(key)}"><input type="hidden" name="version" value="${h(node.version || 0)}">
+        ${field('Follow-up date', 'due', node.due || '', { type: 'date' })}<p class="quiet">Leave it empty to clear the date.</p>
+        ${btn('Save date', { type: 'submit', kind: 'primary' })}</form>`);
+    },
     'intro-add': async () => {
       const data = latest || await api('/api/introductions');
       if (!data.clients.length) throw new Error('Add a client first.');
@@ -227,6 +240,19 @@ export function introController({ api, render, showDialog, notify, getZone }) {
     },
   };
   const forms = {
+    // Saves through the same connection save as the map's "Follow-up date" field, so the map and this panel stay one record.
+    'intro-due': async (f, v) => {
+      const { client, key, version, due } = Object.fromEntries(v);
+      const node = await connection(client, key);
+      await api('/api/clients/' + encodeURIComponent(client) + '/connections', 'PUT', {
+        version: Number(version), key: node.key, company: node.company || '', person: node.person || '', contact_name: node.contact_name || node.person || '',
+        title: node.title || '', email: node.email || '', origin: node.origin || '', category: node.category, health: node.health, stage: node.stage,
+        owner_id: node.owner_id || '', next_action: node.next_action || '', notes: node.notes || '', due,
+      });
+      document.querySelector('#dialog').close();
+      await render();
+      notify(due ? 'Follow-up date saved.' : 'Follow-up date cleared.');
+    },
     'intro-add': async (f, v) => {
       await api('/api/introductions', 'POST', Object.fromEntries(v));
       document.querySelector('#dialog').close();

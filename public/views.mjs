@@ -398,11 +398,11 @@ export function inviteForm(emailReady) {
     <div>${btn('Invite person', { type: 'submit', kind: 'primary' })}</div>`);
 }
 
-// Audit log table: record + ID, module, action chip, who did it, and when. The eye button reveals the recorded details.
+// Audit log table: record + ID, module, action chip, who did it, and when. Clicking a row or the eye opens the side panel (public/audit-panel.mjs).
 const pretty = (text) => { const words = String(text).replaceAll('_', ' ').trim(); return words.charAt(0).toUpperCase() + words.slice(1); };
 const auditModuleIcon = { account: 'user', session: 'lock', client: 'building', intake: 'intake', card: 'board', engagement: 'stack', project: 'folder',
   introduction: 'network', connection: 'network', draft: 'draft', activity: 'mail', research: 'shortlist', suggestion: 'shortlist', workspace: 'settings', file: 'upload' };
-const auditTone = (verb) => /created|added|submitted|saved|invited|uploaded|connected/.test(verb) ? ['add', 'plus']
+const auditTone = (verb) => /created|added|submitted|saved|invited|uploaded|connected|restored/.test(verb) ? ['add', 'plus']
   : /deleted|removed|revoked|disabled|archived|failed/.test(verb) ? ['del', 'trash']
   : /signed_in|signed_out|viewed|exported|opened/.test(verb) ? ['view', 'arrow'] : ['edit', 'edit'];
 export function auditRows(rows, zone) {
@@ -411,14 +411,30 @@ export function auditRows(rows, zone) {
     const verb = rest.join('.') || module;
     const [tone, glyph] = auditTone(verb);
     const actor = row.actor === 'claude' ? 'Claude' : row.actor;
-    const hasDetails = Object.keys(row.details).length > 0;
-    return `<tr><td><span class="audit-name">${h(pretty(row.entity))}</span>${row.entity_id ? `<span class="audit-sub" title="${h(row.entity_id)}">${h(row.entity_id)}</span>` : ''}</td>
+    // The side panel reads this entry straight from the row, so Load more and Previous/Next need no extra requests.
+    const entry = { seq: row.seq, module: pretty(module), action: pretty(verb.replaceAll('.', ' ')), tone, glyph, entity: pretty(row.entity), entity_id: row.entity_id || '',
+      record_name: row.record_name || '', client_name: row.client_name || '', actor, actor_id: row.actor_id || '', at: row.at, details: row.details || {}, restorable: Boolean(row.restorable) };
+    return `<tr class="audit-row" data-audit="${h(JSON.stringify(entry))}"><td><span class="audit-name">${h(row.record_name || pretty(row.entity))}</span>${row.entity_id ? `<span class="audit-sub" title="${h(row.entity_id)}">${h(row.entity_id)}</span>` : ''}</td>
       <td><span class="audit-module">${icon(auditModuleIcon[module] || 'history')}${h(pretty(module))}</span></td>
-      <td><span class="audit-action ${tone}">${icon(glyph)}${h(pretty(verb.replaceAll('.', ' ')))}</span></td>
+      <td><span class="audit-action ${tone}">${icon(glyph)}${h(entry.action)}</span></td>
       <td><span class="audit-who"><span class="audit-avatar${actor === 'System' ? ' system' : ''}" aria-hidden="true">${h(initials(actor))}</span>${h(actor)}</span></td>
       <td>${h(formatDate(row.at, zone, { year: 'numeric' }))}<span class="audit-sub plain">at ${h(formatDate(row.at, zone, { month: undefined, day: undefined, hour: 'numeric', minute: '2-digit' }))}</span></td>
-      <td>${hasDetails ? `<details class="audit-details"><summary aria-label="View details">${icon('eye')}</summary><code class="multiline">${h(JSON.stringify(row.details, null, 2))}</code></details>` : ''}</td></tr>`;
+      <td><button type="button" class="audit-open" data-action="audit-open" aria-label="Open details">${icon('eye')}</button></td></tr>`;
   }).join('');
+}
+
+// Action filter you can type into: type "del" and the list narrows to Deleted. The hidden input carries the value the server filters on.
+function comboField(label, key, rows, selected, emptyLabel) {
+  const current = rows.find(row => row.id === selected);
+  const list = `audit-${key}-list`;
+  return `<div class="field combo" data-combo><span id="${list}-label">${h(label)}</span>
+    <span class="combo-control"><input type="text" role="combobox" aria-labelledby="${list}-label" aria-controls="${list}" aria-expanded="false" aria-autocomplete="list"
+      autocomplete="off" spellcheck="false" placeholder="${h(emptyLabel)}" value="${h(current?.name || '')}" data-combo-input>
+      <input type="hidden" name="${h(key)}" value="${h(current ? selected : '')}">
+      <button type="button" class="combo-toggle" tabindex="-1" aria-label="Show all ${h(label.toLowerCase())}s" data-combo-toggle>${icon('down')}</button></span>
+    <ul class="combo-list" id="${list}" role="listbox" aria-labelledby="${list}-label" hidden>
+      ${[{ id: '', name: emptyLabel }, ...rows].map(row => `<li role="option" id="${list}-${h(row.id || 'all')}" data-value="${h(row.id)}" aria-selected="${row.id === (current ? selected : '')}">${h(row.name)}${icon('check')}</li>`).join('')}
+      <li class="combo-empty" role="presentation" hidden>No matching actions</li></ul></div>`;
 }
 
 export function importPreview(result) {
@@ -498,7 +514,7 @@ export function adminPage(tab, data, context, query, zone, preview, workspaceSet
     content = `<form class="audit-filters" data-form="filter">${hidden('tab', 'audit')}${['sort', 'dir'].filter(k => query.get(k)).map(k => hidden(k, query.get(k))).join('')}
     ${field('Search', 'q', query.get('q'), { placeholder: 'Search by name or ID', max: 120, glyph: 'search' })}
     ${select('User', 'user_id', names(data.users), query.get('user_id'), 'All users')}${select('Module', 'module', modules, query.get('module'), 'All modules')}
-    ${select('Action', 'verb', verbs, query.get('verb'), 'All actions')}${field('From', 'from', query.get('from'), { type: 'date' })}${field('To', 'to', query.get('to'), { type: 'date' })}
+    ${comboField('Action', 'verb', verbs, query.get('verb'), 'All actions')}${field('From', 'from', query.get('from'), { type: 'date' })}${field('To', 'to', query.get('to'), { type: 'date' })}
     <div class="actions">${btn('Apply', { type: 'submit' })}${[...query.keys()].some(k => !['tab', 'sort', 'dir'].includes(k)) ? `<a class="button quiet" href="${h(auditClear(query))}">Clear</a>` : ''}${auditTools.toolButtons(query, data, { filters: false })}</div></form>${auditTools.sortMenu(query)}
     <section class="panel flush audit-panel">${data.items.length ? `<div class="audit-scroll"><table class="audit-table"><thead><tr><th scope="col">Name</th><th scope="col">Module</th><th scope="col">Action</th>
       <th scope="col">Done by</th><th scope="col">Date &amp; time</th><th scope="col"><span class="visually-hidden">Details</span></th></tr></thead><tbody id="audit-list">${auditRows(data.items, zone)}</tbody></table></div>`

@@ -7,6 +7,7 @@ import { workspaceLines } from './engagements.mjs';
 import { readFileSync } from 'node:fs';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { AppError, audit, clientScope, digest, requireAdmin, requireHuman } from './store.mjs';
+import { describeAudit, restoreFromAudit } from './audit-restore.mjs';
 import { auditPage, changeAccount, cleanExpired, createJobToken, finishSetup, inviteAccount, listAccounts, listJobTokens, rateLimit,
   requestPasswordReset, resetAccount, revokeJobToken, sessionUser, setupInfo, signIn, signOut } from './accounts.mjs';
 import { guides } from '../public/tutorial-content.mjs';
@@ -53,6 +54,8 @@ const assets = new Map(Object.entries({
   '/map-actions.mjs': ['map-actions.mjs','text/javascript; charset=utf-8'],
   '/client-actions.mjs': ['client-actions.mjs','text/javascript; charset=utf-8'],
   '/file-actions.mjs': ['file-actions.mjs','text/javascript; charset=utf-8'],
+  '/audit-panel.mjs': ['audit-panel.mjs','text/javascript; charset=utf-8'],
+  '/audit-panel.css': ['audit-panel.css','text/css; charset=utf-8'],
   '/email-brand.mjs': ['email-brand.mjs','text/javascript; charset=utf-8'],
   '/solution-ui.mjs': ['solution-ui.mjs', 'text/javascript; charset=utf-8'],
   '/solution-model.mjs': ['solution-model.mjs', 'text/javascript; charset=utf-8'],
@@ -270,14 +273,15 @@ export function createApp(store, config) {
   route('GET', '/api/admin/job-tokens', ({ actor }) => ({ items: listJobTokens(store, actor), ...connectionList(store,actor,config,true) }));
   route('POST', '/api/admin/job-tokens', ({ actor, data }) => createJobToken(store, actor, data));
   route('POST', `/api/admin/job-tokens/${ident}/revoke`, ({ actor, ids }) => revokeJobToken(store, actor, ids[0]));
-  route('GET', '/api/admin/audit', ({ actor, url }) => auditPage(store, actor, {
+  route('GET', '/api/admin/audit', ({ actor, url }) => describeAudit(store, auditPage(store, actor, {
     after: boundedInt(url.searchParams.get('after'), undefined, Number.MAX_SAFE_INTEGER),
     user_id: selectQuery(url, 'user_id', str(80)), action: selectQuery(url, 'action', str(100)),
     module: selectQuery(url, 'module', str(60)), verb: selectQuery(url, 'verb', str(60)), q: selectQuery(url, 'q', str(120)),
     from: selectQuery(url, 'from', str(10)), to: selectQuery(url, 'to', str(10)),
     sort: selectQuery(url, 'sort', choice('at', 'actor', 'module', 'verb')), dir: selectQuery(url, 'dir', choice('asc', 'desc')),
     offset: boundedInt(url.searchParams.get('offset'), 0, 1000000),
-  }, config.timeZone));
+  }, config.timeZone)));
+  route('POST', '/api/admin/audit/([0-9]{1,15})/restore', ({ actor, ids }) => restoreFromAudit(store, actor, Number(ids[0])));
   route('POST', '/api/admin/import/(preview|apply)', ({ actor, ids, data }) => importSeed(store, actor, data, ids[0] === 'preview'),
     { bodyLimit: 5 * 1024 * 1024 });
 
