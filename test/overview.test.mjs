@@ -86,3 +86,18 @@ test('introduction filters and sort use the page\'s own names and keep status ti
   assert.match(text(html), /Follow-up date: until Dec 31, 2026/);
   assert.ok(!html.includes('>Apply<'), 'no Apply button');
 });
+
+test('Due today has column labels and shows each row type as a tag', () => {
+  assert.match(text(dueSection), /Type Item Next step Owner/);
+  assert.match(dueSection, /class="ov-kind kind-deal">Deal</);
+  assert.match(dueSection, /class="ov-kind kind-introduction">Introduction</);
+  assert.match(dueSection, /class="ov-kind kind-milestone">Milestone</);
+});
+
+test('Notes & activity names the work status with the Update outcome wording', async () => {
+  const { clientFeed } = await import('../public/solution-ui.mjs');
+  const feed = { items: [{ kind: 'work', id: 'w1', engagement_id: 'e1', at: '2026-12-18T10:00:00Z', author: 'Taylor Reed', title: 'Initial Contact → Proposal Sent', detail: 'done' }] };
+  const out = clientFeed(feed, 'c1', 'UTC');
+  assert.match(out, /Status: Done/);
+  assert.doesNotMatch(text(out), / done Update outcome/);
+});

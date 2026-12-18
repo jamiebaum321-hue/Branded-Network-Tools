@@ -1,6 +1,6 @@
 import { projectController } from './project-views.mjs';
 import { btn, emptyState, field, formatDate, h, hero, hidden, icon, initials, link, outboundLink, select } from './ui.mjs';
-import { lines, stages } from './business-lines.mjs';
+import { lines, stages, statuses as workStatuses } from './business-lines.mjs';
 import { clientForm } from './views.mjs';
 import { overview, profileView, reportsView, workView } from './workspace.mjs';
 import { departments, groupInfo, groups, healthStates, introKinds, introOrigins, relationshipStages } from './solution-model.mjs';
@@ -79,9 +79,9 @@ export function clientFeed(feed,client,zone) {
       const title=item.kind==='submission'?'Intake submitted · Version '+item.version:item.title;
       const glyph={submission:'intake',note:'draft',work:'flag',activity:'history',milestone:'check',intake:'intake',introduction:'network'}[item.kind];
       return `<article class="feed-entry"><span class="feed-icon">${icon(glyph)}</span><div><small>${h(item.author)} · <time datetime="${h(item.at)}">${h(formatDate(item.at,zone))}</time></small>
-        <h3>${h(title)}</h3>${item.body?`<p class="multiline">${h(item.body)}</p>`:''}${item.detail?`<small>${h(item.detail)}</small>`:''}
+        <h3>${h(title)}</h3>${item.body?`<p class="multiline">${h(item.body)}</p>`:''}${item.detail&&item.kind!=='work'?`<small>${h(item.detail)}</small>`:''}
         ${item.kind==='submission'?link('/clients/'+client+'/submissions/'+item.id,item.version>1?'View submission and changes':'View submission','history'):''}
-        ${item.kind==='work'?action('Update outcome','ws-item',`data-id="${h(item.id)}" data-engagement="${h(item.engagement_id)}"`):''}</div></article>`;
+        ${item.kind==='work'?`<div class="feed-work">${item.detail?`<span class="feed-status status-${h(item.detail)}">Status: ${h(workStatuses[item.detail]||item.detail)}</span>`:''}${action('Update outcome','ws-item',`data-id="${h(item.id)}" data-engagement="${h(item.engagement_id)}"`)}</div>`:''}</div></article>`;
     }).join('')||emptyState('No notes or activity yet.')}</div>`;
 }
 

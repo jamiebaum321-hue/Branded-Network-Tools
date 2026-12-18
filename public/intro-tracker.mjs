@@ -133,7 +133,8 @@ function dueToday(items, today, library) {
   const when = i => i.due < today ? `<span class="ov-late">Overdue since ${h(shortDate(i.due))}</span>` : '';
   const next = soon.length ? `<p class="ov-next">Next: ${soon.map(i => `<b>${h(i.title)}</b> on ${h(shortDate(i.due))}`).join(', ')}</p>` : '';
   return `<section class="ov-section ov-due" aria-labelledby="ov-due-title"><div class="ov-head"><h2 id="ov-due-title">Due today <span class="ov-count">${now.length}</span></h2>${next}</div>
-    ${now.length ? `<ul>${now.map(i => `<li><span class="ov-kind">${i.kind}</span><span class="ov-what"><b>${h(i.title)}</b><small>${h(i.sub || '')}</small></span>
+    ${now.length ? `<div class="ov-due-head" aria-hidden="true"><span>Type</span><span>Item</span><span>Next step</span><span>Owner</span><span></span></div>
+      <ul>${now.map(i => `<li><span class="ov-kind kind-${i.kind.toLowerCase()}">${i.kind === 'Milestones' ? 'Milestone' : i.kind}</span><span class="ov-what"><b>${h(i.title)}</b><small>${h(i.sub || '')}</small></span>
       <span class="ov-todo">${h(i.todo || '')}${when(i)}</span><span class="ov-owner">${h(i.owner || 'Unassigned')}</span>${i.link}</li>`).join('')}</ul>`
       : '<p class="ov-clear">Nothing is due today.</p>'}</section>`;
 }
@@ -159,12 +160,12 @@ function glance(data, items, board, library) {
   // A deal sits in the Won column once it is signed, whatever its stage says, the same as on the Pipelines board.
   const column = d => d.signed_at ? 'signed' : d.stage;
   const stages = (board?.stages || []).filter(s => s.id !== 'dead').map(s => `<li><span>${h(s.name)}</span><b>${board.deals.filter(d => column(d) === s.id).length}</b></li>`).join('');
-  return `<section class="ov-section ov-glance" aria-label="At a glance">
+  return `<section class="ov-section ov-glance" aria-labelledby="ov-glance-title"><div class="ov-head"><h2 id="ov-glance-title">At a glance</h2></div><div class="ov-glance-grid">
     <div><h3>Introductions by status</h3><div class="ov-ring"><svg viewBox="0 0 100 100" aria-hidden="true">${ring}</svg>
       <span><b>${total - count('closed')}</b><small>open of ${total}</small></span></div></div>
     <div><h3>Due in the next two weeks</h3><div class="ov-bars" role="img" aria-label="${per.reduce((a, b) => a + b, 0)} items due in the next two weeks">${bars}</div></div>
     ${library ? `<div><h3>Project progress</h3>${progress}</div>` : ''}
-    ${board ? `<div><h3>Deals by stage</h3><ul class="ov-stages">${stages}</ul></div>` : ''}</section>`;
+    ${board ? `<div><h3>Deals by stage</h3><ul class="ov-stages">${stages}</ul></div>` : ''}</div></section>`;
 }
 
 export function introductionsPage(data, query, user, zone, { board = null, projects = null, library = null } = {}) {
