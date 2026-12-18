@@ -4,6 +4,7 @@ import { AppError, audit, canAccessClient, clientFor, clientScope, decode, diges
 import { email, int, list, object, str, validate } from './validation.mjs';
 import { emit } from './events.mjs';
 import { primaryEngagement } from './client-links.mjs';
+import { mapInputs, relationshipMap } from './solution-clients.mjs';
 import { provisionClient, insertDeal, workspaceAccounts, companyId, applyIntakeBilling } from './engagements.mjs';
 
 export const clientFields = { name: str(180), owner_id: str(80), member_ids: list(str(80), 500) };
@@ -17,7 +18,12 @@ export function listClients(store, actor, { q, limit = 50, offset = 0 } = {}) {
     (SELECT max(s.submitted_at) FROM submissions s WHERE s.client_id=c.id) AS latest_submission
     FROM clients c JOIN users u ON u.id=c.owner_id WHERE (${scope}) AND (CAST(? AS TEXT) IS NULL OR instr(lower(c.name),lower(?))>0)
     ORDER BY lower(c.name),c.id LIMIT ? OFFSET ?`, ...params, q ?? null, q ?? null, limit + 1, offset);
-  return { items: rows.slice(0, limit), next_offset: rows.length > limit ? offset + limit : null };
+  const items = rows.slice(0, limit);
+  // Active introductions = people on the client's Introduction map that aren't Closed,
+  // the same records the Introductions Summary and Overview count.
+  const maps = mapInputs(store, items.map((c) => c.id));
+  for (const c of items) c.active_introductions = relationshipMap(maps.get(c.id)).filter((n) => n.stage !== 'closed').length;
+  return { items, next_offset: rows.length > limit ? offset + limit : null };
 }
 
 function ensureActive(store, userId) {

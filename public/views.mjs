@@ -240,7 +240,7 @@ export function clientRows(rows, zone) {
       <div class="client-card-top"><span class="client-mark" aria-hidden="true">${h(initials(row.name))}</span>
         <div class="row-main"><strong>${h(row.name)}</strong><small>${icon('user')}<span>${h(row.owner_name)}</span></small></div>
         <span class="client-open">${icon('arrow')}</span></div>
-      <div class="client-facts"><span class="client-count">${icon('board')}${row.open_cards} active ${row.open_cards === 1 ? 'introduction' : 'introductions'}</span>
+      <div class="client-facts"><span class="client-count">${icon('board')}${row.active_introductions} active ${row.active_introductions === 1 ? 'introduction' : 'introductions'}</span>
         ${row.latest_submission ? badge(`Intake ${formatDate(row.latest_submission, zone)}`, 'green', 'check') : badge('No intake yet', 'neutral', 'draft')}</div></a>
       <button type="button" class="card-more" data-action="client-menu" aria-label="More options for ${h(row.name)}" title="Edit or delete">${icon('more')}</button></div>`;
   }).join('');

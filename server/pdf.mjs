@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { sections } from '../public/intake-fields.mjs';
 import { AppError } from './store.mjs';
+import { weekRange, weeklyTitle } from '../public/week-range.mjs';
 
 let active = 0;
 const renderer = fileURLToPath(new URL('./render_pdf.py', import.meta.url));
@@ -20,6 +21,7 @@ export function submissionPdf(submission, config) {
 export function weeklyReportFile(report, company, format, config) {
   return renderDocument({
     weekly: true, format, client: company, start_day: report.start_day, end_day: report.end_day, body: report.body,
+    title: weeklyTitle(company), period: weekRange(report.start_day, report.end_day),
   }, config);
 }
 
