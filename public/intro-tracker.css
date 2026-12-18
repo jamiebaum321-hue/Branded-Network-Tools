@@ -74,6 +74,9 @@ a.intro-row:hover { background: #f1f5f8; }
 .intro-meta { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; }
 .intro-next { display: flex; justify-content: space-between; gap: 10px; background: #f3f6f9; border-radius: 7px; padding: 12px 14px; font-size: 14px; }
 .intro-next span { color: var(--muted); }
+.intro-next { align-items: center; }
+.intro-next b { margin-left: auto; }
+.intro-next .button { min-height: 0; padding: 4px 10px; font-size: 13px; }
 .intro-action { display: flex; gap: 8px; margin: 0; font-size: 14px; }
 .intro-action .icon { width: 15px; height: 15px; color: var(--primary); flex: none; margin-top: 2px; }
 .intro-panel h3 { margin: 4px 0 -4px; font: 400 11px var(--mono, monospace); letter-spacing: .14em; text-transform: uppercase; color: #495c70; }

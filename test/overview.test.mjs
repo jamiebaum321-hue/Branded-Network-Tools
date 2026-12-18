@@ -86,3 +86,11 @@ test('introduction filters and sort use the page\'s own names and keep status ti
   assert.match(text(html), /Follow-up date: until Dec 31, 2026/);
   assert.ok(!html.includes('>Apply<'), 'no Apply button');
 });
+
+test('Side panel offers Set when no follow-up date exists and Change when one does', () => {
+  const page = (due) => introductionsPage({ ...data, intros: [intro('Pat Lee', 'notstarted', due)] }, new URLSearchParams({ open: 'c1~Pat Lee' }), { id: 'u1', name: 'Taylor Reed' }, 'UTC');
+  const next = html => text(html.slice(html.indexOf('class="intro-next"'), html.indexOf('Updates')));
+  assert.match(next(page('')), /Not set .*Set/);
+  assert.match(page(''), /data-action="intro-due" data-client="c1" data-key="Pat Lee"/);
+  assert.match(next(page('2026-12-20')), /Dec 20 .*Change/);
+});
