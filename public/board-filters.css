@@ -13,7 +13,11 @@
 .client-search.list-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 9px; max-width: none; }
 .client-search.list-toolbar .field { margin: 0; }
 .client-search.list-toolbar .field:first-child { flex: 1 1 260px; max-width: 420px; }
-.client-search.list-toolbar .board-tool { min-height: 42px; }
+/* One text size and height across each toolbar, the same as the Pipelines board (blueprint.css .compact-filter). */
+.client-search.list-toolbar input, .client-search.list-toolbar select, .client-search.list-toolbar .board-tool,
+.intro-filters input, .intro-filters select, .intro-filters .board-tool,
+.audit-filters input, .audit-filters select, .audit-filters .button { min-height: 40px; font-size: 13px; }
+.intro-filters .intro-search input { min-height: 38px; } /* the box around it adds 2px of border */
 
 /* Chips for filters in use */
 .filter-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -8px 0 16px; }
