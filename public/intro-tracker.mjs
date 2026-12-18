@@ -192,7 +192,9 @@ export function introductionsPage(data, query, user, zone, { board = null, proje
     ${tools.filterChips(query, data, '/introductions')}`;
   const head = `<div class="intro-line intro-line-head" aria-hidden="true"><div class="intro-row intro-head"><span>Person</span><span>Introduced to</span><span>Status</span><span>Last activity</span><span>Follow-up</span></div><span class="map-spacer"></span></div>`;
   const opened = data.intros.find(i => openKey(i) === query.get('open'));
-  const list = groups(shown, group).map(([name, items]) => `<section class="intro-group"><header>${icon(group === 'client' ? 'team' : 'building')}<b>${h(name)}</b>
+  // Each company (or client) is its own card, labelled so the group name is never mistaken for a person.
+  const list = groups(shown, group).map(([name, items]) => `<section class="intro-group"><header>${icon(group === 'client' ? 'team' : 'building')}
+    <span class="intro-group-kind">${group === 'client' ? 'Introduced to' : 'Company'}</span><b>${h(name)}</b>
     <small>${items.length} ${items.length === 1 ? 'intro' : 'intros'}</small></header>${head}
     ${items.map(i => row(i, data, query, zone, opened === i)).join('')}</section>`).join('');
   latest = data;

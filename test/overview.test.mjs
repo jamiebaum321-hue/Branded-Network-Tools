@@ -109,3 +109,9 @@ test('Notes & activity names the work status with the Update outcome wording', a
   assert.match(out, /Status: Done/);
   assert.doesNotMatch(text(out), / done Update outcome/);
 });
+
+test('Each introductions group is labelled as a company or as the client', () => {
+  assert.match(html, /<span class="intro-group-kind">Company<\/span><b>Late Lee Co<\/b>/);
+  const byClient = introductionsPage(data, new URLSearchParams('group=client'), { id: 'u1', name: 'Taylor Reed' }, 'UTC');
+  assert.match(byClient, /<span class="intro-group-kind">Introduced to<\/span><b>Northline<\/b>/);
+});
