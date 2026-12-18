@@ -192,10 +192,11 @@ export function introductionsPage(data, query, user, zone, { board = null, proje
     ${tools.filterChips(query, data, '/introductions')}`;
   const head = `<div class="intro-line intro-line-head" aria-hidden="true"><div class="intro-row intro-head"><span>Person</span><span>Introduced to</span><span>Status</span><span>Last activity</span><span>Follow-up</span></div><span class="map-spacer"></span></div>`;
   const opened = data.intros.find(i => openKey(i) === query.get('open'));
-  // Each company (or client) is its own card, labelled so the group name is never mistaken for a person.
-  const list = groups(shown, group).map(([name, items]) => `<section class="intro-group"><header>${icon(group === 'client' ? 'team' : 'building')}
-    <span class="intro-group-kind">${group === 'client' ? 'Introduced to' : 'Company'}</span><b>${h(name)}</b>
-    <small>${items.length} ${items.length === 1 ? 'intro' : 'intros'}</small></header>${head}
+  // Each company (or client) is its own card under one shared row of column labels. The group name sits in the Person column
+  // (same grid as the rows), with a tag saying whether it is the company or the client, so it never runs into Introduced to.
+  const list = groups(shown, group).map(([name, items]) => `<section class="intro-group"><header><div class="intro-group-cols"><span class="intro-group-who">
+    <span class="intro-group-kind">${group === 'client' ? 'Introduced to' : 'Company'}</span><b>${h(name)}</b></span></div>
+    <small>${items.length} ${items.length === 1 ? 'intro' : 'intros'}</small></header>
     ${items.map(i => row(i, data, query, zone, opened === i)).join('')}</section>`).join('');
   latest = data;
   const items = dueItems(data, board, projects);
@@ -203,7 +204,7 @@ export function introductionsPage(data, query, user, zone, { board = null, proje
     ${btn('Add introduction', { action: 'intro-add', kind: 'primary', glyph: 'plus' })}</header>
     <div class="ov-sheet">${dueToday(items, data.today, library)}
     <section class="ov-section ov-intros" aria-labelledby="ov-intros-title"><div class="ov-head"><h2 id="ov-intros-title">Introductions</h2></div>${tiles}${filters}
-    ${list || emptyState('No matching introductions.', data.intros.length ? 'Try another filter.' : 'Introductions appear here once a target on a client’s map moves past Identified.')}</section>
+    ${list ? `<div class="intro-colhead">${head}</div>${list}` : emptyState('No matching introductions.', data.intros.length ? 'Try another filter.' : 'Introductions appear here once a target on a client’s map moves past Identified.')}</section>
     ${glance(data, items, board, library)}</div></div>
     ${opened ? panel(opened, data, query, user, zone) : ''}${tools.filterDrawer(query, data)}${tools.sortMenu(query)}`;
 }
