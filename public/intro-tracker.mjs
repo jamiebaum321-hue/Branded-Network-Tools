@@ -1,6 +1,7 @@
 // Overview page (/introductions): what is due today, then the introductions tracker (status filters,
 // people grouped by company or client, a side panel with one person's timeline), then a small "at a glance" row.
 import { btn, emptyState, field, formatDate, h, icon, select } from './ui.mjs';
+import { mapButton } from './map-button.mjs';
 import { introKinds } from './solution-model.mjs';
 import { listTools } from './board-filters.mjs';
 
@@ -34,11 +35,11 @@ function lastActivity(i) {
 }
 
 function row(i, data, query, zone, open) {
-  return `<a class="intro-row ${tone(i.status)}${open ? ' selected' : ''}" href="${h(href(query, { open: openKey(i) }))}">
+  return `<div class="intro-line"><a class="intro-row ${tone(i.status)}${open ? ' selected' : ''}" href="${h(href(query, { open: openKey(i) }))}">
     <span class="intro-who"><b>${h(i.person || i.company)}</b>${i.title ? `<small>${h(i.title)}</small>` : ''}</span>
     <span class="intro-client">${h(i.client)}</span>${pill(i.status)}
     <span class="intro-last">${lastActivity(i)}</span>
-    <span class="intro-due">${followUp(i, data.today, zone)}<small>${h(i.owner || 'Unassigned')}</small></span></a>`;
+    <span class="intro-due">${followUp(i, data.today, zone)}<small>${h(i.owner || 'Unassigned')}</small></span></a>${mapButton(i.client_id, i.client)}</div>`;
 }
 
 const unique = (rows, id, name) => [...new Map(rows.filter(r => id(r)).map(r => [String(id(r)), name(r)]))]
@@ -187,7 +188,7 @@ export function introductionsPage(data, query, user, zone, { board = null, proje
     ${select('Group by', 'group', [{ id: 'company', name: 'Group by company' }, { id: 'client', name: 'Group by client' }], group)}
     ${select('Owner', 'owner', ownerChoices, query.get('owner') || '')}${tools.toolButtons(query, data)}</form>
     ${tools.filterChips(query, data, '/introductions')}`;
-  const head = `<div class="intro-row intro-head" aria-hidden="true"><span>Person</span><span>Introduced to</span><span>Status</span><span>Last activity</span><span>Follow-up</span></div>`;
+  const head = `<div class="intro-line intro-line-head" aria-hidden="true"><div class="intro-row intro-head"><span>Person</span><span>Introduced to</span><span>Status</span><span>Last activity</span><span>Follow-up</span></div><span class="map-spacer"></span></div>`;
   const opened = data.intros.find(i => openKey(i) === query.get('open'));
   const list = groups(shown, group).map(([name, items]) => `<section class="intro-group"><header>${icon(group === 'client' ? 'team' : 'building')}<b>${h(name)}</b>
     <small>${items.length} ${items.length === 1 ? 'intro' : 'intros'}</small></header>${head}

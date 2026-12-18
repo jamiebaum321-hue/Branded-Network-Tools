@@ -114,13 +114,13 @@ a.intro-row:hover { background: #f1f5f8; }
 .ov-next b { font-weight: 500; color: var(--ink); }
 .ov-due ul { list-style: none; margin: 0; padding: 0; }
 .ov-due ul { border-bottom: 1px solid #dfe6ec; }
-.ov-due li { display: grid; grid-template-columns: 110px minmax(180px, 1.2fr) minmax(160px, 1.5fr) 110px auto; gap: 16px; align-items: center; padding: 14px 0; border-top: 1px solid #edf1f4; font-size: 14px; }
+.ov-due li { display: grid; grid-template-columns: 110px minmax(180px, 1.2fr) minmax(160px, 1.5fr) 110px 120px; gap: 16px; align-items: center; padding: 14px 0; border-top: 1px solid #edf1f4; font-size: 14px; }
 .ov-due li:first-child { border-top-color: #dfe6ec; }
 .ov-kind, .ov-owner { font-size: 13px; color: var(--muted); }
 .ov-what b { display: block; font-weight: 500; font-size: 15px; }
 .ov-what small { color: var(--muted); font-size: 13px; }
 .ov-late { display: block; color: #9b2c24; font-size: 12.5px; }
-.ov-due .button { height: 32px; min-height: 32px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+.ov-due .button { height: 32px; min-height: 32px; padding: 0 12px; font-size: 13px; white-space: nowrap; justify-self: end; }
 .ov-clear { margin: 0; color: var(--muted); }
 .ov-intros { padding-bottom: 12px; }
 .ov-glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0; background: #fbfcfd; }
@@ -147,7 +147,7 @@ a.intro-row:hover { background: #f1f5f8; }
 .ov-stages li { display: flex; justify-content: space-between; padding: 5px 0; font-size: 13.5px; border-bottom: 1px solid #eef2f5; }
 .ov-stages li:last-child { border: 0; }
 .ov-stages b { font-weight: 500; }
-@media (max-width: 1100px) { .ov-due li { grid-template-columns: 100px 1fr auto; } .ov-todo { grid-column: 2 / -1; } .ov-owner { display: none; } }
+@media (max-width: 1100px) { .ov-due li { grid-template-columns: 100px 1fr 120px; } .ov-todo { grid-column: 2 / -1; } .ov-owner { display: none; } }
 @media (max-width: 760px) {
   .ov-section { padding: 22px 18px; }
   .ov-due li { grid-template-columns: 1fr auto; gap: 4px 12px; }

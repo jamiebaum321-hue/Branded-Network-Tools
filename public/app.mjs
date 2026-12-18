@@ -113,6 +113,19 @@ function suggestionQuery(query) {
   return result;
 }
 
+// Remember which page opened a client profile (directly or via a deal) so its back link can return there.
+const clientOf = path => /^\/clients\/([^/]+)/.exec(path)?.[1];
+const isDealPath = path => /^\/work\/(?:solutions|media|capital)\/[\w-]+$/.test(path);
+const sourcePage = () => /^\/(work\/solutions|introductions|projects)$/.test(location.pathname) ? location.pathname + location.search : null;
+function clientState(path) {
+  const id = clientOf(path);
+  if (!id) return null;
+  const from = clientOf(location.pathname) === id ? history.state?.clientFrom
+    : isDealPath(location.pathname) ? history.state?.clientFrom || history.state?.workBoard || '/work/solutions'
+    : sourcePage();
+  return from ? { clientFrom: from } : null;
+}
+
 function navigate(path, { replace = false } = {}) {
   const target = new URL(path, location.origin);
   if (target.origin !== location.origin) return;
@@ -120,9 +133,9 @@ function navigate(path, { replace = false } = {}) {
   if (!target.pathname.startsWith('/onboard/')) wizard = null;
   if (target.pathname !== '/admin' || target.searchParams.get('tab') !== 'import') { seed = null; imported = null; }
   const url = `${target.pathname}${target.search}${target.hash}`;
-  const isDeal=/^\/work\/(?:solutions|media|capital)\/[\w-]+$/.test(target.pathname);
+  const isDeal=isDealPath(target.pathname);
   const boardPath=target.pathname.substring(0,target.pathname.lastIndexOf('/'));
-  const state=isDeal?{workBoard:location.pathname===boardPath?location.pathname+location.search:history.state?.workBoard}:null;
+  const state=isDeal?{workBoard:location.pathname===boardPath?location.pathname+location.search:history.state?.workBoard,clientFrom:sourcePage()||history.state?.clientFrom}:clientState(target.pathname);
   if (replace) history.replaceState(state, '', url);
   else if (url !== `${location.pathname}${location.search}${location.hash}`) history.pushState(state, '', url);
   void render({ focus: true });
