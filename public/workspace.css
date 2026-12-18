@@ -584,3 +584,10 @@ details.audit-details > code { position: absolute; right: 0; top: 36px; z-index:
 .file-actions .field { margin: 0; }
 .file-actions .field > span { color: #6b7a8a; font-size: 12px; font-weight: 500; }
 .file-actions .button { width: auto; min-height: 44px; padding-inline: 18px; }
+
+/* Send weekly update dialog: the exact email text, scrollable, plus a note if this period was already sent. */
+.weekly-send-preview { border: 1px solid #e3e8ee; border-radius: 8px; background: #f7f9fb; }
+.weekly-send-preview small { display: block; padding: 8px 12px 0; color: #6b7a8a; font: 500 12px/1.4 Inter, sans-serif; }
+.weekly-send-preview pre { margin: 0; max-height: 260px; overflow: auto; padding: 6px 12px 12px; white-space: pre-wrap; overflow-wrap: anywhere; color: #253b4c; font: 13px/1.55 Inter, sans-serif; }
+.weekly-send-warn { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 8px; background: #fdf3e2; color: #9a6212; font-size: 13px; }
+.weekly-send-warn .icon { width: 16px; height: 16px; flex: none; }

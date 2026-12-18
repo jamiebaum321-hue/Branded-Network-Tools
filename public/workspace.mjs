@@ -346,7 +346,7 @@ export function reportsView(report,clientId) {
   const period=new URLSearchParams({start_day:report.start_day,end_day:report.end_day,revision:report.revision});
   const downloads=(base,suffix='')=>[['pdf','Export PDF'],['xlsx','Export workbook']].map(([fmt,label])=>
     `<a class="button" href="${h(base+fmt+suffix)}" download>${icon('download')}${label}</a>`).join('');
-  return `<section class="weekly-update"><header class="section-toolbar"><h2>Weekly update</h2><div class="actions">${downloads('/api/clients/'+encodeURIComponent(clientId)+'/weekly-update/','?'+period)}</div></header>
+  return `<section class="weekly-update"><header class="section-toolbar"><h2>Weekly update</h2><div class="actions">${downloads('/api/clients/'+encodeURIComponent(clientId)+'/weekly-update/','?'+period)}${report.send?btn('Send to client',{action:'sol-weekly-send',kind:'primary',glyph:'mail',data:`data-client="${h(clientId)}" data-start="${h(report.start_day)}" data-end="${h(report.end_day)}"`}):''}</div></header>
     <form class="report-period" data-form="filter">${hidden('tab','reports')}${field('Period starts','start_day',report.start_day,{type:'date',required:true})}
     ${field('Period ends','end_day',report.end_day,{type:'date',required:true})}${submit('Update preview')}</form>
     <details class="panel weekly-example"><summary>View a sample weekly update</summary><h3>Example · Harbor Kitchen</h3>
