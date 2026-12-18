@@ -151,15 +151,28 @@ function unavailable(line) {
   return hero(lines[line].name,'Under construction',{eyebrow:lines[line].name+' workspace',extra:'construction-panel'});
 }
 const listTypes={priority_targets:'ICP target list',partnerships:'Strategic partner list',team:'Key team list'};
+const purposeLabels={agreement:'SCA / agreement',collateral:'Collateral',asset:'Supporting asset',logo:'Logo',...listTypes};
+const fileTone=(name)=>{const ext=(String(name).split('.').pop()||'').toLowerCase();
+  return [ext.slice(0,4).toUpperCase()||'FILE', ext==='pdf'?'pdf':/^(xlsx?|csv|numbers)$/.test(ext)?'sheet':/^(png|jpe?g|gif|svg|webp|heic)$/.test(ext)?'image':'doc'];};
+// File rows: type tile, name, purpose tag and size, download icon. Purpose also sits in the small line for narrow boxes.
 function fileList(files, download = true) {
-  return files.length
-    ? `<ul class="ws-files">${files.map((f) => `<li>${download ? `<a href="/api/files/${h(f.id)}" target="_blank" rel="noopener">${h(f.name)}</a>` : h(f.name)} <small>${h(listTypes[f.purpose] || f.purpose)}${f.list_note?' · '+h(f.list_note):''}${f.size ? ' · ' + Math.ceil(f.size / 1024) + ' KB' : ''}</small></li>`).join('')}</ul>`
-    : '<p class="quiet">No files uploaded.</p>';
+  if (!files.length) return `<p class="file-empty">${icon('intake')}No files yet.</p>`;
+  return `<ul class="ws-files file-rows">${files.map((f) => {
+    const [ext,tone]=fileTone(f.name), purpose=purposeLabels[f.purpose] || f.purpose, url='/api/files/'+encodeURIComponent(f.id);
+    const meta=[f.list_note, f.size ? Math.ceil(f.size / 1024) + ' KB' : ''].filter(Boolean).map(h).join(' · ');
+    return `<li><span class="file-type ${tone}" aria-hidden="true">${h(ext)}</span><span class="file-meta">${download ? `<a href="${url}" target="_blank" rel="noopener">${h(f.name)}</a>` : `<strong>${h(f.name)}</strong>`}<small><span class="file-purpose-inline">${h(purpose)}${meta?' · ':''}</span>${meta}</small></span><span class="file-purpose">${h(purpose)}</span>${download ? `<a class="file-download" href="${url}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true" title="Download">${icon('download')}</a>` : ''}</li>`;
+  }).join('')}</ul>`;
 }
+const fileCount=(files)=>`<span class="file-count">${files.length} ${files.length===1?'file':'files'}</span>`;
+// One file box: header with count, then the list and the uploader side by side when there is room.
+const filesBox=(title, files, list, upload, note='', extra='')=>
+  `<section class="panel file-box ${extra}"><div class="file-head"><h2>${h(title)}</h2>${fileCount(files)}</div>${note}<div class="file-body"><div class="file-list-wrap">${list}</div>${upload}</div></section>`;
 function uploadForm(id, external = false, purpose = external ? 'asset' : 'agreement') {
   return form(
     external ? 'ws-intake-file' : 'ws-file',
-    `<div class="form-grid upload-grid">${
+    `<label class="file-drop">${icon('upload')}<b>Drop files here or <u>browse</u></b><small data-file-chosen>Any format · up to ${fileLimitMiB} MB each</small>
+      <input required multiple type="file" name="file" aria-label="Files, up to ${fileLimitMiB} MB each"></label>
+    <div class="file-actions">${
       select(
         'File purpose',
         'purpose',
@@ -173,15 +186,15 @@ function uploadForm(id, external = false, purpose = external ? 'asset' : 'agreem
                 logo: 'Logo', ...listTypes,
               }
         ),purpose
-      ) +
-        `<label class="field"><span>Files · up to 25 MiB each</span><input required multiple type="file" name="file"></label>`
-    }</div>` + submit('Upload file'),
+      )}${submit('Upload file')}</div>`,
     id
   );
 }
 export function intakeAssets(info, token) {
   if (info.submitted) return '';
-  return `<div class="form-page"><section class="panel stack"><h2>Logos and supporting files</h2><p class="quiet">Upload existing files in any format, including brand guidelines, decks, CRM exports and videos. Choose a target, partner or team list to add entries from a CSV or Excel workbook with column headers.</p><div id="intake-files">${fileList(info.files || [], false)}</div>${uploadForm(token, true)}</section></div>`;
+  const files = info.files || [];
+  return `<div class="form-page">${filesBox('Logos and supporting files', files, `<div id="intake-files">${fileList(files, false)}</div>`, uploadForm(token, true),
+    '<p class="quiet file-note">Upload existing files in any format, including brand guidelines, decks, CRM exports and videos. Choose a target, partner or team list to add entries from a CSV or Excel workbook with column headers.</p>')}</div>`;
 }
 // SCA tab card: filled fields show as label-above-value; empty ones fold into one "Not set yet" chip row.
 const factCard = (title, rows, extra = '') => {
@@ -239,7 +252,7 @@ export function overview(data, owners, user, zone) {
       )
     : '';
   return `<div class="sca-layout"><div class="sca-main">${summary}${engagement}${terms}${accounting}</div>
-    <div class="sca-side">${panel('Agreement and files', fileList(data.files) + uploadForm(e.id))}${team}</div></div>`;
+    <div class="sca-side">${filesBox('Agreement and files', data.files, fileList(data.files), uploadForm(e.id))}${team}</div></div>`;
 }
 export function workView(data, owners, zone, formOnly=false) {
   const e = data.deal;
@@ -320,14 +333,19 @@ export function profileView(data) {
   const files=[...new Map([...(submission?.files || []),...data.files].map(f=>[f.id,f])).values()];
   const latest=submission?link('/clients/'+e.client_id+'/submissions/'+submission.id,'View submission '+submission.version,'history'):'';
   return `<div class="intake-summary"><h2>Client intake</h2>${latest}</div>
-    <section class="panel intake-files"><div class="section-toolbar"><h3>Uploaded files</h3><small>${files.length} file${files.length===1?'':'s'}</small></div>${fileList(files)}
-    <details><summary>Add files</summary>${uploadForm(e.id,false,'asset')}</details></section>
+    ${filesBox('Uploaded files', files, fileList(files), uploadForm(e.id,false,'asset'), '', 'intake-files')}
     ${!submission?'':`<div class="intake-groups">${Object.entries(profileGroups).map(([name,keys])=>{
       const values=keys.filter(k=>submission.answers[k]!==undefined && submission.answers[k]!=='' && (!Array.isArray(submission.answers[k])||submission.answers[k].length));
       return `<section class="panel"><h3>${h(name)}</h3>${values.length?fields(values.map(k=>[fieldDefs[k]?.label||k,profileValue(k,submission.answers[k])])):'<p class="quiet">Not supplied.</p>'}</section>`;
     }).join('')}</div>`}`;
 }
 
+// "Dec 14 – Dec 20, 2026"; both years shown when the week crosses New Year.
+function weekRange(start,end) {
+  const day=(value,year)=>new Date(value+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',...(year?{year:'numeric'}:{}),timeZone:'UTC'});
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(start||'')||!/^\d{4}-\d{2}-\d{2}$/.test(end||'')) return `${start} to ${end}`;
+  return start.slice(0,4)===end.slice(0,4)?`${day(start)} – ${day(end,true)}`:`${day(start,true)} – ${day(end,true)}`;
+}
 export function reportsView(report,clientId) {
   const period=new URLSearchParams({start_day:report.start_day,end_day:report.end_day,revision:report.revision});
   const downloads=(base,suffix='')=>[['pdf','Export PDF'],['xlsx','Export workbook']].map(([fmt,label])=>
@@ -340,7 +358,7 @@ export function reportsView(report,clientId) {
       <h4>Social media activity</h4><p>Published the product demo on LinkedIn. The post received 1,240 impressions and 18 clicks.</p>
       <h4>Press activity</h4><p>The client appeared in the hospitality newsletter. The team also confirmed a conference panel for next month.</p>
       <h4>Next actions</h4><p>Follow up with two operators who have yet to reply, and send procurement the pilot one-pager.</p></details>
-    <article class="panel weekly-preview" aria-label="Weekly update preview"><h3>${h(report.client)} · Weekly update</h3><p class="weekly-range">${h(report.start_day)} to ${h(report.end_day)}</p>
+    <article class="panel weekly-preview" aria-label="Weekly update preview"><header class="weekly-head"><div><small>Weekly update</small><h3>${h(report.client)}</h3></div><p class="weekly-range">${icon('calendar')}<time datetime="${h(report.start_day)}">${h(weekRange(report.start_day,report.end_day))}</time></p></header>
     ${report.sections.filter(s=>s.items.length).map(s=>`<section><h4>${h(s.title)}<span class="weekly-count" aria-label="${s.items.length} item${s.items.length===1?'':'s'}">${s.items.length}</span></h4><ul>${s.items.map(item=>`<li class="multiline">${h(item)}</li>`).join('')}</ul></section>`).join('')}
     ${(empty=>empty.length?`<div class="weekly-empty"><b>Nothing this week</b>${empty.map(s=>`<span>${h(s.title)}</span>`).join('')}</div>`:'')(report.sections.filter(s=>!s.items.length))}</article>
     ${report.saved.length?`<details class="panel"><summary>Previously saved updates</summary>${report.saved.map(r=>`<details><summary>${h(r.start_day)} to ${h(r.end_day)} · Revision ${r.version}</summary><p class="multiline">${h(r.body)}</p><div class="actions">${downloads('/api/engagements/'+encodeURIComponent(r.engagement_id)+'/reports/'+encodeURIComponent(r.id)+'/','?version='+r.version)}</div></details>`).join('')}</details>`:''}</section>`;
@@ -490,6 +508,13 @@ export function workspaceController({
 }) {
   document.addEventListener('change',event=>{
     const control=event.target;
+    // Show which files were picked inside the drop zone.
+    if(control.matches('.file-drop input[type=file]')) {
+      const note=control.closest('.file-drop').querySelector('[data-file-chosen]'), names=[...control.files].map(f=>f.name);
+      note.textContent=names.length?names.join(', '):'Any format · up to '+fileLimitMiB+' MB each';
+      control.closest('.file-drop').classList.toggle('has-files',names.length>0);
+      return;
+    }
     if(!control.matches('[data-form="ws-stage"] [name="stage"]')) return;
     for(const group of control.form.querySelectorAll('[data-stage-terms]')) group.hidden=group.dataset.stageTerms!==control.value;
   });
@@ -523,7 +548,7 @@ async function uploadFiles(f,values,external) {
         if(external) {
           const list=onIntakeUpload(key,result);
           const container=document.getElementById('intake-files');
-          if(container && list) container.innerHTML=fileList(list,false);
+          if(container && list) { container.innerHTML=fileList(list,false); container.closest('.file-box')?.querySelector('.file-count')?.replaceWith(document.createRange().createContextualFragment(fileCount(list))); }
         }
       } catch(error) {
         const remaining=new DataTransfer();
