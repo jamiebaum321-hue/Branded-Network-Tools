@@ -1,0 +1,27 @@
+/* "Open map" button (public/map-button.mjs): Overview rows and Client Portal cards. */
+.map-button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--line, #dfe6ec); border-radius: 6px; background: #fff; color: var(--primary); font-size: 12.5px; font-weight: 500; white-space: nowrap; text-decoration: none; }
+.map-button .icon { width: 16px; height: 16px; margin: 0; }
+.map-button:is(:hover, :focus-visible) { background: var(--blue-bg, #eef4fa); border-color: #8babc6; }
+
+/* Overview: the row link and the button sit side by side, so the row keeps its own click target. */
+.intro-line { display: grid; grid-template-columns: minmax(0, 1fr) 112px; align-items: center; border-top: 1px solid #edf1f4; }
+.intro-line > .intro-row { border-top: 0; }
+.intro-line > .map-button { justify-self: end; margin-right: 24px; }
+.intro-line-head { border-top: 1px solid #dfe6ec; border-bottom: 1px solid #dfe6ec; }
+.intro-line-head > .intro-head { border: 0; }
+.intro-group > header + .intro-line, .intro-line-head + .intro-line { border-top: 0; }
+.intro-group:not(:first-of-type) .intro-line-head { display: none; }
+.intro-line:has(> .intro-row.selected) { background: var(--blue-bg); }
+
+/* Client Portal: sits left of the ••• button in the card's bottom-right corner. */
+.client-wrap .map-button { position: absolute; right: 50px; bottom: 11px; }
+.client-wrap .client-facts { padding-right: 150px; }
+
+@media (max-width: 760px) {
+  .intro-line { grid-template-columns: minmax(0, 1fr) auto; }
+  .intro-line > .map-button { margin-right: 14px; }
+  .intro-line-head { display: none; }
+  .map-button span { display: none; }
+  .map-button { width: 32px; padding: 0; justify-content: center; }
+  .client-wrap .client-facts { padding-right: 84px; }
+}

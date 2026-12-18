@@ -1,4 +1,5 @@
 import { sections } from './intake-fields.mjs';
+import { mapButton } from './map-button.mjs';
 import { badge, brand, btn, emptyState, field, formatDate, h, heading, hidden, icon, initials, link, orbitArt,
   localInput, outboundLink, pathId, pipelineTabs, select, stageBadge, stageDuration, stageOptions, stages, timeLabel } from './ui.mjs';
 
@@ -242,7 +243,7 @@ export function clientRows(rows, zone) {
         <span class="client-open">${icon('arrow')}</span></div>
       <div class="client-facts"><span class="client-count">${icon('board')}${row.active_introductions} active ${row.active_introductions === 1 ? 'introduction' : 'introductions'}</span>
         ${row.latest_submission ? badge(`Intake ${formatDate(row.latest_submission, zone)}`, 'green', 'check') : badge('No intake yet', 'neutral', 'draft')}</div></a>
-      <button type="button" class="card-more" data-action="client-menu" aria-label="More options for ${h(row.name)}" title="Edit or delete">${icon('more')}</button></div>`;
+      <button type="button" class="card-more" data-action="client-menu" aria-label="More options for ${h(row.name)}" title="Edit or delete">${icon('more')}</button>${mapButton(row.id, row.name)}</div>`;
   }).join('');
 }
 
