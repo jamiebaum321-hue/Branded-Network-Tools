@@ -422,7 +422,7 @@ function editForm(e, users, user, context={}) {
           field('Engagement name', 'title', e.title || '', { required: Boolean(e.id), max: 240 }) +
           (user.role === 'admin' ? select(!e.id&&!context.client?'Client owner':'Engagement owner', 'owner_id', users, e.owner_id || context.client?.owner_id || user.id) : '') +
           (!e.id && context.stages?select('Pipeline stage','stage',context.stages.filter(c=>!['signed','dead'].includes(c.id)),'outreach'):'')+
-          ['contact', 'contact_email', 'pipeline_note', 'next_action', 'due', ...(e.line==='solutions'?['direction']:[]), 'source', 'source_url']
+          ['contact', 'contact_email', 'next_action', 'due', ...(e.line==='solutions'?['direction']:[]), 'source', 'source_url', 'pipeline_note']
             .map((k) => formField(k, d))
             .join('')
       ) +
