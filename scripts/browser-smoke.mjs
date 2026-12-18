@@ -90,6 +90,16 @@ try {
   await page.reload(); await page.locator('[data-ws-stage="first_engagement"].is-folded').waitFor();
   await engagementColumn.getByRole('button',{name:'Expand Engagement'}).click();
   await page.locator('[data-ws-stage="first_engagement"]:not(.is-folded) .deal-card').first().waitFor();
+  await page.getByLabel('Select Cinder Hospitality').check();
+  const bulkBar=page.getByRole('region',{name:'Selected engagements'});
+  assert.equal(await bulkBar.locator('[data-bulk-count]').textContent(),'1 selected');
+  await bulkBar.getByRole('button',{name:'Edit'}).click();
+  const bulk=page.locator('#bulk-edit');
+  await bulk.locator('summary',{hasText:'Follow-up date'}).click();
+  await bulk.getByLabel('Follow-up date',{exact:true}).fill('2031-01-08');
+  await button(bulk,'Apply changes').click();
+  await page.locator('.deal-card').filter({hasText:'Cinder Hospitality'}).locator('time[datetime="2031-01-08"]').waitFor();
+  assert(await bulkBar.isHidden());
   await page.getByRole('switch',{name:'Compact cards'}).click(); await page.locator('.compact-cards').waitFor();
   assert(!await page.locator('.card-top').first().isVisible());
   assert(await page.locator('.deal-card').evaluateAll(cards=>cards.every(card=>card.getBoundingClientRect().height<=75)));

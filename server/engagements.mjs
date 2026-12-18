@@ -196,7 +196,8 @@ export function deals(s, a, line, config) {
     (SELECT max(submitted_at) FROM submissions WHERE client_id=e.client_id) intake_received,
     (SELECT max(end_day) FROM report_versions WHERE engagement_id=e.id AND status='sent') last_report,
     (SELECT status FROM dispatches WHERE engagement_id=e.id AND kind IN ('agreement_signed','billing_completed') ORDER BY created_at DESC LIMIT 1) billing_status,
-    (SELECT count(*) FROM attachments f WHERE f.engagement_id=e.id OR (f.client_id=e.client_id AND f.submission_id IS NOT NULL)) file_count
+    (SELECT count(*) FROM attachments f WHERE f.engagement_id=e.id OR (f.client_id=e.client_id AND f.submission_id IS NOT NULL)) file_count,
+    (SELECT owner_id FROM clients WHERE id=e.client_id) client_owner_id
     ${from} WHERE e.line=? AND (${filter}) ORDER BY e.updated_at DESC,e.id`,
       line,
       ...args
