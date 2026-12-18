@@ -1,10 +1,9 @@
 // Client Portal files: ⋯ (or right-click) menu with Rename and Delete, and Recently deleted with Restore.
-// Delete only hides a file. Agreement and submitted intake files ask for the file name to be typed first.
+// Delete only hides a file. Agreement and submitted intake files ask for DELETE to be typed first.
 import { btn, field, formatDate, h, pathId } from './ui.mjs';
 import { closeMenu, openMenu } from './map-actions.mjs';
 
 const form = (name, id, body) => `<form class="stack" data-form="${name}" data-id="${h(id)}">${body}</form>`;
-const purposeNames = { agreement: 'agreement', logo: 'logo', collateral: 'collateral file', asset: 'supporting file' };
 
 export function fileActions({ api, render, showDialog, notify, getZone }) {
   const close = () => document.querySelector('#dialog').close();
@@ -49,7 +48,6 @@ export function fileActions({ api, render, showDialog, notify, getZone }) {
     'file-delete': async button => {
       closeMenu();
       const f = await api('/api/files/' + pathId(button.dataset.id) + '/usage');
-      const kind = f.intake ? 'intake file' : purposeNames[f.purpose] || 'file';
       const why = f.purpose === 'agreement'
         ? '<p>This is the signed agreement on file. Accounting emails attach it, and the deal needs one to count as signed. If it is the wrong file, upload the right one too.</p>'
         : f.intake ? '<p>The client sent this with their intake form, so it is part of their submission history.</p>' : '';
@@ -62,7 +60,7 @@ export function fileActions({ api, render, showDialog, notify, getZone }) {
       showDialog('Delete file', form('file-delete', f.id, `<input type="hidden" name="name" value="${h(f.name)}">`
         + `<div class="delete-warning"><strong>Delete ${h(f.name)}?</strong>${why}${queued}
           <p>You can restore it from Recently deleted under the file list.</p></div>`
-        + (f.protected ? field(`Type the ${kind} name to confirm`, 'confirm', '', { required: true, max: 180, autocomplete: 'off', placeholder: f.name }) : '')
+        + (f.protected ? field('Type DELETE to confirm', 'confirm', '', { required: true, max: 10, autocomplete: 'off', placeholder: 'DELETE' }) : '')
         + `<div class="actions">${btn('Delete file', { kind: 'danger', type: 'submit' })}${btn('Cancel', { action: 'close-dialog' })}</div>`), { glyph: 'trash' });
     },
     'file-restore': async button => {
@@ -78,7 +76,7 @@ export function fileActions({ api, render, showDialog, notify, getZone }) {
     },
     async 'file-delete'(f, values) {
       const confirm = values.has('confirm') ? String(values.get('confirm')).trim() : undefined;
-      if (confirm !== undefined && confirm !== values.get('name')) throw new Error('Type the file name exactly as shown to delete it.');
+      if (confirm !== undefined && confirm !== 'DELETE') throw new Error('Type DELETE in capital letters to confirm.');
       await api('/api/files/' + pathId(f.dataset.id), 'DELETE', confirm === undefined ? {} : { confirm });
       close(); await render();
       notify(values.get('name') + ' deleted. Restore it from Recently deleted.');

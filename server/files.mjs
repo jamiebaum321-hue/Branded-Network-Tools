@@ -177,7 +177,7 @@ export function billingDownload(s, config, key, url) {
 }
 
 // Rename, delete and restore. Delete only hides a file (deleted_at), so it can be restored from Recently deleted.
-// Agreement and submitted intake files need the file name typed to delete, because accounting emails and intake
+// Agreement and submitted intake files need DELETE typed to delete, like Delete client, because accounting emails and intake
 // history use them.
 function fileFor(s, a, key, deleted = false) {
   const f = s.get(`SELECT id,name,purpose,engagement_id,client_id,submission_id FROM attachments
@@ -220,11 +220,11 @@ export function renameFile(s, a, key, input) {
 }
 export function deleteFile(s, a, key, input = {}) {
   requireHuman(a);
-  const { confirm = '' } = validate(object({ confirm: str(180, 0) }, []), input || {});
+  const { confirm = '' } = validate(object({ confirm: str(10, 0) }, []), input || {});
   return s.tx(() => {
     const f = fileFor(s, a, key);
-    if ((f.purpose === 'agreement' || f.submission_id) && confirm.trim() !== f.name)
-      throw new AppError(400, 'Type the file name exactly to delete it.');
+    if ((f.purpose === 'agreement' || f.submission_id) && confirm.trim() !== 'DELETE')
+      throw new AppError(400, 'Type DELETE to confirm.');
     if (blocksDelete(s, f))
       throw new AppError(409, 'An accounting email for this deal is waiting to send with this agreement. Upload the right agreement first, then delete this one.');
     const queued = queuedAccounting(s, f);

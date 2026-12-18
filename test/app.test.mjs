@@ -1703,7 +1703,7 @@ test('admins get a failed-email count for the banner and members do not', async 
   assert.equal((await f.as(member.cookie)('/api/alerts')).mail_problems,undefined);
 });
 
-test('files can be renamed, soft-deleted and restored; agreement and intake files need the typed name', async t=>{
+test('files can be renamed, soft-deleted and restored; agreement and intake files need DELETE typed', async t=>{
   const f=await fixture(t);f.config.mail={sender:'staff@example.test'};
   const deal=await f.admin('/api/workspaces/solutions/engagements',{company:'Wrong File Co',details:{monthly:100000}});
   const path='/api/engagements/'+deal.id;
@@ -1732,13 +1732,13 @@ test('files can be renamed, soft-deleted and restored; agreement and intake file
   // While an accounting email waits, the only agreement on the deal cannot be deleted, even with the right name.
   let usage=await f.admin('/api/files/'+agreement.id+'/usage');
   assert.equal(usage.protected,true);assert.equal(usage.queued_accounting,1);assert.equal(usage.blocked,true);
-  await f.admin('/api/files/'+agreement.id,{confirm:'signed.pdf'},'DELETE',409);
-  // Once the right agreement is uploaded, the wrong one can go, with its exact name.
+  await f.admin('/api/files/'+agreement.id,{confirm:'DELETE'},'DELETE',409);
+  // Once the right agreement is uploaded, the wrong one can go, with DELETE typed.
   const right=await f.admin(path+'/files',{name:'signed-final.pdf',purpose:'agreement',data:Buffer.from('%PDF-1.7\nright one').toString('base64')});
   usage=await f.admin('/api/files/'+agreement.id+'/usage');assert.equal(usage.blocked,false);
   await f.admin('/api/files/'+agreement.id,{},'DELETE',400);
-  await f.admin('/api/files/'+agreement.id,{confirm:'signed'},'DELETE',400);
-  await f.admin('/api/files/'+agreement.id,{confirm:'signed.pdf'},'DELETE');
+  await f.admin('/api/files/'+agreement.id,{confirm:'delete'},'DELETE',400);
+  await f.admin('/api/files/'+agreement.id,{confirm:'DELETE'},'DELETE');
   assert.equal((await f.request(accountingFileUrl(f.config,agreement.id))).status,404);
   assert.equal((await f.admin('/api/files/'+right.id+'/usage')).blocked,true);
   // The waiting accounting email then goes out with only the right agreement.
@@ -1753,7 +1753,7 @@ test('files can be renamed, soft-deleted and restored; agreement and intake file
   await f.check(onboard+'/submit',{method:'POST',body:{company:'Wrong File Co',contact_name:'Ana',contact_email:'ana@example.test',icp:'Hotels',priorities:'Intros',kpis:'Meetings',billing_email:'ap@example.test'}});
   assert.equal((await f.admin('/api/files/'+intake.id+'/usage')).intake,true);
   await f.admin('/api/files/'+intake.id,{},'DELETE',400);
-  await f.admin('/api/files/'+intake.id,{confirm:'logo.png'},'DELETE');
+  await f.admin('/api/files/'+intake.id,{confirm:'DELETE'},'DELETE');
   assert(!(await f.admin(path)).latest.files.some(x=>x.id===intake.id));
 
   // Someone without access to the client cannot see, rename or delete its files.
