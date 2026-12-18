@@ -9,6 +9,7 @@ import { mapActions } from './map-actions.mjs';
 import { clientActions } from './client-actions.mjs';
 import { fileActions } from './file-actions.mjs';
 import { auditPanel } from './audit-panel.mjs';
+import { outsideClose } from './outside-close.mjs';
 import { btn, emptyState, h, heading, icon, link, pathId, shell, stages } from './ui.mjs';
 import { brandedEmail, brandedText } from './email-brand.mjs';
 import { activityItems, adminPage, claudePanel, consentPage, alertRows, auditRows, boardCard, cardPage, clientForm,
@@ -803,6 +804,7 @@ const auditDrawer=auditPanel({api,render,notify,clipboard,getZone:()=>zone,
 const intros=introController({api,render,showDialog,notify,getZone:()=>zone});
 Object.assign(forms,workspace.forms,solutions.forms,map.forms,clientMenu.forms,fileMenu.forms,intros.forms);
 Object.assign(actions,workspace.actions,solutions.actions,map.actions,clientMenu.actions,fileMenu.actions,intros.actions,auditDrawer.actions);
+outsideClose();
 window.addEventListener('popstate', () => { if (dialog.open) dialog.close(); void render({ focus: true }); });
 document.addEventListener('visibilitychange', refreshAlertDot);
 setInterval(refreshAlertDot, 60000);

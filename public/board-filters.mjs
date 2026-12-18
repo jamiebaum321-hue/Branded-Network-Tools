@@ -312,10 +312,7 @@ export function boardFilterController({ navigate }) {
       go(query);
     }
   });
-  // Clicking the shaded area beside the drawer closes it.
-  document.addEventListener('click', (event) => {
-    if (event.target.matches?.('dialog.filter-drawer')) event.target.close();
-  });
+  // Clicking the shaded area beside the drawer closes it: handled for every popup in outside-close.mjs.
   // Place the sort menu under its button (popovers otherwise open in the middle of the screen).
   document.addEventListener(
     'toggle',

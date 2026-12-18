@@ -45,3 +45,7 @@ input[type=file]::file-selector-button {
   scroll-padding-top: 16px; scroll-padding-bottom: 16px;
   scrollbar-width: thin; scrollbar-color: #c3cfda transparent;
 }
+
+/* Shown when someone clicks outside a popup that has unsaved typing (public/outside-close.mjs). */
+dialog .unsaved-note { margin: 0; padding: 9px 28px; background: #fff6e5; border-bottom: 1px solid #f1dcae; color: #6f4b00; font-size: 13px; }
+dialog .unsaved-note[hidden] { display: none; }
