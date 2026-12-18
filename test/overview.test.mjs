@@ -115,3 +115,9 @@ test('Each introductions group is labelled as a company or as the client', () =>
   const byClient = introductionsPage(data, new URLSearchParams('group=client'), { id: 'u1', name: 'Taylor Reed' }, 'UTC');
   assert.match(byClient, /<span class="intro-group-kind">Introduced to<\/span><b>Northline<\/b>/);
 });
+
+test('Introductions show the column labels once, above all the company cards', () => {
+  const intros = html.slice(html.indexOf('ov-intros'));
+  assert.equal(intros.match(/intro-line-head/g).length, 1);
+  assert.ok(intros.indexOf('intro-colhead') < intros.indexOf('intro-group'));
+});
