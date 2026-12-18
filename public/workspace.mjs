@@ -432,7 +432,7 @@ export function operations(data) {
 
       ])
     )}
-    ${panel('Email delivery', dispatches || emptyState('No messages queued.'))}</div>`;
+    <div id="email-delivery">${panel('Email delivery', dispatches || emptyState('No messages queued.'))}</div></div>`;
 }
 function editForm(e, users, user, context={}) {
   const key = e.id ? 'ws-save' : 'ws-create',

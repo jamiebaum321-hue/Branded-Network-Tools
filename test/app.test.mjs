@@ -1632,3 +1632,18 @@ test('Claude personal keys and scoped jobs respect current permissions, note pag
   await f.admin('/api/admin/accounts/'+user_id,{enabled:true},'PATCH');
   await f.rpc(token,'ping',{},401);
 });
+
+test('admins get a failed-email count for the banner and members do not', async t=>{
+  const f=await fixture(t);
+  const {setup}=await f.admin('/api/admin/accounts',{name:'Robin',email:'robin@example.test',role:'member',workspaces:['solutions']});
+  const member=await f.activate(setup.path);
+  assert.equal((await f.admin('/api/alerts')).mail_problems,0);
+  const sent={id:'mail-1'};
+  f.store.run("INSERT INTO dispatches(id,dedupe_key,kind,recipient,subject,body,created_at) VALUES(?,?,?,?,?,?,?)",sent.id,'test:mail-1','team_invite','robin@example.test','Invite','Hello',new Date().toISOString());
+  assert.equal((await f.admin('/api/alerts')).mail_problems,0);
+  f.store.run("UPDATE dispatches SET status='failed' WHERE id=?",sent.id);
+  assert.equal((await f.admin('/api/alerts')).mail_problems,1);
+  f.store.run("UPDATE dispatches SET status='check_delivery' WHERE id=?",sent.id);
+  assert.equal((await f.admin('/api/alerts')).mail_problems,1);
+  assert.equal((await f.as(member.cookie)('/api/alerts')).mail_problems,undefined);
+});
