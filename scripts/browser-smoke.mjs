@@ -433,7 +433,7 @@ assert.equal(await page.locator('.deal-column:visible').count(),5);
   const x=Math.floor(cardBox.x+cardBox.width/2),y=Math.floor(cardBox.y+cardBox.height/2);
   await touchSession.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
   await touchPage.locator('.deal-card.is-lifted').waitFor();
-  assert.equal(await source.evaluate(el=>getComputedStyle(el).animationName),'stage-flow');
+  assert.equal(await source.evaluate(el=>getComputedStyle(el).animationName),'rainbow-ring');
   await touchSession.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:Math.floor(Math.min(374,stageBox.x+20)),y}]});
   await target.locator('xpath=self::*[contains(@class,"drop-ready")]').waitFor();
   await touchSession.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
