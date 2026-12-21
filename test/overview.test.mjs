@@ -30,34 +30,36 @@ const text = s => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
 test('Due today lists late and today items only, and skips closed intros and won, lost or client-only deals', () => {
   for (const name of ['Late Lee', 'Today Tia', 'Open Deal', 'Northline']) assert.match(dueSection, new RegExp(name));
-  for (const name of ['Closed Cal', 'Soon Sam', 'Far Fay', 'Lost Deal', 'Won Deal', 'Signed Mid Stage', 'Client Only']) assert.doesNotMatch(dueSection.slice(dueSection.indexOf('<ul>')), new RegExp(name));
+  for (const name of ['Closed Cal', 'Soon Sam', 'Far Fay', 'Lost Deal', 'Won Deal', 'Signed Mid Stage', 'Client Only']) assert.doesNotMatch(dueSection.slice(dueSection.indexOf('<ul>'), dueSection.indexOf('ov-soon')), new RegExp(name));
   assert.match(dueSection, /class="ov-count">4</);
   assert.match(text(dueSection), /Overdue since Dec 10/);
 });
 
-test('Next line names items due in the next two weeks only', () => {
-  const next = text(dueSection.slice(dueSection.indexOf('ov-next'), dueSection.indexOf('</p>')));
-  assert.match(next, /Soon Sam on Dec 20/);
-  assert.match(next, /Northline on Dec 21/);
+test('Coming up names items due in the next two weeks only, beside Due today', () => {
+  const next = text(dueSection.slice(dueSection.indexOf('class="ov-next"'), dueSection.indexOf('</aside>')));
+  assert.match(next, /Dec 20 Soon Sam/);
+  assert.match(next, /Dec 21 Northline/);
   assert.doesNotMatch(next, /Far Fay/);
+  assert.match(dueSection, /aria-label="6 items due in the next two weeks"/);
 });
 
-test('At a glance counts match the data', () => {
+test('Introductions title shows the open count; Projects and pipeline counts match the data', () => {
+  assert.match(text(html.slice(html.indexOf('ov-intros'), html.indexOf('ov-toolbar'))), /4 open of 5/);
   const glance = text(html.slice(html.indexOf('ov-glance')));
-  assert.match(glance, /4 open of 5/);
+  assert.match(glance, /Projects and pipeline/);
+  assert.doesNotMatch(glance, /Introductions by status|Due in the next two weeks/);
   assert.match(glance, /Onboarding 3 of 12/);
   // Signed deals count as Won whatever their stage, like the Pipelines board; Lost and client-only deals are not listed.
   assert.match(glance, /Initial Contact 1/);
   assert.match(glance, /Engagement 0/);
   assert.match(glance, /Signed \/ Won 2/);
   assert.doesNotMatch(glance, /Lost/);
-  assert.match(html, /aria-label="6 items due in the next two weeks"/);
 });
 
 test('Without deal or project access the introductions still render', () => {
   const only = introductionsPage(data, new URLSearchParams(), { id: 'u1', name: 'Taylor Reed' }, 'UTC');
   assert.match(only, /Late Lee/);
-  assert.doesNotMatch(only, /Deals by stage|Project progress/);
+  assert.doesNotMatch(only, /Deals by stage|Project progress|Projects and pipeline/);
 });
 
 test('Due today adds one row for milestones that look done and links to the board', () => {
@@ -120,4 +122,9 @@ test('Introductions show the column labels once, above all the company cards', (
   const intros = html.slice(html.indexOf('ov-intros'));
   assert.equal(intros.match(/intro-line-head/g).length, 1);
   assert.ok(intros.indexOf('intro-colhead') < intros.indexOf('intro-group'));
+});
+
+test('A missing follow-up date reads No date', () => {
+  const page = introductionsPage({ ...data, intros: [intro('Pat Lee', 'notstarted', '')] }, new URLSearchParams(), { id: 'u1', name: 'Taylor Reed' }, 'UTC');
+  assert.match(page, /<span class="muted no-date">No date<\/span>/);
 });
