@@ -1,0 +1,17 @@
+/* Project management boards: each milestone card is coloured by its status, never by its stage,
+   because stages are added and renamed by users. Not started grey, In progress blue, Waiting amber, Done green. */
+.step-cell { --tone: #465765; --tone-bg: #f3f5f7; --tone-line: #e3e8ed;
+  width: 100%; max-width: 13rem; min-height: 52px; gap: 4px; padding: 8px 10px; text-align: left;
+  background: var(--tone-bg); border: 1px solid var(--tone-line); border-radius: 10px; color: var(--ink); }
+.step-cell.state-working { --tone: #204e80; --tone-bg: #e6f0fb; --tone-line: #c4daf2; }
+.step-cell.state-waiting { --tone: #7f5506; --tone-bg: #fdf3d9; --tone-line: #f3dc9f; }
+.step-cell.state-done { --tone: #22583c; --tone-bg: #e3f3ea; --tone-line: #bfe2cd; }
+.step-cell:hover, .step-cell:focus-visible { background: color-mix(in srgb, var(--tone-bg) 82%, var(--tone-line)); border-color: color-mix(in srgb, var(--tone-line) 60%, var(--tone)); color: var(--ink); }
+.step-cell .status-pill { padding: 0; background: transparent; color: var(--tone); font-weight: 600; }
+.step-cell small, .step-cell .cell-note { color: color-mix(in srgb, var(--tone) 75%, #fff); }
+/* Inside a "Looks done" box the box itself is the card, so the button stays plain. */
+.ld-box .step-cell, .ld-box .step-cell:hover { background: transparent; border: 0; padding: 0; min-height: 0; }
+
+/* Every status card starts at the top of its cell, so the cards in a row line up; extras such as Send intake form sit underneath. */
+.project-grid tbody td { vertical-align: top; }
+.project-grid tbody .pinned { vertical-align: middle; }
