@@ -137,6 +137,9 @@ export function outboundLink(value) {
   } catch { return h(value); }
 }
 
+// The search and actions menu's shortcut, as this computer names it (public/command.mjs).
+const shortcut = () => /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || globalThis.navigator?.userAgent || '') ? '⌘K' : 'Ctrl K';
+
 export function shell(user, location, zone) {
   if (!user) return '';
   const allowed=user.workspaces || [];
@@ -162,7 +165,7 @@ export function shell(user, location, zone) {
     <span class="account-label"><b>${h(user.name)}</b><small>${user.role==='admin'?'Workspace admin':'Team member'}</small></span></button></div>
     <div class="bp-top"><div class="crumb" aria-label="Breadcrumb"><span>Workspace</span>${icon('chevron')}<span>${h(names[line])}</span>${icon('chevron')}
     <strong>${h(current?.[1] || (location==='/profile'?'My profile':names[line]))}</strong></div>
-    <div class="toptools"><span class="top-date">${icon('calendar')}${h(date)}</span><button class="icon-button" data-action="alerts" aria-label="Alerts" title="Alerts">${icon('bell')}<span id="alert-dot" class="alert-dot" hidden></span></button></div></div></header>`;
+    <div class="toptools"><button type="button" class="command-open" data-command-open aria-label="Search or jump to (${shortcut()})" aria-haspopup="dialog">${icon('search')}<span>Search or jump to…</span><kbd>${shortcut()}</kbd></button><span class="top-date">${icon('calendar')}${h(date)}</span><button class="icon-button" data-action="alerts" aria-label="Alerts" title="Alerts">${icon('bell')}<span id="alert-dot" class="alert-dot" hidden></span></button></div></div></header>`;
 }
 
 export function pipelineTabs(selected) {
