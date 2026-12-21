@@ -1,5 +1,5 @@
 import { feeRow, readSca, scaEditor, scaSummary } from './sca-ui.mjs';
-import { contractValue, salesSummary } from './sales-summary.mjs';
+import { contractValue, pipelineSummary, salesSummary } from './sales-summary.mjs';
 import { brand, btn, emptyState, field, formatDate, h, hero, hidden, icon, initials, link, metricStrip, outboundLink, select } from './ui.mjs';
 import { billingStates, kinds, labels, lines, money, stages, statuses } from './business-lines.mjs';
 import { pipelineEditor } from './pipeline-editor.mjs';
@@ -192,9 +192,12 @@ function boardView(data, query, admin) {
   const definitions={won:'Total contract value of signed engagements',lost:'Total contract value of closed-lost opportunities',
     mrr:'Monthly recurring revenue from active signed retainers',arr:'Annual recurring revenue equals monthly recurring revenue multiplied by 12'};
   const liveStages=new Set(data.stages.filter(stage=>!['signed','dead'].includes(stage.id)).map(stage=>stage.id));
+  const extra=pipelineSummary(data.deals,[...liveStages]), usd=value=>money(value).replace(/\.00$/,''), deals=(count,word)=>count+' '+word;
+  const notes={won:deals(extra.won.count,'won'),lost:deals(extra.lost.count,'lost')+' · '+usd(extra.lost.arr)+' ARR',arr:'Open adds '+usd(extra.open.arr),mrr:'Active retainers'};
   const open=visible.filter(row=>!row.signed_at && liveStages.has(row.stage)).length;
   return `<section class="sales-screen">${hero('Pipelines','Manage advisory opportunities from initial contact through a win or loss.')}
-    ${metricStrip(Object.entries({won:'Won',lost:'Lost',arr:'ARR',mrr:'MRR'}).map(([key,label])=>[label,money(totals[key]).replace(/\.00$/,''),definitions[key]]),'Sales totals','sales-metrics')}
+    ${metricStrip([...Object.entries({won:'Won',lost:'Lost',arr:'ARR',mrr:'MRR'}).map(([key,label])=>[label,usd(totals[key]),definitions[key],notes[key]]),
+      ['Pipeline',usd(extra.open.value),'Total contract value of open engagements (not yet won or lost)',deals(extra.open.count,'open')]],'Sales totals','sales-metrics')}
     <div class="board-heading"><div><h2>Engagement board</h2><small data-open-count>${open} open engagement${open===1?'':'s'}</small></div>${action('New engagement','ws-new','solutions','plus','primary')}</div>
     <div class="sales-toolbar"><form class="compact-filter" data-form="board-search" role="search">${field('Search pipeline','q',search,{type:'search',placeholder:'Company or contact',glyph:'search'})}${select('Owner','owner',data.owners,owner,'All owners')}${toolButtons(query,data)}</form>
     <div class="actions"><button type="button" class="density-switch" role="switch" aria-checked="${compact}" aria-label="Compact cards" data-action="ws-density"><i aria-hidden="true"></i>Compact cards</button>${admin?action('Edit stages','ws-columns','','settings'):''}</div></div>

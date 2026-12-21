@@ -31,3 +31,16 @@ export function salesSummary(deals,today=new Date().toISOString().slice(0,10)) {
   }
   return {won,lost,mrr,arr:mrr*12};
 }
+
+// Extra figures under the sales totals: what is still open, and what was lost, in contract value and yearly retainer.
+// Open means not signed and in a stage that is neither Won nor Lost. ARR is always the monthly retainer x 12.
+export function pipelineSummary(deals,openStages) {
+  const live=new Set(openStages), result={open:{count:0,value:0,arr:0},won:{count:0},lost:{count:0,arr:0}};
+  for (const deal of deals) {
+    const yearly=(deal.details.monthly||0)*12;
+    if (deal.signed_at || deal.stage==='signed') result.won.count++;
+    else if (deal.stage==='dead') {result.lost.count++;result.lost.arr+=yearly;}
+    else if (live.has(deal.stage)) {result.open.count++;result.open.value+=contractValue(deal.details);result.open.arr+=yearly;}
+  }
+  return result;
+}
