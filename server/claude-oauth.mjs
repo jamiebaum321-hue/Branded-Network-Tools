@@ -6,6 +6,10 @@ import { bool, object, str, validate } from './validation.mjs';
 
 export const scopes = ['pipeline:read', 'pipeline:write', 'offline_access'];
 const hostedRedirect = 'https://claude.ai/api/mcp/auth_callback';
+// ChatGPT's two published OAuth callbacks (developers.openai.com/apps-sdk/build/auth): one stable, one per connector.
+const chatgptRedirect = /^https:\/\/chatgpt\.com\/(?:connector_platform_oauth_redirect|connector\/oauth\/[A-Za-z0-9_-]{1,128})$/;
+// Which AI app a callback belongs to. It names the connection, the consent page and the audit entry.
+export const appName = uri => uri === hostedRedirect ? 'Claude' : chatgptRedirect.test(uri) ? 'ChatGPT' : 'Claude Code';
 const accessSeconds = 3600;
 const resource = config => new URL('/mcp', config.origin).href;
 
@@ -22,7 +26,7 @@ export function authorizationMetadata(config) {
 
 // The hosted Claude apps share one callback. Claude Code picks a new local port per sign-in.
 function callback(value) {
-  if (value === hostedRedirect) return value;
+  if (value === hostedRedirect || chatgptRedirect.test(value)) return value;
   const local = /^http:\/\/(localhost|127\.0\.0\.1)(?::([1-9][0-9]{0,4}))?\/callback$/.exec(value);
   if (!local || Number(local[2]) > 65535) return null;
   return 'http://' + local[1] + '/callback';
@@ -36,7 +40,7 @@ function register(s, data) {
     return { error: 'invalid_client_metadata', error_description: 'Register a public client using PKCE.' };
   const clientId = id();
   s.run('INSERT INTO claude_clients(id,redirects,created_at) VALUES(?,?,?)', clientId, JSON.stringify(redirects), iso());
-  return { client_id: clientId, client_id_issued_at: Math.floor(Date.now()/1000), client_name: 'Claude',
+  return { client_id: clientId, client_id_issued_at: Math.floor(Date.now()/1000), client_name: appName(redirects[0]),
     redirect_uris: redirects, grant_types: ['authorization_code','refresh_token'], response_types: ['code'],
     token_endpoint_auth_method: 'none', scope: scopes.join(' ') };
 }
@@ -52,13 +56,13 @@ function authorization(s, config, query) {
   const client = s.get('SELECT redirects FROM claude_clients WHERE id=?', d.client_id || '');
   const destination = callback(d.redirect_uri);
   if (!client || !destination || !JSON.parse(client.redirects).some(uri => callback(uri) === destination))
-    throw new AppError(400, 'Unrecognized Claude client or callback. Start the connection again in Claude.');
+    throw new AppError(400, 'Unrecognized AI app or callback. Start the connection again in Claude or ChatGPT.');
   if (d.response_type !== 'code' || d.code_challenge_method !== 'S256' || !/^[A-Za-z0-9_-]{43}$/.test(d.code_challenge || ''))
-    throw new AppError(400, 'Start a new Claude connection with a SHA-256 proof key.');
+    throw new AppError(400, 'Start a new connection with a SHA-256 proof key.');
   if (d.resource !== undefined && d.resource !== resource(config)) throw new AppError(400, 'Incorrect MCP resource.');
   const requested = d.scope ? [...new Set(d.scope.trim().split(/\s+/))] : scopes;
   if (!requested.includes('pipeline:read') || requested.some(scope => !scopes.includes(scope)))
-    throw new AppError(400, 'Unsupported Claude permissions.');
+    throw new AppError(400, 'Unsupported permissions.');
   return { ...d, scope: requested.join(' '), redirect: new URL(d.redirect_uri) };
 }
 
@@ -99,7 +103,7 @@ function exchangeCode(s, config, d) {
       createHash('sha256').update(d.code_verifier).digest('base64url') !== code.challenge)
     return { error: 'invalid_grant' };
   s.run('DELETE FROM claude_codes WHERE code_hash=?', code.code_hash);
-  const label = code.redirect_uri === hostedRedirect ? 'Claude' : 'Claude Code';
+  const label = appName(code.redirect_uri);
   return issue(s, { kind: 'user', id: code.user_id, name: code.name }, config,
     { clientId: code.client_id, label, scope: code.scope });
 }
@@ -200,7 +204,7 @@ export function disconnect(s, actor, key) {
 export function registerClaudeRoutes(route, s, config) {
   route('GET','/api/claude/authorize',({url}) => {
     const request = authorization(s, config, url.search);
-    return { host: request.redirect.host, local: request.redirect_uri !== hostedRedirect, scope: request.scope };
+    return { host: request.redirect.host, app: appName(request.redirect_uri), local: appName(request.redirect_uri) === 'Claude Code', scope: request.scope };
   });
   route('POST','/api/claude/authorize',({actor,data}) => decision(s, actor, config, data));
   route('GET','/api/claude/connections',({actor}) => connectionList(s,actor,config));

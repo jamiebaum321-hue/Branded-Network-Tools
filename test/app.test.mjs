@@ -1516,8 +1516,8 @@ test('hand-picked project boards keep their own list when a client leaves Won an
   assert(!await onBoard(removedWhileWon),'removed on purpose while Won stays removed');
 });
 
-async function claudeGrant(f, scope = 'pipeline:read pipeline:write offline_access', as = f.admin) {
-  const redirect_uri = 'https://claude.ai/api/mcp/auth_callback', resource = new URL('/mcp', f.config.origin).href;
+async function claudeGrant(f, scope = 'pipeline:read pipeline:write offline_access', as = f.admin, redirect_uri = 'https://claude.ai/api/mcp/auth_callback') {
+  const resource = new URL('/mcp', f.config.origin).href;
   const { result: { client_id } } = await f.check('/oauth/register', { method: 'POST',
     body: { client_name: 'Claude', token_endpoint_auth_method: 'none', redirect_uris: [redirect_uri] } }, 201);
   const code_verifier = randomUUID() + randomUUID();
@@ -1525,7 +1525,7 @@ async function claudeGrant(f, scope = 'pipeline:read pipeline:write offline_acce
     code_challenge_method:'S256', code_challenge: createHash('sha256').update(code_verifier).digest('base64url'), redirect_uri });
   const { id: user_id } = await as('/api/profile');
   const decision = approved => as('/api/claude/authorize', { query, approved, user_id });
-  assert.equal((await as('/api/claude/authorize' + query)).host, 'claude.ai');
+  assert.equal((await as('/api/claude/authorize' + query)).host, new URL(redirect_uri).host);
   assert.equal(new URL((await decision(false)).redirect).searchParams.get('error'), 'access_denied');
   const callback = new URL((await decision(true)).redirect);
   assert.equal(callback.searchParams.get('state'), 'example+state');
@@ -1542,6 +1542,24 @@ async function claudeGrant(f, scope = 'pipeline:read pipeline:write offline_acce
   assert.equal((await exchange(request,400)).error, 'invalid_grant');
   return { ...tokens, client_id, refresh:(refresh_token,status) => exchange({grant_type:'refresh_token',refresh_token},status) };
 }
+
+test('ChatGPT signs in through the same OAuth with the same scopes, and look-alike callbacks are refused', async t => {
+  const f = await fixture(t);
+  for (const bad of ['https://chatgpt.com.evil.test/connector_platform_oauth_redirect','http://chatgpt.com/connector_platform_oauth_redirect',
+    'https://chatgpt.com/connector/oauth/../../evil','https://chatgpt.com/connector/oauth/','https://evil.test/connector_platform_oauth_redirect'])
+    await f.check('/oauth/register',{method:'POST',body:{redirect_uris:[bad]}},400);
+  for (const redirect of ['https://chatgpt.com/connector_platform_oauth_redirect','https://chatgpt.com/connector/oauth/cb_Abc-123']) {
+    const grant = await claudeGrant(f,'pipeline:read offline_access',f.admin,redirect);
+    assert.equal(grant.scope,'pipeline:read offline_access');
+    assert.equal((await f.call(grant.access_token,'get_connection_status',{})).until_revoked,true);
+  }
+  const rows = (await f.admin('/api/claude/connections')).connections;
+  assert.deepEqual(rows.map(r=>r.label),['ChatGPT','ChatGPT']);
+  assert(rows.every(r=>!r.scope.includes('pipeline:write')));
+  // Read-only stays read-only: a ChatGPT grant without pipeline:write cannot use write tools.
+  const reader = await claudeGrant(f,'pipeline:read offline_access',f.admin,'https://chatgpt.com/connector_platform_oauth_redirect');
+  assert.equal((await f.rpc(reader.access_token,'tools/call',{name:'create_client',arguments:{name:'Forbidden'}})).code,-32602);
+});
 
 test('Claude discovery, approval, PKCE, durable sign-in, safe retry and immediate revocation', async t => {
   const f = await fixture(t);

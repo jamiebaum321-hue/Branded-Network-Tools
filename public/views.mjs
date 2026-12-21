@@ -452,10 +452,11 @@ export function importPreview(result) {
 export function consentPage(info, user) {
   const write = info.scope.split(' ').includes('pipeline:write');
   const admin = user.role === 'admin';
-  return `<div class="auth-page"><div class="auth-content">${brand()}${heading('Connect Claude',user.email)}
+  const app = info.app || (info.local ? 'Claude Code' : 'Claude'), name = app === 'Claude Code' ? 'Claude' : app;
+  return `<div class="auth-page"><div class="auth-content">${brand()}${heading('Connect '+name,user.email)}
     <div class="stack claude-consent">
-      <p><strong>${info.local ? 'Claude Code' : 'Claude'}</strong> is requesting ${write ? 'read and write' : 'read-only'} access as ${admin ? 'a workspace administrator' : 'a team member'}.</p>
-      <p>Claude can read ${admin ? 'all' : 'your assigned'} clients, notes, agreements, files and projects.${write ? ' It can change records, delete clients you manage and send email.' : ''}
+      <p><strong>${h(app)}</strong> is requesting ${write ? 'read and write' : 'read-only'} access as ${admin ? 'a workspace administrator' : 'a team member'}.</p>
+      <p>${h(name)} can read ${admin ? 'all' : 'your assigned'} clients, notes, agreements, files and projects.${write ? ' It can change records, delete clients you manage and send email.' : ''}
       ${admin && write ? 'It can also invite people and manage team access.' : ''}</p>
       <p class="muted">${info.scope.includes('offline_access') ? 'Access renews automatically until you disconnect in My profile.' : 'This connection lasts one hour.'}
         Return to <strong>${h(info.host)}</strong>.${info.local ? ' Continue only if you started this connection on this computer.' : ''}</p>
@@ -474,7 +475,8 @@ export function claudePanel(data, zone, team = false) {
       <li>Name it <strong>Branded Tools</strong>. Choose <strong>OAuth</strong> and <strong>Automatic registration (DCR)</strong>.</li>
       <li>Choose <strong>Add</strong>, then connect. Sign in to Branded Tools and select <strong>Allow access</strong>.</li>
     </ol>
-    <p class="muted">Claude uses your permissions and stays connected until revoked. Password resets and account deactivation disconnect it.</p>
+    <p class="muted"><strong>ChatGPT</strong> can use the same URL: add it as a custom connector with OAuth (ChatGPT developer mode), then select <strong>Allow access</strong>. It gets the same permissions as Claude.</p>
+    <p class="muted">Claude and ChatGPT use your permissions and stay connected until revoked. Password resets and account deactivation disconnect it.</p>
     <div><h3>${team ? 'Team connections' : 'My connections'}</h3>
       ${data.connections.length ? data.connections.map(row => `<div class="admin-row">
         <div><strong>${h(row.label)}</strong>${team ? ' · ' + h(row.name) : ''} · ${row.method === 'key' ? 'Personal key' : 'OAuth'}</div>
