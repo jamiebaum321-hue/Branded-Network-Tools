@@ -132,7 +132,7 @@ await page.reload();
   assert.equal(await tutorial.count(),0);
   assert.equal(await page.getByLabel('Jump to stage').count(),0);
   assert.equal(await page.getByRole('switch',{name:'Compact cards'}).getAttribute('aria-checked'),'true');
-  assert.deepEqual(await page.locator('.sales-metrics dt').allTextContents(),['Won','Lost','ARR','MRR']);
+  assert.deepEqual(await page.locator('.sales-metrics dt').allTextContents(),['Won','Lost','ARR','MRR','Pipeline']);
   await button(page,'Edit stages').click();
   await page.getByLabel('New stage name').fill('Contract review');
   await button(page.getByRole('dialog'),'Add stage').click();

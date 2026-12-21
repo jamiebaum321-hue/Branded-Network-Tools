@@ -1,4 +1,4 @@
-import { salesSummary } from '../public/sales-summary.mjs';
+import { pipelineSummary, salesSummary } from '../public/sales-summary.mjs';
 import { guides, guideFor } from '../public/tutorial-content.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -353,6 +353,11 @@ test('custom sales stages move occupied deals atomically and revenue separates c
   await f.admin('/api/engagements/'+lost.id,{version:1,stage:'dead',details:{outcome:'Declined'}},'PATCH');
   assert.deepEqual(salesSummary((await f.admin(root)).deals),{won:750300,lost:525000,mrr:120050,arr:1440600});
   assert.deepEqual(salesSummary([{stage:'complete',signed_at:'2026-01-01',details:{monthly:90000,term:'annual'}}]),{won:1080000,lost:0,mrr:0,arr:0});
+  assert.deepEqual(pipelineSummary([
+    {stage:'lead',details:{monthly:1000,deal_value:20000}},{stage:'lead',details:{monthly:500,term:'6 months'}},
+    {stage:'signed',signed_at:'2026-01-01',details:{monthly:9000}},{stage:'complete',signed_at:'2026-01-01',details:{monthly:1}},
+    {stage:'dead',details:{monthly:2000,deal_value:5}},{stage:'retired',details:{monthly:7000}}],['lead']),
+    {open:{count:2,value:23000,arr:18000},won:{count:2},lost:{count:1,arr:24000}});
   await f.admin(root+'/stages/signed',{},'DELETE',400);
 });
 

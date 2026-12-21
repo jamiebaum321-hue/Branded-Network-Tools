@@ -16,9 +16,19 @@
 .project-metrics > div:nth-child(2) { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 21V4m0 1c4-3 7 3 14 0v9c-7 3-10-3-14 0'/%3E%3C/svg%3E"); }
 .project-metrics > div:nth-child(3) { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-4l-3 8L9 4l-3 8H2'/%3E%3C/svg%3E"); }
 .project-metrics > div:nth-child(4) { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); }
+.sales-metrics > div:nth-child(5) { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4h18l-7 8.5V19l-4 2v-8.5z'/%3E%3C/svg%3E"); }
+/* Sales totals: five tiles (Won, Lost, ARR, MRR, Pipeline), each with a short grey line under the number. */
+.sales-metrics { grid-template-columns: repeat(5,minmax(0,1fr)); }
+:is(.sales-metrics,.project-metrics) .metric-note { font-size: 12px; line-height: 1.4; color: #667085; overflow-wrap: anywhere; }
+@media (max-width: 1100px) {
+  .sales-metrics { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
 @media (max-width: 600px) {
   :is(.sales-metrics,.project-metrics) > div, :is(.sales-metrics,.project-metrics) > div + div, :is(.sales-metrics,.project-metrics) > div:nth-child(n+3) { padding: 12px 48px 12px 14px; }
   :is(.sales-metrics,.project-metrics) dd { font-size: 22px; }
   :is(.sales-metrics,.project-metrics) > div::before { top: 12px; right: 12px; width: 28px; height: 28px; border-radius: 7px; }
   :is(.sales-metrics,.project-metrics) > div::after { top: 18px; right: 18px; width: 16px; height: 16px; }
+  .sales-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .sales-metrics > div:nth-child(5) { grid-column: 1 / -1; }
+  :is(.sales-metrics,.project-metrics) .metric-note { font-size: 11px; }
 }

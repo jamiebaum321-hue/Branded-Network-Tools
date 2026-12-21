@@ -124,8 +124,8 @@ export function heading(title, detail = '', action = '', { art, date } = {}) {
   return `<div class="heading"><div><h1>${h(title)}</h1>${detail ? `<p>${h(detail)}</p>` : ''}</div>${action}</div>`;
 }
 export function metricStrip(items, label, extra = '') {
-  return `<dl class="metric-strip ${h(extra)}" aria-label="${h(label)}">${items.map(([key,value,help]) =>
-    `<div${help ? ` title="${h(help)}"` : ''}><dt>${h(key)}</dt><dd>${h(value)}</dd></div>`).join('')}</dl>`;
+  return `<dl class="metric-strip ${h(extra)}" aria-label="${h(label)}">${items.map(([key,value,help,note]) =>
+    `<div${help ? ` title="${h(help)}"` : ''}><dt>${h(key)}</dt><dd>${h(value)}</dd>${note ? `<small class="metric-note">${h(note)}</small>` : ''}</div>`).join('')}</dl>`;
 }
 export const brand = () => '<a class="brand" href="/work" aria-label="Branded Network"><img width="141" height="40" src="/assets/brand/wordmark.png" alt="Branded"></a>';
 
