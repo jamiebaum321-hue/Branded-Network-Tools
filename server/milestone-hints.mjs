@@ -21,6 +21,13 @@ export function milestoneHints(s, ids, { week, month, zone }) {
     const inMonth = list.filter(day => day.startsWith(month)).at(-1);
     if (inMonth) hints.get(id).monthly = { day: inMonth, why: 'Follow-up logged ' + label(inMonth) };
   }
+  // Intake form sent: the client opening the link (or sending the intake back) shows it reached them, even if no email was logged.
+  const intakes = s.all(`SELECT f.client_id,min(coalesce(f.opened_at,sub.submitted_at)) at FROM form_links f LEFT JOIN submissions sub ON sub.id=f.submission_id
+    WHERE (f.opened_at IS NOT NULL OR f.submission_id IS NOT NULL) AND f.client_id IN (SELECT value FROM json_each(?)) GROUP BY f.client_id`, JSON.stringify(ids));
+  for (const r of intakes) if (r.at) {
+    const day = localDay(r.at);
+    hints.get(r.client_id).intake_sent = { day, why: 'Client opened the intake link ' + label(day) };
+  }
   if (week) {
     const end = new Date(Date.parse(week + 'T12:00:00Z') + 6 * 86400000).toISOString().slice(0, 10);
     for (const [id, activity] of weeklyActivity(s, ids, week, end, zone)) {

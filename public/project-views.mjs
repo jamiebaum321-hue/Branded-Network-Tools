@@ -85,8 +85,10 @@ function boardView(result,query) {
     const step=`<button class="step-cell state-${h(state)}" data-action="project-step" data-client="${h(c.id)}" data-step="${h(t.id)}" aria-label="${h([c.name,t.name,milestoneStates[state],hint&&'Looks done: '+hint.why,v.notes].filter(Boolean).join(', '))}">
       <span class="status-pill">${icon(state==='done'?'check':state==='pending'?'ring':'clock')}${milestoneStates[state]}</span>${v.notes?`<span class="cell-note" title="${h(v.notes)}">${h(v.notes)}</span>`:''}${v.due?`<small>Due ${h(v.due)}</small>`:''}${hint?`<span class="ld-tag">${icon('check')}Looks done</span><small class="ld-why">${h(hint.why)}</small>`:entries?.length?`<small>${entries.length} recorded</small>`:''}</button>`;
     // A hint never ticks the box. Mark done saves the milestone the same way the dialog does.
-    if(hint) return `<div class="ld-box">${step}${btn('Mark done',{action:'project-confirm',kind:'primary ld-confirm',data:`data-client="${h(c.id)}" data-step="${h(t.id)}"`})}</div>`;
-    return step+`${t.id==='intake_sent'?btn('Send intake form',{action:'sol-intake-send',kind:'quiet',glyph:'mail',data:`data-id="${h(c.id)}" data-company="${h(c.name)}" data-recipient="${h(c.contact_email)}" data-ready="${result.intake_email_ready?1:0}"`})+lastSentLine(c.last_intake,result.time_zone,{compact:true}):''}`;
+    const send=`${t.id==='intake_sent'?btn('Send intake form',{action:'sol-intake-send',kind:'quiet',glyph:'mail',data:`data-id="${h(c.id)}" data-company="${h(c.name)}" data-recipient="${h(c.contact_email)}" data-ready="${result.intake_email_ready?1:0}"`})+lastSentLine(c.last_intake,result.time_zone,{compact:true}):''}`;
+    // Intake sent keeps its Send button under a hint, so the form can still be re-sent.
+    if(hint) return `<div class="ld-box">${step}${btn('Mark done',{action:'project-confirm',kind:'primary ld-confirm',data:`data-client="${h(c.id)}" data-step="${h(t.id)}"`})}</div>`+send;
+    return step+send;
   };
   return `${link('/projects','All projects','back','back-link')}${hero(onboarding?'Client onboarding':p.name,description,{eyebrow:'Project management',parent:'/projects'})}
     ${metricStrip([['Clients',p.rows.length],['Milestones done',counts.done+' / '+p.rows.length*p.stages.length],['In progress',(p.total?Math.round(100*counts.working/p.total):0)+'%',counts.working+' of '+p.total+' milestones'],['Waiting',(p.total?Math.round(100*counts.waiting/p.total):0)+'%',counts.waiting+' of '+p.total+' milestones']],'Project totals','project-metrics')}
@@ -170,7 +172,8 @@ export function projectController({api,getUser,showDialog,render,navigate,notify
       const review=t.id==='intake_review'?await api('/api/clients/'+c.id+'/intake-review'):null;
       const entries=c.activity?.[t.id];
       showDialog(t.name,form('sol-step',hidden('client',c.id)+hidden('step',t.id)+hidden('period',t.period)+hidden('version',step.version||0)+
-        `<p>${h(c.name)}${t.period?' · '+h(t.period):''}</p>`+(step.hint&&step.status!=='done'?`<p class="ld-banner">${icon('check')}<span><b>Looks done.</b> ${h(step.hint.why)}</span></p>`:'')+select('Status','status',choices(step.evidence?{done:'Done'}:milestoneStates),step.status||'pending')+
+        `<p>${h(c.name)}${t.period?' · '+h(t.period):''}</p>`+(step.hint&&step.status!=='done'?`<p class="ld-banner">${icon('check')}<span><b>Looks done.</b> ${h(step.hint.why)}</span></p>`:'')+
+        (step.started&&!step.hint?'<p class="quiet">Shown as In progress because this step has started. Saving a status here replaces it.</p>':'')+select('Status','status',choices(step.evidence?{done:'Done'}:milestoneStates),step.status||'pending')+
         select('Owner','owner_id',owners,step.owner_id||c.owner_id,'Unassigned')+field('Due date','due',step.due,{type:'date'})+
         (review?reviewControls(review,c.id):'')+
         (entries?`<div><h3>Recorded this week</h3>${entries.length?'<ul>'+entries.map(e=>'<li>'+h(e)+'</li>').join('')+'</ul>':'<p>No activity recorded for this week.</p>'}
