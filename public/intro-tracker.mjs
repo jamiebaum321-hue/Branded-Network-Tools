@@ -22,7 +22,7 @@ const href = (query, changes) => {
 const openKey = i => i.client_id + '~' + i.key;
 
 function followUp(i, today, zone) {
-  if (!i.due) return '<span class="muted">—</span>';
+  if (!i.due) return '<span class="muted no-date">No date</span>';
   const late = i.due < today, days = Math.round((Date.parse(today) - Date.parse(i.due)) / day);
   const label = i.due === today ? 'Today' : late ? `Overdue ${days}d` : formatDate(i.due + 'T12:00:00Z', 'UTC', { year: undefined });
   return `<span class="${late || i.due === today ? 'late' : ''}">${h(label)}</span>`;
@@ -128,43 +128,53 @@ function looksDone(library) {
     todo: total === 1 ? 'Confirm it' : 'Confirm them', owner: ' ', link: `<a class="button" href="${h(target)}">Review</a>` };
 }
 
-function dueToday(items, today, library) {
-  const hint = looksDone(library);
-  const now = [...(hint ? [hint] : []), ...items.filter(i => i.due <= today)], soon = items.filter(i => i.due > today && i.due < addDays(today, 14)).slice(0, 3);
-  const when = i => i.due < today ? `<span class="ov-late">Overdue since ${h(shortDate(i.due))}</span>` : '';
-  const next = soon.length ? `<p class="ov-next">Next: ${soon.map(i => `<b>${h(i.title)}</b> on ${h(shortDate(i.due))}`).join(', ')}</p>` : '';
-  return `<section class="ov-section ov-due" aria-labelledby="ov-due-title"><div class="ov-head"><h2 id="ov-due-title">Due today <span class="ov-count">${now.length}</span></h2>${next}</div>
-    ${now.length ? `<div class="ov-due-head" aria-hidden="true"><span>Type</span><span>Item</span><span>Next step</span><span>Owner</span><span></span></div>
-      <ul>${now.map(i => `<li><span class="ov-kind kind-${i.kind.toLowerCase()}">${i.kind === 'Milestones' ? 'Milestone' : i.kind}</span><span class="ov-what"><b>${h(i.title)}</b><small>${h(i.sub || '')}</small></span>
-      <span class="ov-todo">${h(i.todo || '')}${when(i)}</span><span class="ov-owner">${h(i.owner || 'Unassigned')}</span>${i.link}</li>`).join('')}</ul>`
-      : '<p class="ov-clear">Nothing is due today.</p>'}</section>`;
-}
-
-function glance(data, items, board, library) {
-  const order = ['followup', 'waiting', 'replied', 'notstarted', 'bcc', 'closed'];
-  const total = data.intros.length, count = key => data.intros.filter(i => i.status === key).length;
-  let offset = 0;
-  const ring = order.filter(count).map(key => {
-    const length = count(key) / total * 188.5;
-    const arc = `<circle class="${tone(key)}" r="30" cx="50" cy="50" stroke-dasharray="${Math.max(length - 1.5, 0).toFixed(1)} 189" stroke-dashoffset="${(-offset).toFixed(1)}"/>`;
-    offset += length; return arc;
-  }).join('');
-  // The Today bar includes late items, so it matches the Due today count.
-  const days = Array.from({ length: 14 }, (_, n) => addDays(data.today, n)), per = days.map((d, n) => items.filter(i => n === 0 ? i.due <= d : i.due === d).length), most = Math.max(1, ...per);
+// The next two weeks, day by day. The Today bar includes late items, so it matches the Due today count.
+function twoWeeks(items, today) {
+  const days = Array.from({ length: 14 }, (_, n) => addDays(today, n)), per = days.map((d, n) => items.filter(i => n === 0 ? i.due <= d : i.due === d).length), most = Math.max(1, ...per);
   // Bar heights are SVG attributes: the app's content security policy blocks inline style attributes.
   const bars = `<svg viewBox="0 0 140 60" preserveAspectRatio="none" aria-hidden="true">${per.map((n, i) => { const height = n ? Math.max(6, Math.round(n / most * 60)) : 2;
     return `<rect class="${i === 0 ? 'today' : ''}" x="${i * 10 + 1.5}" y="${60 - height}" width="7" height="${height}" rx="1.5"><title>${h(shortDate(days[i]))}: ${n} due</title></rect>`; }).join('')}</svg>
     <div class="ov-days">${days.map((d, i) => `<small>${i === 0 ? 'Today' : i % 2 === 0 ? Number(d.slice(8)) : ''}</small>`).join('')}</div>`;
+  return `<div class="ov-bars" role="img" aria-label="${per.reduce((a, b) => a + b, 0)} items due in the next two weeks">${bars}</div>`;
+}
+
+// Due today: the table on the left, and everything else about dates (the two-week chart, what is coming up) beside it.
+function dueToday(items, today, library) {
+  const hint = looksDone(library);
+  const now = [...(hint ? [hint] : []), ...items.filter(i => i.due <= today)], soon = items.filter(i => i.due > today && i.due < addDays(today, 14)).slice(0, 3);
+  const when = i => i.due < today ? `<span class="ov-late">Overdue since ${h(shortDate(i.due))}</span>` : '';
+  const next = soon.length ? `<h3>Coming up</h3><ul class="ov-next">${soon.map(i => `<li><span class="ov-date">${h(shortDate(i.due))}</span><b>${h(i.title)}</b></li>`).join('')}</ul>` : '';
+  return `<section class="ov-section ov-due" aria-labelledby="ov-due-title"><div class="ov-head"><div class="ov-title"><h2 id="ov-due-title">Due today <span class="ov-count">${now.length}</span></h2>
+    <p>Overdue and due today, across introductions, deals and milestones</p></div></div>
+    <div class="ov-due-body"><div class="ov-due-main">
+    ${now.length ? `<div class="ov-due-head" aria-hidden="true"><span>Type</span><span>Item</span><span>Next step</span><span>Owner</span><span></span></div>
+      <ul>${now.map(i => `<li><span class="ov-kind kind-${i.kind.toLowerCase()}">${i.kind === 'Milestones' ? 'Milestone' : i.kind}</span><span class="ov-what"><b>${h(i.title)}</b><small>${h(i.sub || '')}</small></span>
+      <span class="ov-todo">${h(i.todo || '')}${when(i)}</span><span class="ov-owner">${h(i.owner || 'Unassigned')}</span>${i.link}</li>`).join('')}</ul>`
+      : '<p class="ov-clear">Nothing is due today.</p>'}</div>
+    <aside class="ov-soon" aria-label="Coming up"><h3>Next two weeks</h3>${twoWeeks(items, today)}${next}</aside></div></section>`;
+}
+
+// Open introductions and the share of each status, shown beside the Introductions title.
+function statusMix(list) {
+  const order = ['followup', 'waiting', 'replied', 'notstarted', 'bcc', 'closed'];
+  const total = list.length, count = key => list.filter(i => i.status === key).length;
+  let x = 0;
+  // Widths are SVG attributes (the content security policy blocks inline styles); a 1-unit gap separates the parts.
+  const parts = order.filter(count).map(key => { const w = count(key) / total * 100, part = `<rect class="${tone(key)}" x="${x.toFixed(2)}" y="0" width="${Math.max(w - 0.6, 0.4).toFixed(2)}" height="8"/>`; x += w; return part; }).join('');
+  return `<div class="ov-mix"><span><b>${total - count('closed')}</b> open of ${total}</span>${total ? `<svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">${parts}</svg>` : ''}</div>`;
+}
+
+// Reference: where delivery and deals stand. Last on the page because nothing here needs doing today.
+function glance(board, library) {
+  if (!board && !library) return '';
   // Same numbers as the Project management page: each project's done and total milestones across clients.
   const progress = (library || []).map(p => `<div class="ov-progress"><span>${h(p.name)}</span><small>${p.done} of ${p.total}</small><progress max="${p.total || 1}" value="${p.done}" aria-label="${h(p.name)}: ${p.done} of ${p.total} milestones done"></progress></div>`).join('')
     || '<p class="muted">No projects yet.</p>';
   // A deal sits in the Won column once it is signed, whatever its stage says, the same as on the Pipelines board.
   const column = d => d.signed_at ? 'signed' : d.stage;
   const stages = (board?.stages || []).filter(s => s.id !== 'dead').map(s => `<li><span>${h(s.name)}</span><b>${board.deals.filter(d => column(d) === s.id).length}</b></li>`).join('');
-  return `<section class="ov-section ov-glance" aria-labelledby="ov-glance-title"><div class="ov-head"><h2 id="ov-glance-title">At a glance</h2></div><div class="ov-glance-grid">
-    <div><h3>Introductions by status</h3><div class="ov-ring"><svg viewBox="0 0 100 100" aria-hidden="true">${ring}</svg>
-      <span><b>${total - count('closed')}</b><small>open of ${total}</small></span></div></div>
-    <div><h3>Due in the next two weeks</h3><div class="ov-bars" role="img" aria-label="${per.reduce((a, b) => a + b, 0)} items due in the next two weeks">${bars}</div></div>
+  return `<section class="ov-section ov-glance" aria-labelledby="ov-glance-title"><div class="ov-head"><div class="ov-title"><h2 id="ov-glance-title">Projects and pipeline</h2>
+    <p>Where delivery and deals stand</p></div></div><div class="ov-glance-grid">
     ${library ? `<div><h3>Project progress</h3>${progress}</div>` : ''}
     ${board ? `<div><h3>Deals by stage</h3><ul class="ov-stages">${stages}</ul></div>` : ''}</div></section>`;
 }
@@ -203,9 +213,10 @@ export function introductionsPage(data, query, user, zone, { board = null, proje
   return `<div class="intro-page"><header class="intro-title"><div><span>Solutions</span><h1>Overview</h1></div>
     ${btn('Add introduction', { action: 'intro-add', kind: 'primary', glyph: 'plus' })}</header>
     <div class="ov-sheet">${dueToday(items, data.today, library)}
-    <section class="ov-section ov-intros" aria-labelledby="ov-intros-title"><div class="ov-head"><h2 id="ov-intros-title">Introductions</h2></div>${tiles}${filters}
+    <section class="ov-section ov-intros" aria-labelledby="ov-intros-title"><div class="ov-head"><div class="ov-title"><h2 id="ov-intros-title">Introductions</h2>
+    <p>Everyone introduced to a client, grouped by ${group === 'client' ? 'client' : 'company'}</p></div>${statusMix(data.intros)}</div><div class="ov-toolbar">${tiles}${filters}</div>
     ${list ? `<div class="intro-colhead">${head}</div>${list}` : emptyState('No matching introductions.', data.intros.length ? 'Try another filter.' : 'Introductions appear here once a target on a client’s map moves past Identified.')}</section>
-    ${glance(data, items, board, library)}</div></div>
+    ${glance(board, library)}</div></div>
     ${opened ? panel(opened, data, query, user, zone) : ''}${tools.filterDrawer(query, data)}${tools.sortMenu(query)}`;
 }
 
