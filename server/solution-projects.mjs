@@ -44,6 +44,21 @@ function recordedMilestones(s,ids,week) {
   return result;
 }
 
+// Work that has visibly started but is not finished: these show as In progress until someone sets the step themselves.
+// Intake form sent: a live link exists or its email is waiting to go. Intake received: the client opened the link or saved a draft.
+function startedMilestones(s,ids) {
+  const result=new Map(ids.map(id=>[id,new Set()]));
+  if(!ids.length) return result;
+  const selected='IN (SELECT value FROM json_each(?))',keys=JSON.stringify(ids);
+  const links=s.all(`SELECT client_id,max(CASE WHEN opened_at IS NOT NULL OR draft<>'{}' THEN 1 ELSE 0 END) started
+    FROM form_links WHERE revoked=0 AND client_id ${selected} GROUP BY client_id`,keys);
+  for(const r of links) {result.get(r.client_id).add('intake_sent'); if(Number(r.started)) result.get(r.client_id).add('intake');}
+  const queued=s.all(`SELECT DISTINCT f.client_id FROM dispatches d JOIN form_links f ON d.intake_link_id=f.public_id
+    WHERE d.status IN ('queued','sending') AND f.client_id ${selected}`,keys);
+  for(const r of queued) result.get(r.client_id).add('intake_sent');
+  return result;
+}
+
 export function projectGrid(s, a, month, clientId, week = '', includeProspects = false) {
   projectMonth(month);
   const [scope,args]=clientScope(a,'c.id');
@@ -59,11 +74,15 @@ export function projectGrid(s, a, month, clientId, week = '', includeProspects =
   const stored=s.all(`SELECT m.* FROM project_steps m JOIN clients c ON c.id=m.client_id WHERE ${where} AND m.period IN ('',?,?)`,...args,month,week);
   const byClient=new Map(rows.map((row)=>[row.id,{}]));
   for (const step of stored) byClient.get(step.client_id)[step.step]=step;
-  const recorded=recordedMilestones(s,rows.map(r=>r.id),week);
+  const recorded=recordedMilestones(s,rows.map(r=>r.id),week),started=startedMilestones(s,rows.map(r=>r.id));
   return rows.filter(row=>includeProspects || clientId || row.signed_at || ['active','signed','onboarding','complete'].includes(row.stage)).map((row)=>{
     const intake=JSON.parse(row.intake || '{}'), terms=JSON.parse(row.details || '{}'), steps=byClient.get(row.id);
     for(const [key,at] of recorded.get(row.id)) {
       steps[key]={...steps[key],status:'done',evidence:true,completed_at:at,version:steps[key]?.version||0};
+    }
+    for(const key of started.get(row.id)) {
+      // Only when nobody has saved this step yet, so a person's own choice (even Not started) always wins.
+      if(!steps[key]) steps[key]={status:'working',started:true,version:steps[key]?.version||0};
     }
     return {id:row.id,name:row.name,owner:row.owner,owner_id:row.owner_id,engagement_id:row.engagement_id,
       latest_submission:row.latest_submission,contact_email:intake.contact_email || terms.contact_email || '',

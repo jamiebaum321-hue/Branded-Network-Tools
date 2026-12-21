@@ -1722,6 +1722,33 @@ test('follow-up activity shows looks-done hints once per day, and Mark done clea
   assert.notEqual(steps.follow_2.status,'done');assert.equal(p.looks_done,2);
 });
 
+test('intake links show In progress until a person sets the step, and an opened link hints Intake sent looks done', async t=>{
+  const f=await fixture(t);
+  const deal=await f.admin('/api/workspaces/solutions/engagements',{client_mode:'new',company:'Started Client'});
+  const cid=deal.client_id,root='/api/clients/'+cid;
+  await f.admin('/api/engagements/'+deal.id,{version:1,stage:'signed',details:{deal_value:0}},'PATCH');
+  const row=async()=>(await f.admin('/api/project-library/onboarding?date=2026-12-15')).projects[0].rows.find(r=>r.id===cid).steps;
+  let steps=await row();
+  assert(!steps.intake_sent && !steps.intake);
+  // A link exists: Intake sent is under way. Nothing is marked done.
+  const link=(await f.admin(root+'/form-link',{})).path;
+  steps=await row();
+  assert.equal(steps.intake_sent.status,'working');assert(steps.intake_sent.started);assert(!steps.intake);
+  // The client opens it: Intake received is in progress and Intake sent gets a hint, not a tick.
+  await f.check('/api'+link,{});
+  steps=await row();
+  assert.equal(steps.intake.status,'working');assert.equal(steps.intake_sent.status,'working');
+  assert.match(steps.intake_sent.hint.why,/^Client opened the intake link /);
+  // A person's own choice wins, even Not started.
+  await f.admin(root+'/milestones',{step:'intake',period:'',status:'pending',version:0},'PUT');
+  steps=await row();
+  assert.equal(steps.intake.status,'pending');assert(!steps.intake.started);
+  // Submitting the intake marks Intake received done from the record, as before.
+  await f.check('/api'+link+'/submit',{method:'POST',body:{company:'Started Client',contact_name:'Lee',contact_email:'lee@example.test'}});
+  steps=await row();
+  assert.equal(steps.intake.status,'done');assert(steps.intake.evidence);
+});
+
 test('admins get a failed-email count for the banner and members do not', async t=>{
   const f=await fixture(t);
   const {setup}=await f.admin('/api/admin/accounts',{name:'Robin',email:'robin@example.test',role:'member',workspaces:['solutions']});
