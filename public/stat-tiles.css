@@ -33,7 +33,7 @@
   :is(.sales-metrics,.project-metrics) .metric-note { font-size: 11px; }
 }
 
-/* Coloured tiles (Dec 21): each tile gets a soft wash, border and icon square in its own tone.
+/* Coloured tiles (Dec 21): white tile; only the border, icon, number and note take the tile's tone.
    Colours follow meaning and match the milestone cards: Done/Won green, In progress blue, Waiting amber, Lost red. */
 :is(.sales-metrics,.project-metrics) > div { --tone: #3b5b86; --tone-bg: #eef3fa; --tone-line: #d3e0ef; --tone-ink: #1d3b63; }
 .sales-metrics > div:nth-child(1), .project-metrics > div:nth-child(2) { --tone: #2f7a52; --tone-bg: #eef8f2; --tone-line: #c9e7d5; --tone-ink: #1f5a3b; }
@@ -41,7 +41,7 @@
 .sales-metrics > div:nth-child(3), .project-metrics > div:nth-child(3) { --tone: #25639d; --tone-bg: #eef4fb; --tone-line: #cfe0f2; --tone-ink: #1c4a75; }
 .sales-metrics > div:nth-child(4), .project-metrics > div:nth-child(1) { --tone: #5b45a8; --tone-bg: #f4f1fc; --tone-line: #ddd5f4; --tone-ink: #45338a; }
 .sales-metrics > div:nth-child(5), .project-metrics > div:nth-child(4) { --tone: #a0620c; --tone-bg: #fdf6e7; --tone-line: #f2deb0; --tone-ink: #7f4d08; }
-:is(.sales-metrics,.project-metrics) > div, :is(.sales-metrics,.project-metrics) > div + div, :is(.sales-metrics,.project-metrics) > div:nth-child(n+3) { background: var(--tone-bg); border-color: var(--tone-line); }
+:is(.sales-metrics,.project-metrics) > div, :is(.sales-metrics,.project-metrics) > div + div, :is(.sales-metrics,.project-metrics) > div:nth-child(n+3) { background: #fff; border-color: color-mix(in srgb, var(--tone) 35%, #fff); }
 :is(.sales-metrics,.project-metrics) > div:nth-child(n) dd { color: var(--tone-ink); }
 :is(.sales-metrics,.project-metrics) > div::before { background: color-mix(in srgb, var(--tone) 14%, #fff); }
 :is(.sales-metrics,.project-metrics) > div::after { background: var(--tone); }
