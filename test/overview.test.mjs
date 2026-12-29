@@ -29,7 +29,7 @@ const part = (page, from, to) => page.slice(page.indexOf(`id="${from}"`), page.i
 const dueSection = part(html, 'ov-due', 'ov-soon'), soonSection = part(html, 'ov-soon', 'ov-replies');
 const text = s => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
-test('Needs you today lists late then today items, and skips closed intros and won, lost or client-only deals', () => {
+test('Today lists late then today items, and skips closed intros and won, lost or client-only deals', () => {
   for (const name of ['Late Lee', 'Today Tia', 'Open Deal', 'Northline']) assert.match(dueSection, new RegExp(name));
   for (const name of ['Closed Cal', 'Soon Sam', 'Far Fay', 'Lost Deal', 'Won Deal', 'Signed Mid Stage', 'Client Only']) assert.doesNotMatch(dueSection, new RegExp(name));
   assert.match(dueSection, /class="ov-count">4</);
@@ -50,6 +50,7 @@ test('The four key numbers match the lists and pages they open', () => {
   const stats = html.slice(html.indexOf('class="ov-stats"'), html.indexOf('id="ov-due"'));
   assert.match(text(stats), /Needs you 4 3 overdue · 1 today/);
   assert.match(text(stats), /Intros needing follow-up 0 of 4 open intros/);
+  assert.equal(stats.match(/ov-late/g).length, 1, 'red only where something is overdue');
   assert.match(text(stats), /Open pipeline value \$0 1 open deal/);
   assert.match(text(stats), /Project progress 17% 3 of 18 milestones done/);
   for (const url of ['#ov-due', '/introductions?view=all&amp;status=followup#ov-intros', '/work/solutions', '/projects']) assert.ok(stats.includes(`href="${url}"`), url);
@@ -74,7 +75,7 @@ test('The Overview shows recent replies that are in neither list above; view=all
   assert.deepEqual(recentReplies(intros, new Set(['c1~Listed Liv', 'c1~Late Lou'])).map(i => i.person), ['Newer Nia', 'Reply Ray']);
   const page = introductionsPage({ ...data, intros }, new URLSearchParams(), user, 'UTC');
   const card = page.slice(page.indexOf('id="ov-replies"'));
-  assert.match(text(card), /Recent replies 2 .*Newer Nia Introduction · Newer Nia Co · for Northline Yes, next week works\. 2d ago/);
+  assert.match(text(card), /Recent replies 2 .*Newer Nia Newer Nia Co → Northline Yes, next week works\. 2d ago/);
   // Nobody appears twice on the summary.
   for (const name of ['Newer Nia', 'Reply Ray', 'Listed Liv', 'Late Lou', 'Late Lee']) assert.equal(page.split(`<b>${name}</b>`).length, 2, name);
   assert.match(html, /href="\/introductions\?view=all"[^>]*>View all introductions/);
@@ -114,7 +115,7 @@ test('Without deal or project access the introductions still render', () => {
   assert.doesNotMatch(only, /Deals by stage|Project progress|Open pipeline value|id="ov-projects"/);
 });
 
-test('Needs you today adds one row for milestones that look done and links to the board', () => {
+test('Today adds one row for milestones that look done and links to the board', () => {
   const lib = [{ id: 'follow-ups', name: 'Client follow-ups', done: 0, total: 6, looks_done: 2 }, { id: 'onboarding', name: 'Onboarding', done: 1, total: 4, looks_done: 0 }];
   const page = introductionsPage(data, new URLSearchParams(), { id: 'u1', name: 'Taylor Reed' }, 'UTC', { board, projects, library: lib });
   const due = part(page, 'ov-due', 'ov-soon');
@@ -182,6 +183,7 @@ test('Each pipeline stage has one fixed colour, and added stages stay neutral', 
   assert.equal(new Set(used).size, 6, 'six different colours');
   for (const id of ids.slice(0, 5)) assert.equal(stageClass(id), 'stage-is-' + id);
   assert.equal(stageClass('sales_abc'), 'stage-is-other');
+  for (const id of ids) assert.match(css, new RegExp(`\\.stage-is-${id} \\{[^}]*--stage-tint: var\\(--c-tint-`));
   // The name is always beside the dot, and is escaped.
   assert.match(stagePill('dead', '<Lost>'), /<i class="stage-dot stage-is-dead" aria-hidden="true"><\/i>&lt;Lost&gt;/);
   // The Overview uses the same class as the board, so a stage looks the same on both.
@@ -192,4 +194,9 @@ test('Stat cards are neutral: a zero is quiet, and red is only for a loss above 
   const { statCards } = await import('../public/ui.mjs');
   const cards = statCards([{ label: 'Won', value: '$5' }, { label: 'Lost', value: '$0', zero: true, lost: true }, { label: 'Lost', value: '$9', lost: true }], 'Totals');
   assert.match(cards, /<dd>\$5<\/dd>.*<dd class="is-zero">\$0<\/dd>.*<dd class="is-lost">\$9<\/dd>/);
+});
+
+test('An overdue introduction shows its count in red on the follow-up card, and the count is of open introductions', () => {
+  const page = introductionsPage({ ...data, intros: [...data.intros, intro('Miss Mae', 'followup', '2026-12-12')] }, new URLSearchParams(), { id: 'u1' }, 'UTC');
+  assert.match(page, /Intros needing follow-up<\/span><b>1<\/b><small><span class="ov-late">1 overdue<\/span> · 5 open intros</);
 });

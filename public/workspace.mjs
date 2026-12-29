@@ -195,7 +195,7 @@ function boardView(data, query, admin) {
   const liveStages=new Set(data.stages.filter(stage=>!['signed','dead'].includes(stage.id)).map(stage=>stage.id));
   const extra=pipelineSummary(data.deals,[...liveStages]), usd=value=>money(value).replace(/\.00$/,''), deals=(count,word)=>count+' '+word;
   const notes={won:deals(extra.won.count,'won'),lost:deals(extra.lost.count,'lost')+(extra.lost.arr?' · '+usd(extra.lost.arr)+' ARR':''),
-    arr:extra.open.arr?'+'+usd(extra.open.arr)+' if every open deal is won':'Monthly retainers x 12',mrr:'Active retainers'};
+    arr:extra.open.arr?'+'+usd(extra.open.arr)+' if all open deals win':'Monthly retainers x 12',mrr:'Active retainers'};
   const open=visible.filter(row=>!row.signed_at && liveStages.has(row.stage)).length;
   return `<section class="sales-screen">${pageHead('Pipelines','Manage advisory opportunities from initial contact through a win or loss.',action('New engagement','ws-new','solutions','plus','primary'))}
     ${statCards([...Object.entries({won:'Won',lost:'Lost',arr:'ARR',mrr:'MRR'}).map(([key,label])=>({label,value:usd(totals[key]),help:definitions[key],note:notes[key],zero:!totals[key],lost:key==='lost'})),

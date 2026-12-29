@@ -114,12 +114,16 @@ const addDays = (date, n) => new Date(Date.parse(date + 'T12:00:00Z') + n * day)
 const shortDate = date => formatDate(date + 'T12:00:00Z', 'UTC', { year: undefined });
 const stepName = key => key.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
 
-const introSub = i => [i.company, 'for ' + i.client].filter(Boolean).join(' · ');
+// "Copper Kettle Group → Northline": who the person is with, then the client they were introduced to.
+const introSub = i => i.person && i.company ? i.company + ' → ' + i.client : 'For ' + i.client;
+// An introduction is clear from its arrow; deals and milestones name themselves.
+const under = i => i.kind === 'Introduction' ? i.sub : [i.kind === 'Milestones' ? 'Milestone' : i.kind, i.sub].filter(Boolean).join(' · ');
+const hover = i => [under(i), i.todo].filter(Boolean).join('\n');
 // "Add next step" opens the edit popup that already exists for the item, at its Next action field.
 const addStep = i => `data-action="sol-connection" data-client="${h(i.client_id)}" data-key="${h(i.key)}" data-focus="next_action"`;
 
 // Everything with a follow-up date: open introductions, open deals and unfinished project milestones.
-// `href` is where the item is handled; the rows in Needs you today and Coming up both go there.
+// `href` is where the item is handled; the rows in Today and Coming up both go there.
 function dueItems(data, board, projects, library) {
   const items = [];
   for (const i of data.intros) if (i.status !== 'closed' && i.due) items.push({ due: i.due, kind: 'Introduction', title: i.person || i.company,
@@ -162,7 +166,7 @@ const dueNow = (items, today, library) => {
 };
 
 // One line of a list. The title is the link and stretches over the whole line, with the full text on hover; "Add next step" sits above it.
-const line = (i, { when, late = '', body = '' }) => `<li class="ov-item"><a class="ov-what" href="${h(i.href)}"${i.todo ? ` title="${h(i.todo)}"` : ''}><b>${h(i.title)}</b><small>${h([i.kind === 'Milestones' ? 'Milestone' : i.kind, i.sub].filter(Boolean).join(' · '))}</small></a>
+const line = (i, { when, late = '', body = '' }) => `<li class="ov-item"><a class="ov-what" href="${h(i.href)}" title="${h(hover(i))}"><b>${h(i.title)}</b><small>${h(under(i))}</small></a>
       ${body}<span class="ov-when${late ? ' ov-late' : ''}"${late ? ` title="${h(late)}"` : ''}>${h(when)}</span>${icon('chevron')}</li>`;
 
 // Overdue first, then due today, in one list. The owner shows only when it is somebody else.
@@ -173,13 +177,13 @@ function needsYou(now, today, user) {
     return line(i, { when: late ? overdue(i.due, today) : i.due ? 'Today' : 'To confirm', late: late ? 'Due ' + shortDate(i.due) : '',
       body: `<span class="ov-todo">${todo}${owner ? `<small>${h(owner)}</small>` : ''}</span>` });
   });
-  return card('ov-due', 'ov-due-title', 'Needs you today', now.length, rows.length ? folded(rows, 'ov-items') : '<p class="ov-clear">Nothing is overdue or due today.</p>');
+  return card('ov-due', 'ov-due-title', 'Today', now.length, rows.length ? folded(rows, 'ov-items') : '<p class="ov-clear">Nothing is overdue or due today.</p>');
 }
 
 // The next 14 days as a dated list.
 const upcoming = (items, today) => items.filter(i => i.due > today && i.due <= addDays(today, 14));
 function comingUp(soon) {
-  const rows = soon.map(i => `<li class="ov-item"><time datetime="${h(i.due)}">${h(shortDate(i.due))}</time><a class="ov-what" href="${h(i.href)}"><b>${h(i.title)}</b><small>${h([i.kind, i.todo].filter(Boolean).join(' · '))}</small></a>${icon('chevron')}</li>`);
+  const rows = soon.map(i => `<li class="ov-item"><time datetime="${h(i.due)}">${h(shortDate(i.due))}</time><a class="ov-what" href="${h(i.href)}" title="${h(hover(i))}"><b>${h(i.title)}</b><small>${h(i.kind === 'Introduction' ? i.sub : [i.kind, i.todo].filter(Boolean).join(' · '))}</small></a>${icon('chevron')}</li>`);
   return card('ov-soon', 'ov-soon-title', 'Coming up', soon.length, rows.length ? folded(rows, 'ov-items ov-next') : '<p class="ov-clear">Nothing is due in the next 14 days.</p>');
 }
 
@@ -201,12 +205,13 @@ const isOpenStage = s => !['signed', 'dead'].includes(s.id);
 const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
 const usd = cents => money(cents).replace(/\.00$/, '');
 
-// Four key numbers. Each uses the same rule as the page it opens, so the two always agree.
+// Four key numbers, neutral except for an overdue count in red. Each uses the same rule as the page it opens, so the two always agree.
 function keyNumbers(now, data, board, library) {
   const late = now.filter(i => i.due && i.due < data.today).length, today = now.filter(i => i.due === data.today).length;
-  const follow = data.intros.filter(i => i.status === 'followup').length;
-  const cards = [['#ov-due', 'Needs you', now.length, now.length ? [late && late + ' overdue', today && today + ' today', now.length - late - today && '1 to confirm'].filter(Boolean).join(' · ') : 'Nothing waiting', !now.length],
-    ['/introductions?view=all&status=followup#ov-intros', 'Intros needing follow-up', follow, 'of ' + plural(data.intros.filter(i => i.status !== 'closed').length, 'open intro'), !follow]];
+  const following = data.intros.filter(i => i.status === 'followup'), follow = following.length, lateIntros = following.filter(i => i.due && i.due < data.today).length;
+  const openIntros = plural(data.intros.filter(i => i.status !== 'closed').length, 'open intro');
+  const cards = [['#ov-due', 'Needs you', now.length, now.length ? [today && today + ' today', now.length - late - today && '1 to confirm'].filter(Boolean).join(' · ') : 'Nothing waiting', !now.length, late],
+    ['/introductions?view=all&status=followup#ov-intros', 'Intros needing follow-up', follow, lateIntros ? openIntros : 'of ' + openIntros, !follow, lateIntros]];
   if (board) {
     const { open } = pipelineSummary(board.deals, board.stages.filter(isOpenStage).map(s => s.id));
     cards.push(['/work/solutions', 'Open pipeline value', usd(open.value), plural(open.count, 'open deal'), !open.value]);
@@ -215,8 +220,8 @@ function keyNumbers(now, data, board, library) {
     const done = library.reduce((n, p) => n + p.done, 0), total = library.reduce((n, p) => n + p.total, 0);
     cards.push(['/projects', 'Project progress', (total ? Math.round(done / total * 100) : 0) + '%', `${done} of ${plural(total, 'milestone')} done`, !done]);
   }
-  return `<nav class="ov-stats" aria-label="Key numbers">${cards.map(([url, label, value, note, zero]) =>
-    `<a href="${h(url)}"><span>${h(label)}</span><b${zero ? ' class="ov-quiet"' : ''}>${h(value)}</b><small>${h(note)}</small></a>`).join('')}</nav>`;
+  return `<nav class="ov-stats" aria-label="Key numbers">${cards.map(([url, label, value, note, zero, late]) =>
+    `<a href="${h(url)}"><span>${h(label)}</span><b${zero ? ' class="ov-quiet"' : ''}>${h(value)}</b><small>${late ? `<span class="ov-late">${late} overdue</span>${note ? ' · ' : ''}` : ''}${h(note)}</small></a>`).join('')}</nav>`;
 }
 
 // Same numbers as the Project management page: each project's done and total milestones across clients.

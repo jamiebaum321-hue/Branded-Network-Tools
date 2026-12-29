@@ -1,4 +1,4 @@
-/* Overview page (/introductions): key numbers, Needs you today and Coming up, recent replies, projects and deals.
+/* Overview page (/introductions): key numbers, Today and Coming up, recent replies, projects and deals.
    Colours, spacing and corners come from the tokens in calm.css. */
 
 .intro-page { display: grid; gap: var(--c-gap); }
@@ -11,6 +11,7 @@
 .ov-stats span, .ov-stats small { font-size: 13px; color: var(--c-second); }
 .ov-stats small { font-size: 12px; }
 .ov-stats b { font-size: 24px; font-weight: 600; line-height: 1.3; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.ov-stats small .ov-late { color: var(--c-red); font: inherit; }
 .ov-stats b.ov-quiet { color: var(--c-quiet); }
 
 /* One card per section, no boxes inside */
@@ -25,7 +26,7 @@
 .ov-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--c-gap); align-items: start; }
 .ov-pair-due { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 
-/* Needs you today, Coming up, Recent replies: the title's link stretches over the whole row. Text wraps instead of being cut. */
+/* Today, Coming up, Recent replies: the title's link stretches over the whole row. Text wraps instead of being cut. */
 .ov-card ul { list-style: none; margin: 0; padding: 0; }
 .ov-item { display: grid; position: relative; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 84px 14px; align-items: center; gap: 12px; min-height: 48px; padding: 6px 16px; border-top: 1px solid var(--c-line); color: var(--c-ink); font-size: 13px; text-decoration: none; }
 .ov-next .ov-item { grid-template-columns: 48px minmax(0, 1fr) 14px; }
@@ -34,6 +35,8 @@
 .ov-what { color: inherit; text-decoration: none; }
 .ov-what::after { content: ''; position: absolute; inset: 0; }
 .ov-item :is(b, small), .ov-todo { min-width: 0; overflow-wrap: anywhere; }
+/* The line under a name stays on one line; a very long one ends in an ellipsis and shows in full on hover. */
+.ov-what small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A very long next step or reply stops at three lines; the rest shows on hover. */
 .ov-todo > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .ov-add { position: relative; z-index: 1; min-height: 28px; margin: 0; padding: 0; border: 0; background: none; color: var(--c-second); font: inherit; text-decoration: underline; text-decoration-color: var(--c-line); text-underline-offset: 3px; cursor: pointer; }
