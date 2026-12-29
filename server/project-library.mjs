@@ -90,7 +90,7 @@ function library(s,actor,date,key,details=false,zone='UTC') {
       return {...c,steps,complete,percent:columns.length?Math.round(100*complete/columns.length):0};
     });
     const total=assigned.length*columns.length;
-    projects.push({...p,manage:canManage(p,actor),count:rows.length,looks_done:looksDone,stage_count:columns.length,done,total,
+    projects.push({...p,manage:canManage(p,actor),count:rows.length,looks_done:looksDone,stage_count:columns.length,stage_ids:columns.map(c=>c.id),done,total,
       percent:total?Math.round(100*done/total):0,...(details?{rows,stages:columns}:{})});
   }
   if(key && !projects.length) throw new AppError(404,'Project not found.');

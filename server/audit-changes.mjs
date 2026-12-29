@@ -8,7 +8,7 @@ const recorded = new Set([
   'stage', 'status', 'due', 'due_at', 'next_action', 'next_step', 'outcome', 'company', 'person', 'contact_name', 'email', 'category', 'health', 'origin',
   'contact', 'direction', 'contact_email', 'campaign', 'agency', 'parent_agency', 'advertiser', 'source', 'first_meeting_day', 'term',
   'billing_name', 'billing_email', 'report_email', 'monthly', 'deal_value', 'project_fee', 'target', 'raised', 'fee_percent', 'open_signal',
-  'billing_state', 'invoice_ref', 'cadence', 'icon', 'all_clients', 'clients', 'milestones',
+  'billing_state', 'kind', 'occurred_at', 'meeting_at', 'reportable', 'solutions_copied', 'invoice_ref', 'cadence', 'icon', 'all_clients', 'clients', 'milestones',
 ]);
 const same = (a, b) => JSON.stringify(a ?? '') === JSON.stringify(b ?? '');
 

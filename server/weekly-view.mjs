@@ -39,7 +39,9 @@ function weeklyPreview(s,actor,client,query,zone) {
   const connections=new Map();
   for(const entry of s.all(`SELECT a.entity_id,a.details,n.company,n.person FROM audit_log a JOIN client_connections n ON n.client_id=a.client_id AND n.node_key=a.entity_id
     WHERE a.action='connection.saved' AND a.client_id=? AND a.at>=? AND a.at<? ORDER BY a.at,a.seq`,...window)) {
-    const d=JSON.parse(entry.details),label=[d.company||entry.company,d.person??entry.person].filter(Boolean).join(' · ');
+    const d=JSON.parse(entry.details);
+    if(d.internal) continue;
+    const label=[d.company||entry.company,d.person??entry.person].filter(Boolean).join(' · ');
     connections.set(entry.entity_id,[label,relationshipStages[d.stage]||'Connection updated',d.next_action].filter(Boolean).join(' · '));
   }
   const brief=s.get(`SELECT b.goals,b.deliverables,(SELECT json_extract(answers,'$.priorities') FROM submissions WHERE client_id=c.id

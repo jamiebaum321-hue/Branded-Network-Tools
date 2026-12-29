@@ -3,7 +3,8 @@
 import { AppError, canAccessClient, clientScope, iso } from './store.mjs';
 import { checkLine, day as validDay, todayKey } from './engagements.mjs';
 import { clientWorkspace, mapInputs, recordIntroduction, relationshipMap, saveConnection, trackerStatus } from './solution-clients.mjs';
-import { object, str, validate } from './validation.mjs';
+import { midnight } from './dashboard.mjs';
+import { bool, object, str, validate } from './validation.mjs';
 
 const day = 86400000;
 
@@ -31,7 +32,7 @@ export function introductionTracker(s, a, config, now = new Date()) {
         introduced_at: introduced?.occurred_at || '', idle_days: idleDays,
         latest: latest ? { kind: latest.kind, at: latest.occurred_at, notes: latest.notes || '' } : null,
         // Staff-only internal notes stay out; the tracker shows what was logged as the update.
-        events: n.events.slice(0, 12).map(e => ({ kind: e.kind, at: e.occurred_at, author: e.author, notes: e.notes || '' })),
+        events: n.events.slice(0, 12).map(e => ({ id: e.legacy ? '' : e.id, reportable: Boolean(e.legacy || e.reportable), kind: e.kind, at: e.occurred_at, author: e.author, notes: e.notes || '' })),
       });
     }
   }
@@ -46,25 +47,32 @@ export function introductionTracker(s, a, config, now = new Date()) {
 
 export const addIntroductionSchema = object({
   client_id: str(80), company: str(180, 0), person: str(150, 0), email: str(254, 0), owner_id: str(80, 0), due: str(10, 0), source_key: str(420),
+  sent: bool, sent_on: str(10, 0), reportable: bool,
 }, ['client_id', 'source_key']);
 
-// Adds a person to the client's Introduction map (or reuses the existing entry) and logs the intro email as sent,
-// so the summary and the map stay one record.
+// Adds a person to the client's Introduction map (or reuses the existing entry), so the summary and the map stay one record.
+// The intro email is logged as sent unless `sent` is false; then the person waits as Not started.
 export function addIntroduction(s, a, input, config = {}) {
   checkLine(s, a, 'solutions');
   const d = validate(addIntroductionSchema, input);
   if (!d.person?.trim() && !d.company?.trim()) throw new AppError(400, 'Enter a person or a company.');
   if (d.due) validDay(d.due);
+  const sent = d.sent !== false, today = todayKey(config.timeZone);
+  if (sent && d.sent_on && d.sent_on > today) throw new AppError(400, 'The sent date cannot be in the future.');
+  // Only a day is known for an earlier email, so it is logged at midday.
+  const at = sent && d.sent_on && d.sent_on !== today ? new Date(midnight(d.sent_on, config.timeZone) + day / 2).toISOString() : iso();
   const company = d.company?.trim() || '', person = d.person?.trim() || '';
   const find = () => clientWorkspace(s, a, d.client_id).connections.find(n => n.company === company && (n.contact_name || n.person) === person);
   const existing = find();
   saveConnection(s, a, {
     client_id: d.client_id, version: existing?.version || 0, company, person,
     category: existing?.category || 'other', health: existing?.health || 'unrated',
-    stage: existing && existing.stage !== 'identified' ? existing.stage : 'contacted',
+    stage: existing && existing.stage !== 'identified' ? existing.stage : sent ? 'contacted' : 'planning',
     owner_id: d.owner_id || existing?.owner_id || '', ...(d.email ? { email: d.email } : {}),
-  });
+    ...(!sent && d.due ? { due: d.due } : {}),
+    // Someone who has not been introduced yet, or whose introduction was marked internal, is not announced to the client.
+  }, config, !sent || d.reportable === false);
   const node = find();
-  recordIntroduction(s, a, { client_id: d.client_id, key: node.key, kind: 'sent', occurred_at: iso(), source_key: d.source_key, ...(d.due ? { due: d.due } : {}) }, config);
+  if (sent) recordIntroduction(s, a, { client_id: d.client_id, key: node.key, kind: 'sent', occurred_at: at, source_key: d.source_key, reportable: d.reportable !== false, ...(d.due ? { due: d.due } : {}) }, config);
   return { key: node.key };
 }

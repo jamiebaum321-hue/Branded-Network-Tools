@@ -12,10 +12,11 @@ const names = {
   sca: 'SCA terms', workspaces: 'Workspace access', step: 'Milestone', milestones: 'Milestones', milestone_order: 'Milestone order',
   checklist: 'Intake checklist', branded_relationship: 'Branded relationship', cadence: 'Repeats', category: 'Group', health: 'Relationship health',
   person: 'Person', contact_name: 'Contact name', signed_day: 'Signed on', signed_at: 'Was signed on', notified: 'Accounting emailed',
-  destination: 'Deals moved to', moved: 'Deals moved', line: 'Workspace', kind: 'Type', to: 'Sent to', order: 'New order', revision: 'Version',
+  destination: 'Deals moved to', moved: 'Deals moved', line: 'Workspace', kind: 'Type', occurred_at: 'Activity time', meeting_at: 'Meeting time', reportable: 'In the client’s weekly update',
+  solutions_copied: 'Shared Solutions mailbox copied', recipient: 'Referred to', recipient_title: 'Referred contact title', recipient_email: 'Referred contact email', to: 'Sent to', order: 'New order', revision: 'Version',
 };
 // Ids and nested data that mean nothing on their own. They stay in Technical details.
-const technical = new Set(['via', 'connection', 'changes', 'edited', 'fields', 'event', 'card_id', 'suggestion_id', 'followup_id', 'namespace', 'counts']);
+const technical = new Set(['via', 'connection', 'changes', 'edited', 'fields', 'event', 'card_id', 'suggestion_id', 'followup_id', 'namespace', 'counts', 'internal']);
 // Says which milestone or activity was changed, so it shows next to the changes themselves.
 const context = new Set(['step', 'period', 'kind']);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-/i;
@@ -41,7 +42,7 @@ export function auditReader(store, zone = 'UTC') {
     if (Array.isArray(value)) return value.map(v => show(field, v, row)).filter(Boolean).join(', ') || 'None';
     if (value === null || value === undefined || value === '') return 'Empty';
     if (typeof value === 'object') return '';
-    if (['enabled', 'onboarding_alerts', 'all_clients', 'notified'].includes(field)) return value ? 'Yes' : 'No';
+    if (['enabled', 'onboarding_alerts', 'all_clients', 'notified', 'reportable', 'solutions_copied'].includes(field)) return value ? 'Yes' : 'No';
     const text = String(value), module = row.action.split('.')[0];
     if (field === 'owner_id' || field === 'member_ids') return user(text);
     if (field === 'clients') return client(text);

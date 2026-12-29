@@ -814,6 +814,7 @@ test('tutorial visits are per account and each tab has a short actionable tutori
   for (const tab of ['intake','map','people','notes','reports','account']) assert.equal(resolve('/clients/id?tab='+tab),'client-'+tab);
   for (const tab of ['operations','audit','deleted','import','mcp']) assert.equal(resolve('/admin?tab='+tab),'settings-'+tab);
   assert.equal(resolve('/admin?tab=accounts'),'settings-team');
+  assert.equal(resolve('/introductions'),'overview');
   assert.equal(resolve('/projects?board=sales'),'project-board');
   assert.equal(resolve('/work/solutions/id?tab=activity'),'deal-activity');
   const visit = '/api/profile/tutorials/pipelines';

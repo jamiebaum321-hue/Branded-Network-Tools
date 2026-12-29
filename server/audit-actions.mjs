@@ -11,7 +11,7 @@ export const knownAuditActions = Object.freeze([
   'draft.reviewed', 'draft.template_created', 'engagement.created', 'engagement.followup', 'engagement.reopened', 'engagement.shared',
   'engagement.updated', 'file.added', 'file.deleted', 'file.renamed', 'file.restored', 'followup.completed', 'inquiry.disabled',
   'intake.email_queued', 'intake.imported', 'intake.link_copied', 'intake.link_created', 'intake.links_revoked', 'intake.pdf_exported',
-  'intake.submitted', 'intake.viewed', 'introduction.activity', 'mcp.read', 'mcp.token_issued', 'mcp.token_revoked', 'mcp.write',
+  'intake.submitted', 'intake.viewed', 'introduction.activity', 'introduction.activity_edited', 'mcp.read', 'mcp.token_issued', 'mcp.token_revoked', 'mcp.write',
   'media.mail_reviewed', 'pitch.updated', 'profile.password_changed', 'profile.updated', 'project.brief_updated', 'project.clients_added',
   'project.created', 'project.deleted', 'project.milestone_updated', 'project.restored', 'project.stage_added', 'project.updated', 'report.drafted',
   'report.exported', 'report.queued', 'research.saved', 'sales.stage_created', 'sales.stage_removed', 'sales.stage_renamed',

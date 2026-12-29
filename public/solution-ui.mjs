@@ -4,7 +4,7 @@ import { lines, stages, statuses as workStatuses } from './business-lines.mjs';
 import { clientForm } from './views.mjs';
 import { overview, profileView, reportsView, workView } from './workspace.mjs';
 import { emailsView, lastSentLine } from './email-status.mjs';
-import { departments, groupInfo, groups, healthStates, introKinds, introOrigins, relationshipStages } from './solution-model.mjs';
+import { departments, groupInfo, groups, healthStates, introKinds, introOrigins, relationshipStages, reportChoices } from './solution-model.mjs';
 
 const choices = (values) => Object.entries(values).map(([id,name])=>({id,name}));
 const primary = (label) => btn(label,{type:'submit',kind:'primary'});
@@ -157,6 +157,31 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
   const dayFromNow=n=>new Date(Date.parse(new Intl.DateTimeFormat('en-CA',{timeZone:getZone(),year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()))+n*86400000).toISOString().slice(0,10);
   // Says what an empty follow-up date will do, because the server clears a date that has been reached.
   const dueHint=due=>!due?'':(due<=dayFromNow(0)?'Was due ':'Now set to ')+formatDate(due+'T12:00:00Z','UTC')+(due<=dayFromNow(0)?'. Leave empty to clear it.':'. Leave empty to keep it.');
+  const localTime=at=>{const t=new Date(at);return new Date(t.getTime()-t.getTimezoneOffset()*60000).toISOString().slice(0,16);};
+  // The same questions for a new update and for correcting a saved one. `plan` is what goes between the notes and the weekly update question.
+  const eventFields=(n,e,plan)=>'<h3>'+h([n.company,n.contact_name||n.person].filter(Boolean).join(' · '))+'</h3>'+
+    select('What happened?','kind',choices(introKinds),e.kind,'Choose one',true)+field('Activity time','occurred_at',localTime(e.occurred_at),{type:'datetime-local',required:true})+
+    `<label class="check" data-event-field="mail"><input type="checkbox" name="solutions_copied"${e.solutions_copied?' checked':''}> Shared Solutions mailbox was copied</label>`+
+    '<fieldset class="review-section" data-event-field="handoff"><legend>Referred contact</legend>'+field('Name','recipient',e.recipient,{max:150})+
+    field('Title','recipient_title',e.recipient_title,{max:150})+field('Email','recipient_email',e.recipient_email,{type:'email',max:254})+'</fieldset>'+
+    '<div data-event-field="meeting">'+field('Meeting time','meeting_at',e.meeting_at?localTime(e.meeting_at):'',{type:'datetime-local'})+'</div>'+
+    field('Update or outcome','notes',e.notes,{type:'textarea',max:8000})+plan+
+    select('Show in the client’s weekly update?','reportable',reportChoices,e.reportable,'Choose one',true)+
+    `<details class="ws-fold"${e.internal_notes?' open':''}><summary>Internal notes or call transcript</summary>`+field('Internal notes','internal_notes',e.internal_notes,{type:'textarea',max:8000})+'</details>';
+  // Shows only the questions that fit what happened.
+  const eventGroups=f=>{
+    const kind=f.elements.kind.value;
+    for(const [key,show] of Object.entries({mail:['sent','followup'].includes(kind),handoff:kind==='handoff',meeting:['scheduled','missed','meeting'].includes(kind)})) {
+      const group=f.querySelector('[data-event-field="'+key+'"]');group.hidden=!show;
+      for(const input of group.querySelectorAll('input')) input.disabled=!show;
+    }
+  };
+  const eventData=(v)=>{
+    const {client,...d}=Object.fromEntries(v);d.occurred_at=new Date(d.occurred_at).toISOString();
+    if(d.meeting_at) d.meeting_at=new Date(d.meeting_at).toISOString();
+    d.solutions_copied=v.has('solutions_copied');d.reportable=d.reportable==='yes';
+    return [client,d];
+  };
   const actions={
     ...projects.actions,
     'sol-intake-send':async b=>{
@@ -169,17 +194,16 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
     'intro-log':async b=>{
       const c=b.dataset.client||currentClient(), n=(await latest(c)).connections.find(r=>r.key===b.dataset.key);
       if(!n) throw new Error('Reopen the target to log activity.');
-      const day=new Date(),local=new Date(day.getTime()-day.getTimezoneOffset()*60000).toISOString().slice(0,16);
       showDialog('Log introduction activity',form('intro-log',hidden('client',c)+hidden('key',n.key)+hidden('source_key',crypto.randomUUID())+
-        '<h3>'+h([n.company,n.contact_name||n.person].filter(Boolean).join(' · '))+'</h3>'+
-        select('What happened?','kind',choices(introKinds),'sent')+field('Activity time','occurred_at',local,{type:'datetime-local',required:true})+
-        '<label class="check" data-event-field="mail"><input type="checkbox" name="solutions_copied"> Shared Solutions mailbox was copied</label>'+
-        '<fieldset class="review-section" data-event-field="handoff" hidden><legend>Referred contact</legend>'+field('Name','recipient','',{max:150})+
-        field('Title','recipient_title','',{max:150})+field('Email','recipient_email','',{type:'email',max:254})+'</fieldset>'+
-        '<div data-event-field="meeting" hidden>'+field('Meeting time','meeting_at','',{type:'datetime-local'})+'</div>'+
-        field('Update or outcome','notes','',{type:'textarea',max:8000})+field('Next action','next_action','',{max:400})+
-        field('Follow-up due','due','',{type:'date',hint:dueHint(n.due)})+'<label class="check"><input type="checkbox" name="reportable" checked> Include this update in the client’s weekly report</label>'+
-        '<details class="ws-fold"><summary>Internal notes or call transcript</summary>'+field('Internal notes','internal_notes','',{type:'textarea',max:8000})+'</details>'+primary('Save activity')));
+        eventFields(n,{occurred_at:new Date().toISOString()},field('Next action','next_action','',{max:400})+field('Follow-up due','due','',{type:'date',hint:dueHint(n.due)}))+primary('Save activity')));
+      eventGroups(document.querySelector('#dialog [data-form="intro-log"]'));
+    },
+    'intro-edit':async b=>{
+      const c=b.dataset.client||currentClient(), n=(await latest(c)).connections.find(r=>r.key===b.dataset.key), e=n?.events.find(v=>v.id===b.dataset.event);
+      if(!e) throw new Error('This update is no longer available. Refresh the page.');
+      showDialog('Edit introduction activity',form('intro-edit',hidden('client',c)+hidden('key',n.key)+hidden('event',e.id)+hidden('version',n.version)+
+        eventFields(n,{...e,reportable:e.reportable?'yes':'no'},'<p class="quiet">This corrects the saved update only. Change the next action or follow-up date on the person.</p>')+primary('Save changes')));
+      eventGroups(document.querySelector('#dialog [data-form="intro-edit"]'));
     },
     'weekly-log':b=>{
       const {client,deal,step,week}=b.dataset;
@@ -208,11 +232,12 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
         field('Connection notes','notes',n.notes,{type:'textarea',max:4000})+primary('Save connection'))+
         (n.key?`<section class="panel intro-history"><div class="section-toolbar"><h3>Introduction history</h3>${action('Log activity','intro-log',`data-key="${h(n.key)}" data-client="${h(c)}"`,'plus')}</div>
           <small>${n.open_confirmed?'Email open confirmed':n.open_signal==='unopened'?'No open observed':'Email open unknown'}${n.unanswered?' · Awaiting reply':''}</small>
-          ${(n.events||[]).map(e=>`<article class="ws-entry"><strong>${h(introKinds[e.kind]||e.kind)}</strong><small>${h(formatDate(e.occurred_at,getZone()))} · ${h(e.author)}${e.solutions_copied?' · Solutions copied':''}</small>
+          ${(n.events||[]).map(e=>`<article class="ws-entry"><strong>${h(introKinds[e.kind]||e.kind)}</strong><small>${h(formatDate(e.occurred_at,getZone()))} · ${h(e.author)}${e.solutions_copied?' · Solutions copied':''}${e.reportable===0?' · Internal':''}</small>
           ${[e.recipient,e.recipient_title,e.recipient_email].some(Boolean)?'<p>Referred to '+h([e.recipient,e.recipient_title,e.recipient_email].filter(Boolean).join(' · '))+'</p>':''}
           ${e.meeting_at?'<p>Call '+h(formatDate(e.meeting_at,getZone()))+'</p>':''}${e.notes?'<p class="multiline">'+h(e.notes)+'</p>':''}
           ${e.internal_notes?'<details><summary>Internal notes</summary><p class="multiline">'+h(e.internal_notes)+'</p></details>':''}
-          ${e.next_action||e.due?'<small>'+h([e.next_action,e.due].filter(Boolean).join(' · '))+'</small>':''}</article>`).join('')||'<p>No activity recorded yet.</p>'}</section>`:'')+
+          ${e.next_action||e.due?'<small>'+h([e.next_action,e.due].filter(Boolean).join(' · '))+'</small>':''}
+          ${e.legacy?'':action('Edit','intro-edit',`data-key="${h(n.key)}" data-client="${h(c)}" data-event="${h(e.id)}"`,'edit')}</article>`).join('')||'<p>No activity recorded yet.</p>'}</section>`:'')+
         (evidence?`<section class="evidence"><h3>Sources</h3><ul>${evidence}</ul></section>`:''));
     },
     'sol-person':async(b)=>{
@@ -255,25 +280,30 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
     },
   };
   document.addEventListener('change',e=>{
-    if(!e.target.matches('[data-form="intro-log"] [name="kind"]')) return;
+    if(!e.target.matches(':is([data-form="intro-log"],[data-form="intro-edit"]) [name="kind"]')) return;
     const kind=e.target.value, f=e.target.form;
-    for(const [key,show] of Object.entries({mail:['sent','followup'].includes(kind),handoff:kind==='handoff',meeting:['scheduled','missed','meeting'].includes(kind)})) {
-      const group=f.querySelector('[data-event-field="'+key+'"]');group.hidden=!show;
-      for(const input of group.querySelectorAll('input')) input.disabled=!show;
-    }
+    eventGroups(f);
+    if(f.dataset.form==='intro-edit') return;
     // A follow-up suggests the next date two days out, as a new introduction does. A date someone typed is left alone.
     const due=f.elements.due;
     if(kind==='followup' && !due.value) due.value=due.dataset.suggested=dayFromNow(2);
     else if(kind!=='followup' && due.dataset.suggested && due.value===due.dataset.suggested) due.value='';
-    // A BCC check-in reminder is internal, so keep it out of the client's weekly report by default.
-    f.querySelector('[name="reportable"]').checked=kind!=='bcc';
+    // A BCC check-in reminder is internal, so No is filled in for it. An answer someone chose is left alone.
+    const report=f.elements.reportable;
+    if(kind==='bcc' && !report.value) report.value=report.dataset.suggested='no';
+    else if(kind!=='bcc' && report.dataset.suggested) {
+      if(report.value===report.dataset.suggested) report.value='';
+      delete report.dataset.suggested;
+    }
   });
   const forms={...projects.forms,
     'intro-log':async(f,v)=>{
-      const {client,...d}=Object.fromEntries(v);d.occurred_at=new Date(d.occurred_at).toISOString();
-      if(d.meeting_at) d.meeting_at=new Date(d.meeting_at).toISOString();
-      d.solutions_copied=v.has('solutions_copied');d.reportable=v.has('reportable');
+      const [client,d]=eventData(v);
       await api('/api/clients/'+encodeURIComponent(client)+'/introductions/activity','POST',d);await saved('Introduction activity recorded.');
+    },
+    'intro-edit':async(f,v)=>{
+      const [client,d]=eventData(v);d.version=Number(d.version);
+      await api('/api/clients/'+encodeURIComponent(client)+'/introductions/activity','PUT',d);await saved('Update corrected.');
     },
     'weekly-log':async(f,v)=>{
       const {deal,client,...d}=Object.fromEntries(v);
