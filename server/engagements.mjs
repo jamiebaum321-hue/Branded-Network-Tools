@@ -13,6 +13,7 @@ import {
   requireAdmin,
   requireHuman,
 } from './store.mjs';
+import { changesBetween, listChange } from './audit-changes.mjs';
 import { primaryEngagement } from './client-links.mjs';
 import { insertClient } from './clients.mjs';
 import { choice, email, int, list, num, object, str, validate } from './validation.mjs';
@@ -102,9 +103,10 @@ export function setMembership(s, a, userId, input) {
   const { workspaces } = validate(object({ workspaces: list(lineSchema, 3) }), input);
   if (!s.get('SELECT 1 FROM users WHERE id=?', userId)) throw new AppError(404, 'Account not found.');
   return s.tx(() => {
+    const before = s.all('SELECT line FROM workspace_members WHERE user_id=?', userId).map(m => m.line);
     s.run('DELETE FROM workspace_members WHERE user_id=?', userId);
     for (const line of new Set(workspaces)) s.run('INSERT INTO workspace_members VALUES(?,?)', userId, line);
-    audit(s, a, 'workspace.access', 'user', userId, null, { workspaces });
+    audit(s, a, 'workspace.access', 'user', userId, null, { workspaces, changes: listChange('workspaces', before, workspaces) });
     return { workspaces };
   });
 }
@@ -534,7 +536,11 @@ function applyDealChange(s, a, key, input, config) {
       );
     if (row.signed_at && !row.details.billing_email && d.billing_email && hasAccountingHandoff(s, key))
       accounting(s, updated, 'billing_completed', config);
-    audit(s, a, 'engagement.updated', 'engagement', key, client, { stage: next });
+    // Stage names are kept as they read today, so the entry still makes sense if a stage is renamed or deleted later.
+    const fields = ['stage', 'title', 'owner_id', ...Object.keys(labels), 'sca'];
+    audit(s, a, 'engagement.updated', 'engagement', key, client, { stage: next, ...changesBetween(
+      { ...row.details, stage: names[row.stage] ?? row.stage, title: row.title, owner_id: row.owner_id },
+      { ...d, stage: names[next] ?? next, title: updated.title, owner_id: owner }, fields) });
     return { id: key, version: row.version + 1 };
   });
 }
@@ -608,6 +614,7 @@ export function shareDeal(s, a, key, input) {
     const row = engagement(s, a, key),
       allowed = new Set(workspaceAccounts(s, a, row.line).map((x) => x.id));
     if (users.some((v) => !allowed.has(v))) throw new AppError(400, 'Choose active workspace members.');
+    const before = s.all('SELECT user_id FROM engagement_members WHERE engagement_id=?', key).map(m => m.user_id);
     s.run('DELETE FROM engagement_members WHERE engagement_id=?', key);
     if (row.client_id) {
       const clientOwner=s.get('SELECT owner_id FROM clients WHERE id=?',row.client_id).owner_id;
@@ -622,7 +629,7 @@ export function shareDeal(s, a, key, input) {
       s.run('INSERT INTO engagement_members VALUES(?,?)', key, person);
       if (row.client_id) s.run('INSERT INTO client_members VALUES(?,?) ON CONFLICT DO NOTHING', row.client_id, person);
     }
-    audit(s, a, 'engagement.shared', 'engagement', key, row.client_id);
+    audit(s, a, 'engagement.shared', 'engagement', key, row.client_id, { changes: listChange('member_ids', before, users) });
     return { ok: true };
   });
 }
@@ -729,7 +736,8 @@ export function finishItem(s, a, key, item, input) {
         iso(),
         item
       );
-      audit(s, a, 'activity.updated', 'work_item', item, null, { status });
+      audit(s, a, 'activity.updated', 'work_item', item, null, { status, ...changesBetween(previous,
+        { status, notes: notes ?? previous.notes, due: nextDue, owner_id: nextOwner }) });
     }
     return { ok: true };
   });

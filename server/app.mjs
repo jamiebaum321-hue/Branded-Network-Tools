@@ -52,6 +52,7 @@ const assets = new Map(Object.entries({
   '/stat-tiles.css': ['stat-tiles.css','text/css; charset=utf-8'],
   '/looks-done.css': ['looks-done.css','text/css; charset=utf-8'],
   '/milestones.css': ['milestones.css','text/css; charset=utf-8'],
+  '/portal.css': ['portal.css','text/css; charset=utf-8'],
   '/map-button.css': ['map-button.css','text/css; charset=utf-8'],
   '/map-button.mjs': ['map-button.mjs','text/javascript; charset=utf-8'],
   '/intro-tracker.mjs': ['intro-tracker.mjs','text/javascript; charset=utf-8'],
@@ -68,6 +69,7 @@ const assets = new Map(Object.entries({
   '/solution-ui.mjs': ['solution-ui.mjs', 'text/javascript; charset=utf-8'],
   '/solution-model.mjs': ['solution-model.mjs', 'text/javascript; charset=utf-8'],
   '/week-range.mjs': ['week-range.mjs', 'text/javascript; charset=utf-8'],
+  '/weekly-items.mjs': ['weekly-items.mjs', 'text/javascript; charset=utf-8'],
   '/solutions.css': ['solutions.css', 'text/css; charset=utf-8'],
   '/workspace.css': ['workspace.css', 'text/css; charset=utf-8'],
   '/ui.mjs': ['ui.mjs', 'text/javascript; charset=utf-8'],
@@ -296,7 +298,7 @@ export function createApp(store, config) {
     from: selectQuery(url, 'from', str(10)), to: selectQuery(url, 'to', str(10)),
     sort: selectQuery(url, 'sort', choice('at', 'actor', 'module', 'verb')), dir: selectQuery(url, 'dir', choice('asc', 'desc')),
     offset: boundedInt(url.searchParams.get('offset'), 0, 1000000),
-  }, config.timeZone)));
+  }, config.timeZone), config.timeZone));
   route('POST', '/api/admin/audit/([0-9]{1,15})/restore', ({ actor, ids }) => restoreFromAudit(store, actor, Number(ids[0])));
   route('POST', '/api/admin/import/(preview|apply)', ({ actor, ids, data }) => importSeed(store, actor, data, ids[0] === 'preview'),
     { bodyLimit: 5 * 1024 * 1024 });

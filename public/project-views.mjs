@@ -2,6 +2,7 @@ import { badge, btn, emptyState, field, h, hero, hidden, icon, initials, link, m
 import { submittedAnswer } from './views.mjs';
 import { sections } from './intake-fields.mjs';
 import { introKinds, relationshipStages } from './solution-model.mjs';
+import { shortDay } from './weekly-items.mjs';
 import { lines } from './business-lines.mjs';
 import { lastSentLine } from './email-status.mjs';
 import { milestoneStates, projectIcons } from './solution-model.mjs';
@@ -44,6 +45,14 @@ function shift(result,p,cadence,delta) {
   else date.setUTCMonth(date.getUTCMonth()+delta);
   return boardUrl(p.id,date.toISOString().slice(0,10));
 }
+// Empty table: a short title and one line saying what would show here, in a soft box like the rest of the page.
+function trackingEmpty(mode,total) {
+  const [glyph,title,text]=!total?['network','No introduction targets yet','Add connections on a client’s Introduction map and they show here.']
+    :mode==='followup'?['check','Nothing needs a follow-up','Targets past their follow-up date, with no newer activity, show here.']
+    :mode==='unanswered'?['mail','No one is waiting on a reply','Introductions sent without a reply show here.']
+    :['network','No introduction targets yet','Add connections on a client’s Introduction map and they show here.'];
+  return `<div class="tracking-empty" role="status"><span class="tracking-empty-icon">${icon(glyph)}</span><div><b>${h(title)}</b><p>${h(text)}</p></div></div>`;
+}
 function targetList(result,query) {
   if(!result.targets) return '';
   const follow=result.projects[0].id==='follow-ups',mode=query.get('targets') || (follow?'followup':'all');
@@ -53,10 +62,11 @@ function targetList(result,query) {
   const sent=result.targets.flatMap(n=>n.sent.filter(e=>localDay(e.at)===yesterday).map(e=>({...e,target:n.company||n.person,client:n.client})));
   const filters={all:'All targets',followup:'Needs follow-up',unanswered:'Awaiting reply'};
   const nodes=result.targets.filter(n=>mode==='unanswered'?n.unanswered:mode==='followup'?n.needs_followup:true);
+  const counts={all:result.targets.length,followup:result.targets.filter(n=>n.needs_followup).length,unanswered:result.targets.filter(n=>n.unanswered).length};
   const header=follow?'Follow-up queue':'Introduction targets';
-  return `<section class="panel tracking-panel"><div class="section-toolbar"><h2>${header}</h2><nav class="tracking-filters" aria-label="Target filters">${Object.entries(filters).map(([k,v])=>`<a href="${boardUrl(result.projects[0].id,result.date)}&amp;targets=${k}" ${mode===k?'aria-current="page"':''}>${v}</a>`).join('')}</nav></div>
-    <details><summary>Introductions sent yesterday · ${sent.length}</summary>${sent.length?'<ul>'+sent.map(e=>'<li>'+h(e.author+' · '+e.client+' → '+e.target+(e.copied?' · Solutions copied':''))+'</li>').join('')+'</ul>':'<p>No introductions recorded for '+h(yesterday)+'.</p>'}</details>
-    ${nodes.length?`<div class="tracking-table"><table><thead><tr><th>Client</th><th>Target</th><th>Relationship owner</th><th>Latest activity</th><th>Next action</th><th></th></tr></thead><tbody>${nodes.map(n=>`<tr><td>${link('/clients/'+n.client_id+'?tab=map',n.client)}</td><td><strong>${h(n.company||n.person)}</strong><small>${h(n.company?n.person:'')}</small></td><td>${h(n.owner||'Unassigned')}</td><td>${h(introKinds[n.last_event]||relationshipStages[n.stage])}<small>${h(n.unanswered?'Awaiting reply':n.last_at?localDay(n.last_at):'')}</small></td><td>${h(n.next_action||'—')}<small>${h(n.due)}</small></td><td>${btn('Log activity',{action:'intro-log',data:`data-client="${h(n.client_id)}" data-key="${h(n.key)}"`})}</td></tr>`).join('')}</tbody></table></div>`:'<p>No matching targets. Open a client’s introduction map to add a connection.</p>'}</section>`;
+  return `<section class="panel tracking-panel"><div class="section-toolbar"><h2>${header}</h2><nav class="tracking-filters" aria-label="Target filters">${Object.entries(filters).map(([k,v])=>`<a class="tf-${k}" href="${boardUrl(result.projects[0].id,result.date)}&amp;targets=${k}" ${mode===k?'aria-current="page"':''}><b>${counts[k]}</b>${v}</a>`).join('')}</nav></div>
+    ${sent.length?`<details class="tracking-sent"><summary>Introductions sent yesterday: ${sent.length}</summary><ul>${sent.map(e=>'<li>'+h(e.author+' · '+e.client+' → '+e.target+(e.copied?' · Solutions copied':''))+'</li>').join('')}</ul></details>`:'<p class="tracking-sent quiet">No introductions sent yesterday.</p>'}
+    ${nodes.length?`<div class="tracking-table"><table><thead><tr><th>Client</th><th>Target</th><th>Relationship owner</th><th>Latest activity</th><th>Next action</th><th></th></tr></thead><tbody>${nodes.map(n=>`<tr><td>${link('/clients/'+n.client_id+'?tab=map',n.client)}</td><td><strong>${h(n.company||n.person)}</strong><small>${h(n.company?n.person:'')}</small></td><td${n.owner?'':' class="tracking-none"'}>${h(n.owner||'Unassigned')}</td><td>${h(introKinds[n.last_event]||relationshipStages[n.stage])}${n.unanswered?'<span class="tracking-pill">Awaiting reply</span>':n.last_at?`<small>${h(shortDay(localDay(n.last_at)))}</small>`:''}</td><td>${h(n.next_action||'—')}${n.due?(late=>`<small${late?' class="tracking-late"':''}>${late?'Overdue · ':'Due '}${h(shortDay(n.due))}</small>`)(n.due<today&&n.stage!=='closed'):''}</td><td>${btn('Log activity',{action:'intro-log',data:`data-client="${h(n.client_id)}" data-key="${h(n.key)}"`})}</td></tr>`).join('')}</tbody></table></div>`:trackingEmpty(mode,result.targets.length)}</section>`;
 }
 function reviewControls(data,client) {
   if(!data?.submission) return '<p>Awaiting a submitted intake. The review checklist will appear here when the client submits.</p>';

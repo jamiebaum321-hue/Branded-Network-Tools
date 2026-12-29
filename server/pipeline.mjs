@@ -1,3 +1,4 @@
+import { changesBetween } from './audit-changes.mjs';
 import { AppError, actorName, audit, canAccessClient, clientFor, clientScope, decode, digest, encode, id, iso, requireHuman, system } from './store.mjs';
 import { emit } from './events.mjs';
 import { choice, email, int, list, num, object, str, time, validate } from './validation.mjs';
@@ -175,7 +176,7 @@ export function updateCard(store, actor, cardId, input) {
         payload: { from: previous.stage, to: next.stage, actor: actorName(actor) } });
     }
     audit(store, actor, changedStage ? 'card.stage_changed' : 'card.updated', 'card', cardId, previous.client_id,
-      { fields: changed, ...(changedStage ? { from: previous.stage, to: next.stage } : {}) });
+      { fields: changed, ...changesBetween(previous, { ...next, due_at: due }, changed), ...(changedStage ? { from: previous.stage, to: next.stage } : {}) });
     return cardFor(store, actor, cardId);
   });
 }

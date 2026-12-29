@@ -1,3 +1,4 @@
+import { changesBetween } from './audit-changes.mjs';
 import { AppError, audit, clientFor } from './store.mjs';
 import { jobActor, oauthReader, rateLimit } from './accounts.mjs';
 import { listClients, listSubmissions, getSubmission } from './clients.mjs';
@@ -63,7 +64,7 @@ const catalog = {
       if(e.details.next_action===d.next_action && e.details.due===d.due) return {version:e.version};
       if(d.version!==e.version) throw new AppError(409,'Read the latest engagement first.');
       s.run('UPDATE engagements SET details=?,version=version+1,updated_at=? WHERE id=?',JSON.stringify({...e.details,next_action:d.next_action,due:d.due}),new Date().toISOString(),e.id);
-      audit(s,a,'engagement.followup','engagement',e.id,e.client_id);return {version:e.version+1};}),'scoped'),
+      audit(s,a,'engagement.followup','engagement',e.id,e.client_id,changesBetween(e.details,{next_action:d.next_action,due:d.due}));return {version:e.version+1};}),'scoped'),
   list_pipeline_cards: tool('List authorized pipeline cards with optional client, owner, stage and search filters.', object(cardFilters, []),
     (s, a, d) => listCards(s, a, d)),
   get_pipeline_card: tool('Read one pipeline card, its saved fit reason and follow-up state.', object({ card_id: str(80) }),
