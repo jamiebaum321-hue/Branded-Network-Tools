@@ -54,6 +54,7 @@ export function configuration(env, { demo = false } = {}) {
   return { production, demo, port, host, origin, appHosts, database, linkSecret, timeZone, mediaFollowupDays, oauth, mcpOrigins,
     serverless, cronSecret: env.CRON_SECRET,
     mail:mailSettings(env,demo),accountingEmail:demo?'accounting@example.test':email(env.ACCOUNTING_EMAIL,true),
+    errorAlertEmail:demo?'':email(env.ERROR_ALERT_EMAIL,true),
     podcastOwner:demo?'demo@branded.example':email(env.PODCAST_OWNER_EMAIL,true),
     pdfPython: env.PDF_PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), pdfFont: env.PDF_FONT_PATH };
 }

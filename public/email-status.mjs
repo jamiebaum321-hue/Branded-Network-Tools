@@ -15,6 +15,7 @@ const kindNames = {
   billing_completed: 'Billing handoff',
   team_invite: 'Invitation',
   password_reset: 'Password reset',
+  error_alert: 'App alert',
 };
 const when = (value, zone) => formatDate(value, zone, { hour: 'numeric', minute: '2-digit' });
 

@@ -12,6 +12,7 @@ import { recentlyDeleted } from './recently-deleted.mjs';
 import { auditPage, changeAccount, cleanExpired, createJobToken, finishSetup, inviteAccount, listAccounts, listJobTokens, rateLimit,
   requestPasswordReset, resetAccount, revokeJobToken, sessionUser, setupInfo, signIn, signOut } from './accounts.mjs';
 import { guides } from '../public/tutorial-content.mjs';
+import { alertError, routeName } from './error-alerts.mjs';
 import { drainMail, ready as mailReady, scheduledMail } from './mail.mjs';
 import { clientDetail, queueIntakeEmail, copyFormLink, createClient, getSubmission, listClients, listSubmissions, publicForm,
   revokeFormLinks, saveIntake, submitIntake, updateClient } from './clients.mjs';
@@ -334,6 +335,7 @@ export function createApp(store, config) {
 
   const server = createServer({ requestTimeout: 30000, headersTimeout: 10000, maxHeaderSize: 16384 }, async (req, res) => {
     protect(res, config);
+    let place = 'the app';
     try {
       const host = req.headers.host?.toLowerCase();
       const forwarded = config.serverless && req.headers['x-forwarded-host']?.toLowerCase();
@@ -348,13 +350,18 @@ export function createApp(store, config) {
       if (path === '/api/cron/mail' && config.serverless && req.method === 'GET') {
         if (!config.cronSecret || !timingSafeEqual(Buffer.from(digest(req.headers.authorization || '')), Buffer.from(digest('Bearer '+config.cronSecret))))
           throw new AppError(401, 'Authorization required.');
+        place = 'the scheduled email run';
         await scheduledMail(store, config, cleanExpired);
         return json(res, 200, { ok: true });
       }
-      if (path === '/mcp') return await mcpHttp(req, res, store, config, workspaceAction);
+      if (path === '/mcp') {
+        place = 'the AI connection';
+        return await mcpHttp(req, res, store, config, workspaceAction);
+      }
       if (path === '/.well-known/oauth-authorization-server' && req.method === 'GET')
         return json(res, 200, authorizationMetadata(config));
       if (['/oauth/register','/oauth/token','/oauth/revoke'].includes(path)) {
+        place = 'the AI connection sign-in';
         const peer = config.serverless && req.headers['x-vercel-forwarded-for']?.split(',')[0].trim();
         return await oauthEndpoint(req, res, store, config, path, peer && isIP(peer) ? peer : req.socket.remoteAddress);
       }
@@ -368,6 +375,7 @@ export function createApp(store, config) {
           if (candidates.length) return empty(res, 405, { Allow: candidates.map(row => row.method).join(', ') });
           throw new AppError(404, 'This endpoint does not exist.');
         }
+        place = req.method + ' ' + routeName(found.regex);
         const session = readSession(req, config);
         const actor = sessionUser(store, session);
         if (!actor && !found.policy.public) { req.resume(); throw new AppError(401, 'Sign in to continue.'); }
@@ -398,6 +406,7 @@ export function createApp(store, config) {
         const incident = randomUUID();
         console.error(`[${incident}] ${error.name}: ${error.code ?? 'unexpected'}\n${error.stack?.split('\n').slice(1, 4).join('\n')}`);
         json(res, 500, { error: 'Something went wrong. Try again or share the reference with an admin.', incident });
+        await alertError(store, config, { place, error, incident });
       }
     }
   });
