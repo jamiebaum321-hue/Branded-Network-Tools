@@ -12,7 +12,7 @@ import { clientActions } from './client-actions.mjs';
 import { fileActions } from './file-actions.mjs';
 import { auditPanel } from './audit-panel.mjs';
 import { deletedItems, deletedPage, deletedRows } from './deleted-items.mjs';
-import { outsideClose } from './outside-close.mjs';
+import { guardBack, numbered, outsideClose } from './outside-close.mjs';
 import { btn, emptyState, h, heading, homePath, icon, link, pathId, shell, stages } from './ui.mjs';
 import { brandedEmail, brandedText } from './email-brand.mjs';
 import { activityItems, adminPage, claudePanel, consentPage, alertRows, auditRows, boardCard, cardPage, clientForm,
@@ -142,8 +142,8 @@ function navigate(path, { replace = false } = {}) {
   const isDeal=isDealPath(target.pathname);
   const boardPath=target.pathname.substring(0,target.pathname.lastIndexOf('/'));
   const state=isDeal?{workBoard:location.pathname===boardPath?location.pathname+location.search:history.state?.workBoard,clientFrom:sourcePage()||history.state?.clientFrom}:clientState(target.pathname);
-  if (replace) history.replaceState(state, '', url);
-  else if (url !== `${location.pathname}${location.search}${location.hash}`) history.pushState(state, '', url);
+  if (replace) history.replaceState(numbered(state, true), '', url);
+  else if (url !== `${location.pathname}${location.search}${location.hash}`) history.pushState(numbered(state), '', url);
   void render({ focus: true });
 }
 
@@ -831,7 +831,7 @@ Object.assign(forms,workspace.forms,solutions.forms,map.forms,clientMenu.forms,f
 Object.assign(actions,workspace.actions,solutions.actions,map.actions,clientMenu.actions,fileMenu.actions,intros.actions,auditDrawer.actions,deleted.actions);
 outsideClose();
 commandMenu({api,navigate,getUser:()=>user});
-window.addEventListener('popstate', () => { if (dialog.open) dialog.close(); void render({ focus: true }); });
+guardBack(() => { if (dialog.open) dialog.close(); void render({ focus: true }); });
 document.addEventListener('visibilitychange', refreshAlertDot);
 setInterval(refreshAlertDot, 60000);
 

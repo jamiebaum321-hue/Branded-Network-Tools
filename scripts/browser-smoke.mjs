@@ -221,6 +221,17 @@ await page.reload();
   for(let i=2;i<=9;i++) {await button(intakePreview.locator('.intake-preview-nav'),'Next page').click();await intakePreview.getByText('Page '+i+' of 9',{exact:true}).waitFor();}
   await intakePreview.getByText('Logos and supporting files',{exact:true}).waitFor();await capture(page,'intake-preview-form');
   page.off('request',track);assert.deepEqual(previewCalls,[]);
+  // This page was opened directly, so Back leaves the app: the browser asks first, and staying keeps the typing.
+  const popupPage=page.url(),asked=page.waitForEvent('dialog');await page.evaluate(()=>{setTimeout(()=>history.back());});
+  const question=await asked;assert.equal(question.type(),'beforeunload');await question.dismiss();
+  assert.equal(page.url(),popupPage);assert.equal(await dialog.getByLabel('Recipient email',{exact:true}).inputValue(),'check@example.test');
+  // Inside the app, Back keeps a popup with typing in it, and works again once the popup is closed.
+  const guarded=await page.context().newPage(),popup=guarded.locator('#dialog');guarded.setDefaultTimeout(10000);
+  await guarded.goto(new URL('/projects',config.origin).href);await guarded.getByRole('link',{name:'Client Portal'}).first().click();
+  await button(guarded,'Add client').click();await popup.getByLabel('Client name').fill('Half typed');
+  await guarded.evaluate(()=>history.back());await popup.locator('.unsaved-note').waitFor();await guarded.waitForURL('**/clients');
+  assert.equal(await popup.getByLabel('Client name').inputValue(),'Half typed');
+  await button(popup,'Close').click();await guarded.evaluate(()=>history.back());await guarded.waitForURL('**/projects');await guarded.close();
   await button(dialog,'Open email draft').waitFor();await page.keyboard.press('Escape');
   const clientId=new URL(page.url()).pathname.split('/').at(-1);
   const [generated] = await Promise.all([
