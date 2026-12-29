@@ -146,12 +146,21 @@ function navigate(path, { replace = false } = {}) {
   void render({ focus: true });
 }
 
+// On phones the Settings tabs are one swipeable row, so bring the open tab to the middle.
+function centreOpenTab() {
+  const tab = main.querySelector('.admin-tabs [aria-current="page"]'), row = tab?.parentElement;
+  if (row) row.scrollLeft += tab.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - tab.offsetWidth) / 2;
+}
+
 function show(html, focus, hash, tutorial) {
   const boardScroll=main.querySelector('.sales-board')?.scrollLeft || 0;
   main.innerHTML = html;
   connectBoardScrollbar(boardScroll);
   const selectedStage = main.querySelector('.deal-board > .chosen');
   if (selectedStage) selectedStage.parentElement.scrollLeft = selectedStage.offsetLeft;
+  centreOpenTab();
+  // Tab widths change once the font arrives on a first visit, so line it up again then.
+  document.fonts?.ready.then(centreOpenTab);
   main.setAttribute('aria-busy', 'false');
   clearTimeout(progressTimer); progress.hidden = true;
   // Switching tabs within the same page (only ?tab= or other query changes) keeps your scroll position.

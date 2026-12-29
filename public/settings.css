@@ -86,5 +86,10 @@ details.mail-more[open] > summary { margin-bottom: 6px; }
   .deleted-table td[data-label="Deleted by"]::before, .deleted-table td[data-label="Deleted on"]::before { content: attr(data-label) ' '; color: #6b7a8a; font-size: 12.5px; }
   .deleted-table td[data-label="Deleted on"] .audit-sub { display: inline; margin-left: 4px; }
 }
-/* Seven Settings tabs don't fit one phone row, so they wrap onto two. */
-@media (max-width: 760px) { .subnav.admin-tabs { flex-wrap: wrap; } .subnav.admin-tabs a { flex: 1 0 22%; } }
+/* Phones: the Settings tabs are one row you swipe, like the tabs on a client's page. The faded edge shows there is more.
+   show() in app.mjs scrolls the open tab into view. The end padding keeps the last tab clear of the fade. */
+@media (max-width: 760px) {
+  .subnav.admin-tabs { gap: 2px; padding-right: 32px; scrollbar-width: none; -webkit-mask-image: linear-gradient(to left, transparent, #000 32px); mask-image: linear-gradient(to left, transparent, #000 32px); }
+  .subnav.admin-tabs::-webkit-scrollbar { display: none; }
+  .subnav.admin-tabs a { flex: none; padding-inline: 12px; font-size: .86rem; white-space: nowrap; }
+}
