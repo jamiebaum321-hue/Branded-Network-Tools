@@ -1,5 +1,5 @@
 import { projectController } from './project-views.mjs';
-import { btn, emptyState, field, formatDate, h, hero, hidden, icon, initials, link, outboundLink, select } from './ui.mjs';
+import { btn, emptyState, field, formatDate, h, hero, hidden, icon, initials, link, outboundLink, select, stageDot } from './ui.mjs';
 import { lines, stages, statuses as workStatuses } from './business-lines.mjs';
 import { clientForm } from './views.mjs';
 import { overview, profileView, reportsView, workView } from './workspace.mjs';
@@ -138,7 +138,7 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
       ${action('Copy link','form-link',`data-id="${h(c.id)}"`,'link')}</div>${lastSentLine(info.last_intake,zone)}</section>`;
     const stageName=key=>pipeline?.stages.find(s=>s.id===key)?.name || stages[key] || key;
     const engagements=info.engagements.length>1?`<nav class="engagement-list" aria-label="Client engagements">${info.engagements.map(e=>
-      `<a href="${clientUrl(c.id,'account')}&amp;engagement=${h(e.id)}" ${selected===e.id?'aria-current="page"':''}><strong>${h(e.title)}</strong><small>${h(stageName(e.stage))} · ${h(formatDate(e.created_at,zone))}</small></a>`).join('')}</nav>`:'';
+      `<a href="${clientUrl(c.id,'account')}&amp;engagement=${h(e.id)}" ${selected===e.id?'aria-current="page"':''}><strong>${h(e.title)}</strong><small>${stageDot(e.stage)}${h(stageName(e.stage))} · ${h(formatDate(e.created_at,zone))}</small></a>`).join('')}</nav>`:'';
     const views={
       map:()=>mapView(data,query,getUser()?.role==='admin'||data.client.owner_id===getUser()?.id),people:()=>peopleView(data),notes:()=>notesView(feed,c.id,zone,detail,owners),
       intake:()=>`${complete?'':intakeActions}${detail?profileView({...detail,files},getUser()):''}${complete?intakeActions:''}`,

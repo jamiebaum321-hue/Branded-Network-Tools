@@ -1,5 +1,5 @@
 /* Pipelines page polish (loaded last).
-   Stages are user-defined, so the board and the stage editor stay neutral: no colour per stage.
+   The board stays neutral except for one thin stripe per stage; stage colours live in calm.css.
    Sales totals tile styles live in stat-tiles.css. */
 
 /* Engagement board: neutral columns, quieter headers and count pills. */

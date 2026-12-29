@@ -63,7 +63,7 @@ test('Projects and deals match the data, with won and lost deals in the bar', ()
   assert.match(deals, /Engagement 0 deals/);
   assert.match(deals, /Signed \/ Won 2 deals/);
   assert.match(deals, /Lost 1 deal/);
-  assert.equal(html.match(/<rect class="deal-/g).length, 3);
+  assert.equal(html.match(/<rect class="stage-is-/g).length, 3);
 });
 
 test('The Overview shows the five most urgent open introductions; view=all shows the full table and its filters', () => {
@@ -142,4 +142,19 @@ test('Empty cells read Unassigned or a dash', () => {
   const page = introductionsPage({ ...data, intros: [intro('Pat Lee', 'notstarted', '', { owner: '', owner_id: '' })] }, new URLSearchParams(), { id: 'u1', name: 'Taylor Reed' }, 'UTC');
   assert.match(page, /<span class="intro-due"><span class="ov-quiet">—<\/span>/);
   assert.match(page, /<span class="ov-quiet">Unassigned<\/span>/);
+});
+
+test('Each pipeline stage has one fixed colour, and added stages stay neutral', async () => {
+  const { stageClass, stagePill } = await import('../public/ui.mjs');
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../public/calm.css', import.meta.url), 'utf8');
+  const ids = ['outreach', 'first_engagement', 'agreement_sent', 'signed', 'dead', 'other'];
+  const used = ids.map(id => css.match(new RegExp(`\\.stage-is-${id} \\{ --stage: var\\((--c-[a-z-]+)\\)`))?.[1]);
+  assert.equal(new Set(used).size, 6, 'six different colours');
+  for (const id of ids.slice(0, 5)) assert.equal(stageClass(id), 'stage-is-' + id);
+  assert.equal(stageClass('sales_abc'), 'stage-is-other');
+  // The name is always beside the dot, and is escaped.
+  assert.match(stagePill('dead', '<Lost>'), /<i class="stage-dot stage-is-dead" aria-hidden="true"><\/i>&lt;Lost&gt;/);
+  // The Overview uses the same class as the board, so a stage looks the same on both.
+  for (const id of ['outreach', 'signed', 'dead']) assert.match(html, new RegExp(`<rect class="stage-is-${id}"`));
 });

@@ -1,7 +1,7 @@
 // Overview page (/introductions): four key numbers, what needs doing today and what is coming up, the five most
 // urgent introductions, then projects and deals. "View all introductions" (or any filter in the address) swaps the
 // five for the full table with its filters, in the same place. A side panel shows one person's timeline.
-import { btn, emptyState, field, formatDate, h, icon, link, select } from './ui.mjs';
+import { btn, emptyState, field, formatDate, h, icon, link, select, stageClass, stageDot } from './ui.mjs';
 import { mapButton } from './map-button.mjs';
 import { introKinds, reportChoices } from './solution-model.mjs';
 import { listTools } from './board-filters.mjs';
@@ -204,15 +204,14 @@ function projectsCard(library) {
 function dealsCard(board) {
   // A deal sits in the Won column once it is signed, whatever its stage says, the same as on the Pipelines board.
   const column = d => d.signed_at ? 'signed' : d.stage;
-  let shade = 0;
   const stages = board.stages.map(s => { const deals = board.deals.filter(d => column(d) === s.id);
-    return { name: s.name, count: deals.length, value: deals.reduce((n, d) => n + contractValue(d.details), 0), tone: s.id === 'signed' ? 'won' : s.id === 'dead' ? 'lost' : 'open-' + Math.min(++shade, 5) }; });
+    return { id: s.id, name: s.name, count: deals.length, value: deals.reduce((n, d) => n + contractValue(d.details), 0) }; });
   const total = stages.reduce((n, s) => n + s.count, 0);
   let x = 0;
   // Widths are SVG attributes: the content security policy blocks inline style attributes.
-  const parts = stages.filter(s => s.count).map(s => { const w = s.count / total * 100, part = `<rect class="deal-${s.tone}" x="${x.toFixed(2)}" y="0" width="${Math.max(w - 0.4, 0.4).toFixed(2)}" height="10"><title>${h(s.name)}: ${plural(s.count, 'deal')}, ${h(usd(s.value))}</title></rect>`; x += w; return part; }).join('');
+  const parts = stages.filter(s => s.count).map(s => { const w = s.count / total * 100, part = `<rect class="${stageClass(s.id)}" x="${x.toFixed(2)}" y="0" width="${Math.max(w - 0.4, 0.4).toFixed(2)}" height="10"><title>${h(s.name)}: ${plural(s.count, 'deal')}, ${h(usd(s.value))}</title></rect>`; x += w; return part; }).join('');
   return card('ov-deals', 'ov-deals-title', 'Deals by stage', null, `${total ? `<svg class="ov-bar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">${parts}</svg>` : ''}
-    <ul class="ov-stages">${stages.map(s => `<li${s.count ? '' : ' class="ov-quiet"'}><i class="deal-${s.tone}" aria-hidden="true"></i><span>${h(s.name)}</span><small>${plural(s.count, 'deal')}</small><b>${h(usd(s.value))}</b></li>`).join('')}</ul>`, link('/work/solutions', 'Open pipelines'));
+    <ul class="ov-stages">${stages.map(s => `<li${s.count ? '' : ' class="ov-quiet"'}>${stageDot(s.id)}<span>${h(s.name)}</span><small>${plural(s.count, 'deal')}</small><b>${h(usd(s.value))}</b></li>`).join('')}</ul>`, link('/work/solutions', 'Open pipelines'));
 }
 
 // Most urgent first: anything late or due today, then people marked Needs follow-up, then the nearest date, then no date.

@@ -5,10 +5,26 @@
   --c-card: #fff; --c-page: #f7f8fa; --c-fill: #f0f2f4; --c-line: #e3e7eb;
   --c-ink: #162432; --c-second: #536575; --c-quiet: #667380; --c-tint: #e3edf6;
   --c-red: #b3261e; --c-amber: #b45309; --c-amber-dot: #c77f00; --c-green: #1f7a4d;
-  /* Open deal stages: shades of the brand blue, light to dark */
-  --c-open-1: #a9c4de; --c-open-2: #7ba4ca; --c-open-3: #4d84b6; --c-open-4: #25639d; --c-open-5: #1a4670;
+  /* Pipeline stages: dots, thin stripes and bar segments only, always beside the stage name, never as text or a fill.
+     Checked for red-green and blue-yellow colour blindness; each is at least 3:1 on white. Won and Lost are the status colours. */
+  --c-stage-contact: #8b5cd6; --c-stage-engagement: #1f4f94; --c-stage-proposal: #12a0ab;
+  --c-stage-won: var(--c-green); --c-stage-lost: var(--c-red); --c-stage-other: #8290a0;
   --c-radius: 8px; --c-gap: 16px;
 }
+
+/* One colour per pipeline stage; stages a team adds are grey (stageClass() in ui.mjs) */
+.stage-is-outreach { --stage: var(--c-stage-contact); }
+.stage-is-first_engagement { --stage: var(--c-stage-engagement); }
+.stage-is-agreement_sent { --stage: var(--c-stage-proposal); }
+.stage-is-signed { --stage: var(--c-stage-won); }
+.stage-is-dead { --stage: var(--c-stage-lost); }
+.stage-is-other { --stage: var(--c-stage-other); }
+.stage-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--stage); }
+.stage-pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 99px; background: var(--c-fill); color: var(--c-ink); font-size: 12px; font-weight: 500; line-height: 18px; white-space: nowrap; }
+.bluehero p .stage-pill { margin-left: 8px; }
+:is(.engagement-list, .filter-pick) .stage-dot { margin-right: 6px; }
+/* Board columns: a thin stripe along the top */
+.sales-board .deal-column { border-top: 3px solid var(--stage); }
 
 /* Slim page header: title, one line, actions on the right */
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }

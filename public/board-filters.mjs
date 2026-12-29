@@ -1,7 +1,7 @@
 // Advanced filters and sort: the engagement board's setup, plus listTools() so other lists reuse the same drawer,
 // Sort menu and chips. Everything lives in the page address, so a refresh or a shared link keeps the same view.
 // Field names match the labels the app already shows on each page.
-import { btn, h, icon } from './ui.mjs';
+import { btn, h, icon, stageDot } from './ui.mjs';
 import { labels, money } from './business-lines.mjs';
 
 const column = (row) => (row.signed_at ? 'signed' : row.stage);
@@ -13,7 +13,7 @@ const uniqueValues = (rows, get) =>
 const engagement = 'Engagement', agreement = 'Strategic Collaboration Agreement';
 export const filterFields = [
   { key: 'owner', label: 'Owner', group: engagement, type: 'owner', get: (row) => row.owner_id, options: (data) => data.owners || [] },
-  { key: 'stage', label: 'Stage', group: engagement, type: 'pick', get: column, options: (data) => (data.stages || []).map((s) => ({ id: s.id, name: s.name })) },
+  { key: 'stage', label: 'Stage', group: engagement, type: 'pick', get: column, options: (data) => (data.stages || []).map((s) => ({ id: s.id, name: s.name, dot: stageDot(s.id) })) },
   { key: 'source', label: labels.source, group: engagement, type: 'pick', get: detail('source'), options: (data) => uniqueValues(data.deals || [], detail('source')) },
   { key: 'direction', label: labels.direction, group: engagement, type: 'pick', get: detail('direction'), options: () => Object.entries(directions).map(([id, name]) => ({ id, name })) },
   { key: 'outcome', label: 'Outcome', group: engagement, type: 'text', get: detail('outcome') },
@@ -134,7 +134,7 @@ export function listTools({ id, fields, sorts, sortNote = '', ownerLabel = 'All 
     `<div class="filter-picks">${rows
       .map(
         (c) =>
-          `<label class="filter-pick"><input type="checkbox" name="${h(key)}" value="${h(c.id)}"${picked.includes(String(c.id)) ? ' checked' : ''}><span>${h(c.name)}</span></label>`
+          `<label class="filter-pick"><input type="checkbox" name="${h(key)}" value="${h(c.id)}"${picked.includes(String(c.id)) ? ' checked' : ''}><span>${c.dot || ''}${h(c.name)}</span></label>`
       )
       .join('') || '<p class="quiet">No values recorded yet.</p>'}</div>`;
   const input = (label, name, value, type, extra = '') =>

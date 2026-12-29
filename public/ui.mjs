@@ -113,10 +113,16 @@ export const emptyState = (title, detail = '') => `<div class="empty"><strong>${
 export const orbitArt = () => `<div class="orbitart" aria-hidden="true"><i class="crossh"></i><i class="crossv"></i>
   <i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i><i class="axis a1"></i><i class="axis a2"></i><i class="axis a3"></i>
   <img src="/assets/brand/monogram.png" width="111" height="112" alt=""></div>`;
-export function hero(title, detail = '', { eyebrow = 'Solutions workspace', parent, actions = '', identity = '', extra = '' } = {}) {
+// Each pipeline stage keeps one colour everywhere (calm.css, .stage-is-*). Colour follows the stage itself, so renaming or
+// reordering stages never changes it. Stages a team adds share a neutral grey, so none can be mistaken for Won or Lost.
+const colouredStages = ['outreach', 'first_engagement', 'agreement_sent', 'signed', 'dead'];
+export const stageClass = id => 'stage-is-' + (colouredStages.includes(id) ? id : 'other');
+export const stageDot = id => `<i class="stage-dot ${stageClass(id)}" aria-hidden="true"></i>`;
+export const stagePill = (id, name) => `<span class="stage-pill">${stageDot(id)}${h(name)}</span>`;
+export function hero(title, detail = '', { eyebrow = 'Solutions workspace', parent, actions = '', identity = '', extra = '', stage = '' } = {}) {
   const label=parent?`<a class="eyebrow" href="${h(parent)}">${h(eyebrow)}</a>`:`<span class="eyebrow">${h(eyebrow)}</span>`;
   return `<header class="bluehero ${h(extra)}"><div class="heroText">${label}
-    <div class="hero-title">${identity}<h1>${h(title)}<span aria-hidden="true" class="hero-period">.</span></h1></div>${detail ? `<p>${h(detail)}</p>` : ''}
+    <div class="hero-title">${identity}<h1>${h(title)}<span aria-hidden="true" class="hero-period">.</span></h1></div>${detail || stage ? `<p>${h(detail)}${stage}</p>` : ''}
     ${actions ? `<div class="hero-actions">${actions}</div>` : ''}</div>${orbitArt()}</header>`;
 }
 export function heading(title, detail = '', action = '', { art, date } = {}) {

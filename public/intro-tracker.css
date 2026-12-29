@@ -94,14 +94,10 @@
 .ov-progress progress::-moz-progress-bar { background: var(--primary); }
 .ov-bar { display: block; width: calc(100% - 32px); height: 10px; margin: 4px 16px 12px; border-radius: 99px; overflow: hidden; }
 .ov-stages li { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto 84px; align-items: center; gap: 10px; min-height: 32px; padding: 2px 16px; border-top: 1px solid var(--c-line); font-size: 13px; }
-.ov-stages i { width: 8px; height: 8px; border-radius: 2px; background: var(--deal); }
 .ov-stages small { font-size: 12px; color: var(--c-second); }
 .ov-stages b { font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
 .ov-stages .ov-quiet :is(small, b) { color: var(--c-quiet); }
-.ov-bar rect { fill: var(--deal); }
-.deal-open-1 { --deal: var(--c-open-1); } .deal-open-2 { --deal: var(--c-open-2); } .deal-open-3 { --deal: var(--c-open-3); }
-.deal-open-4 { --deal: var(--c-open-4); } .deal-open-5 { --deal: var(--c-open-5); }
-.deal-won { --deal: var(--c-green); } .deal-lost { --deal: var(--c-red); }
+.ov-bar rect { fill: var(--stage); }
 
 @media (hover: hover) {
   .ov-stats a:hover, .ov-item:hover, .ov-progress a:hover, .intro-line:not(.intro-line-head):hover, .intro-tile:not([aria-current]):hover { background: var(--c-page); }
