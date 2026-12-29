@@ -44,7 +44,8 @@ details.mail-more[open] > summary { margin-bottom: 6px; }
 
 /* The Settings page: a menu on the left, one section on the right. */
 .settings-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; gap: 24px; margin-top: 24px; }
-.settings-nav { position: sticky; top: 16px; display: grid; gap: 16px; padding: 8px; border: 1px solid var(--c-line); border-radius: var(--c-radius); background: var(--c-card); }
+/* Stays in view 24px below the 64px top bar. On a short window it scrolls inside itself (136px = the 88px above plus the page's 48px bottom padding). */
+.settings-nav { position: sticky; top: 88px; max-height: calc(100dvh - 136px); overflow-y: auto; display: grid; gap: 16px; padding: 8px; border: 1px solid var(--c-line); border-radius: var(--c-radius); background: var(--c-card); }
 .settings-nav > div { display: grid; gap: 2px; }
 .settings-nav small { padding: 6px 10px 4px; color: var(--c-quiet); font-size: 12px; line-height: 16px; }
 .settings-nav a { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 8px 10px; border-radius: 6px; color: var(--c-second); font-size: 14px; line-height: 20px; }
@@ -148,7 +149,7 @@ details.mail-more[open] > summary { margin-bottom: 6px; }
 /* Narrow screens: the menu becomes one row you swipe, like the tabs on a client's page. show() in app.mjs scrolls the open one into view. */
 @media (max-width: 1100px) {
   .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 16px; }
-  .settings-nav { position: static; display: flex; gap: 20px; padding: 0; overflow-x: auto; border: 0; border-bottom: 1px solid var(--c-line); border-radius: 0; background: none; scrollbar-width: none; }
+  .settings-nav { position: static; max-height: none; display: flex; gap: 20px; padding: 0; overflow-x: auto; border: 0; border-bottom: 1px solid var(--c-line); border-radius: 0; background: none; scrollbar-width: none; }
   .settings-nav::-webkit-scrollbar { display: none; }
   .settings-nav > div { display: contents; }
   .settings-nav small { display: none; }
