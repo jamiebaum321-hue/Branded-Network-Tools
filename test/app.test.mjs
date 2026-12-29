@@ -263,7 +263,7 @@ test('weekly preview and exports use one revision across engagements without sen
   await f.admin(root+'/notes',{source_key:'brief',body:'Warm introduction from the owner'});
   const preview=await f.admin(root+'/weekly-update');
   // Same title and date style as the on-screen header, e.g. "Dec 7 – Dec 13, 2026".
-  assert.match(preview.body,/^Weekly update · Juniper Group\n\n[A-Z][a-z]{2} \d{1,2} – [A-Z][a-z]{2} \d{1,2}, \d{4}\n\n/);
+  assert.match(preview.body,/^Weekly update · Juniper Group\n\n[A-Z][a-z]{2} \d{1,2}(?:, \d{4})? – [A-Z][a-z]{2} \d{1,2}, \d{4}\n\n/);
   assert.match(preview.body,/Reviewed the launch dates/);assert.match(preview.body,/Warm introduction/);assert.doesNotMatch(preview.body,/Internal only memo/);
   const downloads=f.store.get('SELECT count(*) n FROM dispatches').n;
   const range=new URLSearchParams({start_day:preview.start_day,end_day:preview.end_day,revision:preview.revision});
@@ -812,7 +812,7 @@ test('tutorial visits are per account and each tab has a short actionable tutori
     return guideFor(url.pathname,url.searchParams,true);
   };
   for (const tab of ['intake','map','people','notes','reports','account']) assert.equal(resolve('/clients/id?tab='+tab),'client-'+tab);
-  for (const tab of ['operations','audit','import','mcp']) assert.equal(resolve('/admin?tab='+tab),'settings-'+tab);
+  for (const tab of ['operations','audit','deleted','import','mcp']) assert.equal(resolve('/admin?tab='+tab),'settings-'+tab);
   assert.equal(resolve('/admin?tab=accounts'),'settings-team');
   assert.equal(resolve('/projects?board=sales'),'project-board');
   assert.equal(resolve('/work/solutions/id?tab=activity'),'deal-activity');
@@ -1780,6 +1780,54 @@ test('admins get a failed-email count for the banner and members do not', async 
   f.store.run("UPDATE dispatches SET status='check_delivery' WHERE id=?",sent.id);
   assert.equal((await f.admin('/api/alerts')).mail_problems,1);
   assert.equal((await f.as(member.cookie)('/api/alerts')).mail_problems,undefined);
+});
+
+test('Settings > Recently deleted lists every deleted type for admins, and each one restores from there', async t=>{
+  const f=await fixture(t),list=(q='',method,status)=>f.admin('/api/admin/recently-deleted'+q,undefined,method,status);
+  assert.deepEqual(await list(),{items:[],total:0,next:null});
+  const deal=await f.admin('/api/workspaces/solutions/engagements',{client_mode:'new',company:'Bin Bistro'});
+  const root='/api/clients/'+deal.client_id;
+  const file=await f.admin('/api/engagements/'+deal.id+'/files',{name:'menu.csv',purpose:'asset',data:Buffer.from('a').toString('base64')});
+  await f.admin(root+'/connections',{version:0,company:'Harbor 100%',person:'Sam',category:'priority',health:'green',stage:'planning'},'PUT');
+  const node=(await f.admin(root+'/workspace')).connections.find(n=>n.company==='Harbor 100%');
+  const lib='/api/project-library',p=await f.admin(lib,{name:'Old rollout',icon:'flag',cadence:'once',stages:['Brief'],clients:[]});
+  await f.admin('/api/files/'+file.id,{},'DELETE');
+  await f.admin(root+'/connections',{key:node.key},'DELETE');
+  await f.admin(lib+'/'+p.id,{version:(await f.admin(lib+'/'+p.id)).projects[0].version},'DELETE');
+  const kinds=r=>r.items.map(x=>x.kind).sort();
+  let page=await list();
+  assert.deepEqual(kinds(page),['connection','file','project']);assert.equal(page.total,3);
+  assert(page.items.every(x=>x.deleted_by==='First Admin' && !x.blocked));
+  assert.deepEqual(page.items.filter(x=>x.kind!=='project').map(x=>x.client_name),['Bin Bistro','Bin Bistro']);
+  assert.equal(page.items.find(x=>x.kind==='connection').name,'Harbor 100% · Sam');
+
+  // Search covers the item and its client, treats % as text, and combines with the type.
+  assert.deepEqual(kinds(await list('?q=bistro')),['connection','file']);
+  assert.deepEqual(kinds(await list('?q='+encodeURIComponent('0%'))),['connection']);
+  assert.deepEqual(kinds(await list('?q=bistro&type=file')),['file']);
+  assert.equal((await list('?type=client')).total,0);
+  await list('?type=nope','GET',400);
+
+  // While the client is deleted, its file and connection say to restore the client first; the project doesn't.
+  await f.admin(root,{confirm:'DELETE'},'DELETE');
+  page=await list();
+  assert.deepEqual(page.items.filter(x=>x.blocked).map(x=>[x.kind,x.blocked]).sort(),[['connection','Restore Bin Bistro first'],['file','Restore Bin Bistro first']]);
+  const restore=async kind=>f.admin('/api/admin/audit/'+(await list('?type='+kind)).items[0].seq+'/restore',{});
+  for(const kind of ['client','file','connection','project']) await restore(kind);
+  assert.equal((await list()).total,0);
+  assert((await f.admin(root)).files.some(x=>x.id===file.id));
+  assert((await f.admin(root+'/workspace')).connections.some(n=>n.key===node.key));
+
+  // Deleted a second time: the newest delete is the one restored.
+  await f.admin('/api/files/'+file.id,{},'DELETE');await restore('file');assert.equal((await list()).total,0);
+
+  // Members, including a client's owner, can't open it. Paging reaches every item once.
+  const {setup}=await f.admin('/api/admin/accounts',{name:'Member',email:'bin-member@example.test',role:'member',workspaces:['solutions']});
+  await f.as((await f.activate(setup.path)).cookie)('/api/admin/recently-deleted',undefined,'GET',403);
+  for(let i=0;i<53;i++) f.store.run("INSERT INTO clients(id,name,owner_id,created_at,deleted_at) SELECT ?,?,owner_id,created_at,created_at FROM clients WHERE id=?",'bin-'+i,'Bin '+i,deal.client_id);
+  page=await list();assert.equal(page.items.length,50);assert.equal(page.next,50);
+  const rest=await list('?offset=50');assert.equal(rest.next,null);
+  assert.equal(new Set([...page.items,...rest.items].map(x=>x.name)).size,53);
 });
 
 test('files can be renamed, soft-deleted and restored; agreement and intake files need DELETE typed', async t=>{
