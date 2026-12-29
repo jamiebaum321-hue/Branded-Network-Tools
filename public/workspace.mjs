@@ -5,7 +5,7 @@ import { billingStates, kinds, labels, lines, money, stages, statuses } from './
 import { pipelineEditor } from './pipeline-editor.mjs';
 import { applyFilters, applySort, boardFilterController, filterChips, filterDrawer, matchesSearch, searchText, sortMenu, toolButtons } from './board-filters.mjs';
 import { sections } from './intake-fields.mjs';
-import { fileLimitMiB, uploadPartBytes } from './solution-model.mjs';
+import { blockedFileMessage, blockedFileName, fileLimitMiB, uploadPartBytes } from './solution-model.mjs';
 import { weekRange } from './week-range.mjs';
 import { bodySections, itemParts, shortDay } from './weekly-items.mjs';
 import { cancelButton, lastSentLine, mailStatus, mailTone, statusChip } from './email-status.mjs';
@@ -238,7 +238,7 @@ const filesBox=(title, files, list, upload, note='', extra='')=>
 function uploadForm(id, external = false, purpose = external ? 'asset' : 'agreement') {
   return form(
     external ? 'ws-intake-file' : 'ws-file',
-    `<label class="file-drop">${icon('upload')}<b>Drop files here or <u>browse</u></b><small data-file-chosen>Any format · up to ${fileLimitMiB} MB each</small>
+    `<label class="file-drop">${icon('upload')}<b>Drop files here or <u>browse</u></b><small data-file-chosen>Documents, images, video · up to ${fileLimitMiB} MB each</small>
       <input required multiple type="file" name="file" aria-label="Files, up to ${fileLimitMiB} MB each"></label>
     <div class="file-actions">${
       select(
@@ -262,7 +262,7 @@ export function intakeAssets(info, token) {
   if (info.submitted) return '';
   const files = info.files || [];
   return `<div class="form-page">${filesBox('Logos and supporting files', files, `<div id="intake-files">${fileList(files, false)}</div>`, uploadForm(token, true),
-    '<p class="quiet file-note">Upload existing files in any format, including brand guidelines, decks, CRM exports and videos. Choose a target, partner or team list to add entries from a CSV or Excel workbook with column headers.</p>')}</div>`;
+    '<p class="quiet file-note">Upload existing files, including brand guidelines, decks, CRM exports and videos. Programs, scripts and web pages aren’t accepted. Choose a target, partner or team list to add entries from a CSV or Excel workbook with column headers.</p>')}</div>`;
 }
 // SCA tab card: filled fields show as label-above-value; empty ones fold into one "Not set yet" chip row.
 const factCard = (title, rows, extra = '', glyph = 'stack', fill = true) => {
@@ -624,7 +624,7 @@ export function workspaceController({
     // Show which files were picked inside the drop zone.
     if(control.matches('.file-drop input[type=file]')) {
       const note=control.closest('.file-drop').querySelector('[data-file-chosen]'), names=[...control.files].map(f=>f.name);
-      note.textContent=names.length?names.join(', '):'Any format · up to '+fileLimitMiB+' MB each';
+      note.textContent=names.length?names.join(', '):'Documents, images, video · up to '+fileLimitMiB+' MB each';
       control.closest('.file-drop').classList.toggle('has-files',names.length>0);
       return;
     }
@@ -691,6 +691,8 @@ export function workspaceController({
 async function uploadFiles(f,values,external) {
     const files=values.getAll('file'), key=f.dataset.id, input=f.querySelector('input[type=file]');
     const endpoint='/api/'+(external?'onboard':'engagements')+'/'+encodeURIComponent(key)+'/files';
+    const refused=files.find(file=>blockedFileName(file.name));
+    if(refused) throw new Error(refused.name+' · '+blockedFileMessage);
     for(let index=0;index<files.length;index++) {
       const file=files[index];
       try {
