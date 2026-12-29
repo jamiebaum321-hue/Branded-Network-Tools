@@ -8,6 +8,8 @@ import { once } from 'node:events';
 import { configuration } from '../server/config.mjs';
 import { openStore } from '../server/store.mjs';
 import { createApp } from '../server/app.mjs';
+import { projectWeek } from '../server/solution-projects.mjs';
+import { todayKey } from '../server/engagements.mjs';
 import { demoEmail, demoPassword, loadDemo } from '../server/demo.mjs';
 
 test('the weekly update carries only notes marked for it, and never relationship ratings', async () => {
@@ -18,8 +20,8 @@ test('the weekly update carries only notes marked for it, and never relationship
     await once(server, 'listening');
     config.origin = new URL('http://127.0.0.1:' + server.address().port);
     let cookie = '';
-    const call = async (path, body) => {
-      const response = await fetch(new URL(path, config.origin), { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body),
+    const call = async (path, body, method = body ? 'POST' : 'GET') => {
+      const response = await fetch(new URL(path, config.origin), { method, body: body && JSON.stringify(body),
         headers: { origin: config.origin.origin, cookie, ...(body ? { 'content-type': 'application/json' } : {}) } });
       const text = await response.text();
       assert(response.ok, path + ' ' + response.status + ' ' + text);
@@ -31,9 +33,16 @@ test('the weekly update carries only notes marked for it, and never relationship
     await call(root + '/notes', { body: 'Private thought', source_key: 'n1' });
     await call(root + '/notes', { body: 'Unticked thought', source_key: 'n2', reportable: false });
     await call(root + '/notes', { body: 'Good news to share', source_key: 'n3', reportable: true });
+    // Milestone notes stay internal on every board, including the weekly report's own columns.
+    const now = store.get("SELECT version FROM project_steps WHERE step='intake_sent'");
+    await call(root + '/milestones', { step: 'intake_sent', status: 'done', version: now?.version || 0, notes: 'Slow to answer us' }, 'PUT');
+    const week = projectWeek(todayKey(config.timeZone));
+    await call(root + '/milestones', { step: 'weekly_social', period: week, status: 'working', version: 0, notes: 'Weak numbers this week' }, 'PUT');
     const report = await call(root + '/weekly-update');
     assert.match(report.body, /Good news to share/);
     assert.doesNotMatch(report.body, /Private thought|Unticked thought|change in ownership/);
+    assert.doesNotMatch(report.body, /Slow to answer us|Weak numbers/);
+    assert.match(report.body, /Intake form sent · Done/);
     // The connection is still reported, without its rating.
     assert.match(report.body, /Harbor Distribution · Drew Hayes · Following up/);
     assert.doesNotMatch(report.body, /At risk|Unrated|Developing| · Strong/);

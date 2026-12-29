@@ -188,7 +188,7 @@ export function projectController({api,getUser,showDialog,render,navigate,notify
         (review?reviewControls(review,c.id):'')+
         (entries?`<div><h3>Recorded this week</h3>${entries.length?'<ul>'+entries.map(e=>'<li>'+h(e)+'</li>').join('')+'</ul>':'<p>No activity recorded for this week.</p>'}
           ${t.id==='weekly_intros'?link('/clients/'+c.id+'?tab=map','Log an introduction','network'):btn('Record activity',{action:'weekly-log',data:`data-client="${h(c.id)}" data-deal="${h(c.engagement_id)}" data-step="${h(t.id)}" data-week="${h(t.period)}"`})}</div>`:'')+
-        field('Milestone notes','notes',step.notes,{type:'textarea',max:5000})+submit('Save milestone')));
+        field('Milestone notes','notes',step.notes,{type:'textarea',max:5000,hint:'Internal. Not included in the client’s weekly update.'})+submit('Save milestone')));
     },
   };
   const forms={

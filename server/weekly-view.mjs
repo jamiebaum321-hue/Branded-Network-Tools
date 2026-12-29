@@ -23,9 +23,10 @@ function weeklyPreview(s,actor,client,query,zone) {
   // Only notes someone chose to share. Notes on contact cards have no such choice, so they stay internal.
   const notes=s.all('SELECT author,body FROM client_notes WHERE reportable=1 AND client_id=? AND created_at>=? AND created_at<? ORDER BY created_at,id',...window)
     .map(r=>r.author+' · '+r.body);
-  const milestones=s.all(`SELECT p.name project,t.name,m.status,m.notes,m.due FROM project_steps m JOIN delivery_stages t ON t.id=m.step
+  // Milestone notes are for the team: the client sees each milestone's name, status and due date only.
+  const milestones=s.all(`SELECT p.name project,t.name,m.status,m.due FROM project_steps m JOIN delivery_stages t ON t.id=m.step
     JOIN delivery_projects p ON p.id=t.project_id WHERE m.client_id=? AND ((t.cadence='week' AND m.period BETWEEN ? AND ?) OR (t.cadence<>'week' AND m.updated_at>=? AND m.updated_at<?)) AND m.step NOT IN ('weekly_intros','weekly_social','weekly_press') ORDER BY m.updated_at,t.id`,client,projectWeek(start),end,from,until)
-    .map(r=>[r.project,r.name,milestoneStates[r.status],r.notes,r.due && 'Due '+r.due].filter(Boolean).join(' · '));
+    .map(r=>[r.project,r.name,milestoneStates[r.status],r.due && 'Due '+r.due].filter(Boolean).join(' · '));
   const changes=s.all(`SELECT e.title deal,w.title FROM work_items w JOIN engagements e ON e.id=w.engagement_id
     WHERE e.client_id=? AND w.recorded_at>=? AND w.recorded_at<? AND w.kind='note' AND instr(w.title,' → ')>0 ORDER BY w.recorded_at,w.id`,...window)
     .map(r=>r.deal+' · '+r.title);
@@ -45,9 +46,7 @@ function weeklyPreview(s,actor,client,query,zone) {
     AND submitted_at<? ORDER BY version DESC LIMIT 1) priorities FROM clients c LEFT JOIN project_briefs b ON b.client_id=c.id WHERE c.id=?`,until,client);
   const priorities=[brief.goals || brief.priorities,brief.deliverables && 'Deliverables · '+brief.deliverables].filter(Boolean);
   const focus=[['Introductions','weekly_intros'],['Social media activity','weekly_social'],['Press activity','weekly_press']];
-  const weekNotes=s.all(`SELECT step,period,notes FROM project_steps WHERE client_id=? AND period BETWEEN ? AND ? AND notes<>'' AND step IN ('weekly_intros','weekly_social','weekly_press') ORDER BY period`,
-    client,projectWeek(start),end);
-  const sections=[...focus.map(([label,key])=>[label,[...evidence.activity[key],...weekNotes.filter(n=>n.step===key).map(n=>'Week of '+n.period+' · '+n.notes)]]),
+  const sections=[...focus.map(([label,key])=>[label,evidence.activity[key]]),
     ['Goals and deliverables',priorities],['Completed and outcomes',evidence.otherCompleted],['Outstanding work',evidence.outstanding],
     ['Introductions and next steps',evidence.introductions],['Connection updates',[...connections.values()]],['Project milestones',milestones],
     ['Client notes',notes],['Intake and files',[...intake,...files]],['Pipeline changes',changes]];
