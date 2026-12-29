@@ -93,6 +93,14 @@ try {
   await page.reload(); await page.locator('[data-ws-stage="first_engagement"].is-folded').waitFor();
   await engagementColumn.getByRole('button',{name:'Expand Engagement'}).click();
   await page.locator('[data-ws-stage="first_engagement"]:not(.is-folded) .deal-card').first().waitFor();
+  // An empty stage closes by itself; opening it by hand is remembered.
+  const lostColumn=page.locator('[data-ws-stage="dead"]');
+  assert((await lostColumn.boundingBox()).width<70);
+  await lostColumn.getByRole('button',{name:'Expand Lost'}).click();
+  await page.locator('[data-ws-stage="dead"]:not(.is-folded)').waitFor();
+  await page.reload(); await lostColumn.getByText('No engagements').waitFor();
+  await lostColumn.getByRole('button',{name:'Collapse Lost'}).click();
+  await page.locator('[data-ws-stage="dead"].is-folded').waitFor();
   await page.getByLabel('Select Cinder Hospitality').check();
   const bulkBar=page.getByRole('region',{name:'Selected engagements'});
   assert.equal(await bulkBar.locator('[data-bulk-count]').textContent(),'1 selected');

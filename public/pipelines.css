@@ -30,10 +30,10 @@
 #dialog :is([data-form="ws-create"],[data-form="ws-save"]) .form-grid > .field:has(textarea) { grid-column: 1 / -1; }
 
 /* Engagement board columns: a chevron in each header collapses the stage to a thin strip.
-   The board is a scrolling row of fixed-width columns, so a collapsed strip frees its space for the others. */
+   A collapsed strip frees its space for the open columns, which grow up to a readable width. */
 .deal-board.sales-board { --stage-w: max(185px,calc((100% - 48px)/5)); display: flex; align-items: stretch; }
-.deal-board.sales-board > .deal-column { flex: 0 0 var(--stage-w); }
-.deal-board.sales-board > .deal-column.is-folded { flex-basis: 52px; }
+.deal-board.sales-board > .deal-column { flex: 1 0 var(--stage-w); max-width: max(360px,var(--stage-w)); }
+.deal-board.sales-board > .deal-column.is-folded { flex: 0 0 52px; }
 @media (max-width: 900px) { .deal-board.sales-board { --stage-w: max(200px,calc((100% - 24px)/3)); } }
 @media (max-width: 600px) { .deal-board.sales-board { --stage-w: max(190px,78%); } }
 .sales-board .deal-column > header { display: flex; align-items: center; gap: 8px; }

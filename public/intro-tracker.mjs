@@ -58,7 +58,7 @@ function introTools(user, zone) {
   const localDay = at => at ? new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(at)) : '';
   const lastDay = i => localDay(i.latest?.at);
   const group = 'Introductions';
-  return listTools({ id: 'intro', ownerLabel: 'Everyone', sortNote: 'Rows are sorted inside each group.',
+  return listTools({ id: 'intro', sortNote: 'Rows are sorted inside each group.',
     fields: [
       { key: 'status', label: 'Status', group, type: 'pick', get: i => i.status, options: () => Object.entries(statuses).map(([id, name]) => ({ id, name })) },
       { key: 'client', label: 'Introduced to', group, type: 'pick', get: i => i.client_id, options: d => unique(d.intros, i => i.client_id, i => i.client) },
@@ -338,11 +338,11 @@ function allIntroductions(data, query, user, zone, draw, empty) {
   const count = key => scoped.filter(i => i.status === key).length;
   const tiles = `<nav class="intro-tiles" aria-label="Filter by status">${[['', 'Total', scoped.length], ...Object.entries(statuses).map(([k, v]) => [k, v, count(k)])]
     .map(([k, label, n]) => `<a class="intro-tile ${tone(k)}${n ? '' : ' is-zero'}" href="${h(href(query, { view: 'all', status: k, open: '' }))}"${(k ? status === k : !picked.length) ? ' aria-current="true"' : ''}>${k ? '<i aria-hidden="true"></i>' : ''}<span>${h(k ? label : 'All')}</span><b>${n}</b></a>`).join('')}</nav>`;
-  const ownerChoices = [{ id: '', name: 'Everyone' }, ...owners(data, user)].map(o => ({ ...o, name: 'Owner: ' + o.name }));
-  const filters = `<form class="intro-filters" data-form="list-search" data-live-search role="search">
-    <label class="intro-search">${icon('search')}<input type="search" name="q" value="${h(query.get('q') || '')}" placeholder="Search person, company or client" aria-label="Search" autocomplete="off"></label>
-    ${select('Group by', 'group', [{ id: 'company', name: 'Group by company' }, { id: 'client', name: 'Group by client' }], group)}
-    ${select('Owner', 'owner', ownerChoices, query.get('owner') || '')}${tools.toolButtons(query, data)}</form>
+  const ownerChoices = owners(data, user);
+  const filters = `<form class="filter-bar" data-form="list-search" data-live-search role="search">
+    ${field('Search', 'q', query.get('q') || '', { type: 'search', placeholder: 'Person, company or client', max: 180, glyph: 'search', autocomplete: 'off' })}
+    ${select('Owner', 'owner', ownerChoices, query.get('owner') || '', 'All owners')}
+    ${select('Group by', 'group', [{ id: 'company', name: 'Group by company' }, { id: 'client', name: 'Group by client' }], group)}${tools.toolButtons(query, data)}</form>
     ${tools.filterChips(query, data, '/introductions')}`;
   return { html: `<div class="ov-toolbar">${tiles}${filters}</div>${shown.length ? introTable(shown, group, draw) : empty}`, popups: tools.filterDrawer(query, data) + tools.sortMenu(query) };
 }

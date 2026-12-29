@@ -107,11 +107,6 @@ details.mail-more[open] > summary { margin-bottom: 6px; }
 .inquiry-links .ws-entry:last-child { border-bottom: 0; padding-bottom: 0; }
 
 /* Audit log and Recently deleted: the same quiet table */
-.audit-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
-.audit-filters .field { flex: 1 1 136px; max-width: 180px; margin: 0; }
-.audit-filters .field:first-of-type { flex: 2 1 260px; max-width: 420px; }
-.audit-filters .field > span:first-child, .deleted-items .field > span:first-child { color: var(--c-second); font-size: 12px; font-weight: 500; }
-.audit-filters .actions { display: flex; gap: 8px; }
 .audit-panel { overflow: hidden; }
 .audit-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .audit-table th { padding: 10px 16px; border-bottom: 1px solid var(--c-line); background: var(--c-page); color: var(--c-second); font-size: 12px; font-weight: 500; text-align: left; }
@@ -125,8 +120,7 @@ details.mail-more[open] > summary { margin-bottom: 6px; }
 .audit-who { display: inline-flex; align-items: center; gap: 8px; }
 .audit-avatar { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--c-fill); color: var(--c-second); font: 600 10px Inter, Arial, sans-serif; }
 .deleted-items { display: grid; gap: var(--c-gap); }
-.deleted-items .list-toolbar { margin: 0; }
-.deleted-items .deleted-count { margin: 0 0 0 auto; color: var(--c-second); font-size: 13px; line-height: 40px; }
+.deleted-items .deleted-count { margin: 0 0 0 auto; color: var(--c-second); font-size: 13px; line-height: 36px; }
 .audit-table.deleted-table td:last-child { width: 210px; }
 .deleted-blocked { color: var(--c-second); font-size: 12px; }
 
@@ -175,9 +169,6 @@ details.mail-more[open] > summary { margin-bottom: 6px; }
   .sent-messages .mail-row { grid-template-columns: minmax(0, 1fr) auto; }
   .sent-messages .mail-row > .mail-status { grid-column: 2; }
   .sent-messages .mail-row > .mail-cancel { grid-row: auto; grid-column: 1 / -1; justify-self: start; margin-left: -10px; }
-  .audit-filters .field, .audit-filters .field:first-of-type { max-width: none; }
-  .audit-filters { display: grid; grid-template-columns: 1fr 1fr; }
-  .audit-filters :is(.field:first-of-type, .field.combo) { grid-column: 1 / -1; }
   .audit-table, .audit-table tbody { display: block; }
   .audit-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .audit-table tr { position: relative; display: grid; gap: 6px; padding: 12px 16px; border-bottom: 1px solid var(--c-line); }
