@@ -7,7 +7,8 @@ import { applyFilters, applySort, boardFilterController, filterChips, filterDraw
 import { sections } from './intake-fields.mjs';
 import { fileLimitMiB, uploadPartBytes } from './solution-model.mjs';
 import { weekRange } from './week-range.mjs';
-import { cancelButton, lastSentLine, mailStatus, mailTone } from './email-status.mjs';
+import { bodySections, itemParts, shortDay } from './weekly-items.mjs';
+import { cancelButton, lastSentLine, mailStatus, mailTone, statusChip } from './email-status.mjs';
 
 const choices = (values) => Object.entries(values).map(([id, name]) => ({ id, name }));
 const options = (keys) => keys.map((id) => ({ id, name: stages[id] }));
@@ -264,11 +265,12 @@ export function intakeAssets(info, token) {
     '<p class="quiet file-note">Upload existing files in any format, including brand guidelines, decks, CRM exports and videos. Choose a target, partner or team list to add entries from a CSV or Excel workbook with column headers.</p>')}</div>`;
 }
 // SCA tab card: filled fields show as label-above-value; empty ones fold into one "Not set yet" chip row.
-const factCard = (title, rows, extra = '') => {
+const factCard = (title, rows, extra = '', glyph = 'stack', fill = true) => {
   const filled = rows.filter(([, v]) => v && v !== '—'), empty = rows.filter(([, v]) => !v || v === '—');
-  return `<section class="panel stack fact-card"><h2>${h(title)}<span class="fact-count">${filled.length} of ${rows.length} set</span></h2>` +
+  const share = rows.length ? Math.round((100 * filled.length) / rows.length) : 0;
+  return `<section class="panel stack fact-card"><h2><span class="fact-icon">${icon(glyph)}</span>${h(title)}<span class="fact-count"><span class="fact-bar" aria-hidden="true"><i class="w${Math.round(share / 10) * 10}"></i></span>${filled.length} of ${rows.length} set</span></h2>` +
     (filled.length ? fields(filled) : '') + extra +
-    (empty.length ? `<div class="fact-empty"><b>Not set yet</b>${empty.map(([k]) => `<span>${h(k)}</span>`).join('')}</div>` : '') + '</section>';
+    (empty.length ? `<div class="fact-empty"><b>Not set yet</b>${empty.map(([k]) => `<span>${h(k)}</span>`).join('')}${fill ? '<button type="button" class="text-link fact-fill" data-action="ws-edit">Fill in</button>' : ''}</div>` : '') + '</section>';
 };
 const billingTone = { pending: 'amber', set_up: 'blue', invoiced: 'blue', paid: 'green' };
 const pill = (text, tone) => `<span class="fact-pill ${tone}">${h(text)}</span>`;
@@ -295,13 +297,13 @@ export function overview(data, owners, user, zone) {
     ['Source', h(d.source || '—')],
     ['Source link', detailValue('source_url', d.source_url)],
     ['Outcome', h(d.outcome || '—')],
-  ]);
-  const terms = factCard(e.line==='solutions'?'Strategic Collaboration Agreement':'Commercial terms', business, e.line==='solutions'?scaSummary(d):'');
+  ], '', 'team');
+  const terms = factCard(e.line==='solutions'?'Strategic Collaboration Agreement':'Commercial terms', business, e.line==='solutions'?scaSummary(d):'', 'draft');
   const dispatches = data.dispatches
     .filter((x) => x.kind !== 'weekly_report')
-    .map((x) => `<p class="fact-note">${h(x.subject)} · ${h(x.recipient || 'Accounting recipient pending')} · ${h(mailStatus(x.status))}</p>`)
+    .map((x) => `<p class="fact-note">${icon('mail')}<span>${h(x.subject)} · ${h(x.recipient || 'Accounting recipient pending')}</span>${statusChip(x.status)}</p>`)
     .join('');
-  const accounting = factCard('Accounting handoff', billingKeys.filter((k) => k !== 'billing_state').map((k) => [labels[k], detailValue(k, d[k])]), dispatches);
+  const accounting = factCard('Accounting handoff', billingKeys.filter((k) => k !== 'billing_state').map((k) => [labels[k], detailValue(k, d[k])]), dispatches, 'mail');
   const team = user.role === 'admin'
     ? panel(
         'Engagement team',
@@ -407,6 +409,30 @@ export function profileView(data) {
     }).join('')}</div>`}`;
 }
 
+
+// Weekly update (screen only): one row per item with the date, the name in bold, then status tags.
+const weeklyIcons = { 'Introductions':'network', 'Social media activity':'reply', 'Press activity':'draft', 'Goals and deliverables':'target',
+  'Completed and outcomes':'check', 'Outstanding work':'clock', 'Introductions and next steps':'arrow', 'Connection updates':'link',
+  'Project milestones':'flag', 'Client notes':'edit', 'Intake and files':'intake', 'Pipeline changes':'board' };
+function weeklyRows(items) {
+  const rows = items.map(itemParts), dated = rows.some((r) => r.date);
+  return `<ul class="weekly-rows${dated ? '' : ' no-date'}">${rows.map((r) => `<li>${dated ? `<span class="weekly-date">${r.date ? `<time datetime="${h(r.date)}">${h(shortDay(r.date))}</time>` : ''}</span>` : ''}
+    <span class="weekly-main multiline"><b>${h(r.title)}</b>${r.rest.map((p) => `<span>${h(p)}</span>`).join('')}</span>
+    <span class="weekly-tags">${r.tags.map((t) => `<span class="weekly-tag ${h(t.tone)}">${h(t.label)}</span>`).join('')}${r.due ? `<span class="weekly-tag due">Due ${h(shortDay(r.due))}</span>` : ''}</span></li>`).join('')}</ul>`;
+}
+// A saved version: one line with week, revision, who it went to and the email status; opens to the same rows as the preview.
+function savedUpdate(r, zone, downloads) {
+  const sections = bodySections(r.body), full = sections.filter((s) => s.items.length), empty = sections.filter((s) => !s.items.length);
+  const status = mailStatus(r.status) ? statusChip(r.status) : r.status ? `<span class="mail-status">${h(r.status[0].toUpperCase() + r.status.slice(1))}</span>` : '';
+  const content = sections.length
+    ? full.map((s) => `<div class="weekly-saved-section"><h5>${h(s.title)}<span class="weekly-count">${s.items.length}</span></h5>${weeklyRows(s.items)}</div>`).join('') +
+      (empty.length ? `<div class="weekly-empty"><b>Nothing this week</b>${empty.map((s) => `<span>${h(s.title)}</span>`).join('')}</div>` : '')
+    : `<p class="multiline">${h(r.body)}</p>`;
+  return `<details class="weekly-saved-item"><summary class="disclosure"><span class="weekly-chevron">${icon('chevron')}</span><span class="weekly-saved-range">${h(weekRange(r.start_day, r.end_day))}</span>
+    <span class="weekly-saved-rev">Revision ${h(r.version)}</span><span class="weekly-saved-to">${r.recipient ? `Sent ${h(formatDate(r.created_at, zone))} to ${h(r.recipient)}` : `Saved ${h(formatDate(r.created_at, zone))}`}</span>${status}</summary>
+    <div class="weekly-saved-body">${content}<div class="actions">${downloads('/api/engagements/' + encodeURIComponent(r.engagement_id) + '/reports/' + encodeURIComponent(r.id) + '/', '?version=' + r.version)}</div></div></details>`;
+}
+
 // "Dec 14 – Dec 20, 2026"; both years shown when the week crosses New Year.
 export function reportsView(report,clientId,zone) {
   const period=new URLSearchParams({start_day:report.start_day,end_day:report.end_day,revision:report.revision});
@@ -421,9 +447,10 @@ export function reportsView(report,clientId,zone) {
       <h4>Press activity</h4><p>The client appeared in the hospitality newsletter. The team also confirmed a conference panel for next month.</p>
       <h4>Next actions</h4><p>Follow up with two operators who have yet to reply, and send procurement the pilot one-pager.</p></details>
     <article class="panel weekly-preview" aria-label="Weekly update preview"><header class="weekly-head"><div><small>Weekly update</small><h3>${h(report.client)}</h3></div><p class="weekly-range">${icon('calendar')}<time datetime="${h(report.start_day)}">${h(weekRange(report.start_day,report.end_day))}</time></p></header>
-    ${report.sections.filter(s=>s.items.length).map(s=>`<section><h4>${h(s.title)}<span class="weekly-count" aria-label="${s.items.length} item${s.items.length===1?'':'s'}">${s.items.length}</span></h4><ul>${s.items.map(item=>`<li class="multiline">${h(item)}</li>`).join('')}</ul></section>`).join('')}
+    ${(full=>full.length?`<nav class="weekly-glance" aria-label="Sections with updates">${full.map(({s,i})=>`<button type="button" data-action="weekly-jump" data-target="weekly-${i}">${h(s.title)}<b>${s.items.length}</b></button>`).join('')}</nav>`:'')(report.sections.map((s,i)=>({s,i})).filter(({s})=>s.items.length))}
+    ${report.sections.map((s,i)=>s.items.length?`<section id="weekly-${i}"><h4><span class="weekly-icon">${icon(weeklyIcons[s.title]||'stack')}</span>${h(s.title)}<span class="weekly-count" aria-label="${s.items.length} item${s.items.length===1?'':'s'}">${s.items.length}</span></h4>${weeklyRows(s.items)}</section>`:'').join('')}
     ${(empty=>empty.length?`<div class="weekly-empty"><b>Nothing this week</b>${empty.map(s=>`<span>${h(s.title)}</span>`).join('')}</div>`:'')(report.sections.filter(s=>!s.items.length))}</article>
-    ${report.saved.length?`<details class="panel"><summary>Previously saved updates</summary>${report.saved.map(r=>`<details><summary>${h(weekRange(r.start_day,r.end_day))} · Revision ${r.version}</summary><p class="multiline">${h(r.body)}</p><div class="actions">${downloads('/api/engagements/'+encodeURIComponent(r.engagement_id)+'/reports/'+encodeURIComponent(r.id)+'/','?version='+r.version)}</div></details>`).join('')}</details>`:''}</section>`;
+    ${report.saved.length?`<details class="panel weekly-saved"><summary>Previously saved updates<span class="weekly-saved-count">${report.saved.length}</span></summary><div class="weekly-saved-list">${report.saved.map(r=>savedUpdate(r,zone,downloads)).join('')}</div></details>`:''}</section>`;
 }
 function detailView(columns, data, owners, user, query, zone) {
   const e = data.deal,
@@ -835,6 +862,11 @@ async function uploadFiles(f,values,external) {
       await clientMatches('',document.querySelector('.client-match-list'));
     },
     'ws-use-client':b=>engagementForm(b.dataset.id),
+    // Section chips at the top of the weekly preview jump to their section without changing the URL.
+    'weekly-jump': b=>{
+      const target=document.getElementById(b.dataset.target);
+      target?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+    },
     'ws-edit': async () => {
       const { deal } = await currentDeal();
       const account=location.pathname.startsWith('/clients/');
