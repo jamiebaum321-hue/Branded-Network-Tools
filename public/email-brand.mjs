@@ -7,12 +7,11 @@ const sections = {
   weekly_report: 'Weekly update',
   guest_ack: 'Hospitality Hangout',
   outreach_draft: 'Introductions',
-  error_alert: 'App alert',
 };
 const actions = { team_invite: 'Accept invitation', password_reset: 'Reset password', client_intake: 'Open client intake', error_alert: 'Open the logs' };
 const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const linkStyle = 'color:#205b93;text-decoration:underline;word-break:break-all';
-export const brandedText = (body,actionUrl='') => 'BRANDED NETWORK\n\n'+body+(actionUrl?'\n\n'+actionUrl:'');
+export const brandedText = (body,actionUrl='',labels=true) => (labels?'BRANDED NETWORK\n\n':'')+body+(actionUrl?'\n\n'+actionUrl:'');
 
 // The intake email's wording lives here once, so the preview in the send popup always matches what goes out.
 export const intakeMessage = company => ({ subject: 'Branded Hospitality Solutions | '+company+' client intake',
@@ -41,6 +40,7 @@ export function brandedEmail({kind, subject, body}, origin, actionUrl = '') {
   const url=escape(actionUrl);
   const logo=escape(new URL('/assets/brand/wordmark.png',origin).href);
   const orbit=escape(new URL('/assets/brand/blueprint-orbit.png',origin).href);
+  const labels=kind!=='error_alert'; // Error alerts carry no small capital labels, in the header, the footer or the plain text.
   // The header already shows the section label and the subject, so neither is repeated: the label is dropped from the
   // heading, and a weekly update's opening title and date lines are dropped from the text below it.
   const heading=subject.startsWith(section+' · ')?subject.slice(section.length+3):subject;
@@ -58,11 +58,11 @@ export function brandedEmail({kind, subject, body}, origin, actionUrl = '') {
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;border:1px solid #d8e0e6;border-radius:7px;background:#ffffff">
     <tr><td bgcolor="#0b1726" style="background:#0b1726;padding:21px 26px;border-radius:6px 6px 0 0"><img src="${logo}" alt="BRANDED" width="143" height="41" style="display:block;border:0;color:#ffffff;font:bold 23px Arial,sans-serif"></td></tr>
     <tr><td bgcolor="#10253d" style="background:#10253d;border-bottom:3px solid #6aa4db"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-    <td style="padding:23px 18px 26px 26px"><p style="margin:0 0 9px;color:#a5d9ff;letter-spacing:1.7px;font:bold 11px/1.5 'Courier New',monospace;text-transform:uppercase">${section}</p>
+    <td style="padding:23px 18px 26px 26px">${labels?`<p style="margin:0 0 9px;color:#a5d9ff;letter-spacing:1.7px;font:bold 11px/1.5 'Courier New',monospace;text-transform:uppercase">${section}</p>`:''}
     <h1 class="email-title" style="margin:0;color:#ffffff;font:bold 30px/1.18 'Arial Narrow',Arial,Helvetica,sans-serif;letter-spacing:-0.7px;text-transform:uppercase">${escape(heading)}</h1></td>
     <td class="email-orbit" width="150" align="right" aria-hidden="true"><img src="${orbit}" width="150" height="110" alt="" style="display:block;border:0"></td></tr></table></td></tr>
     <tr><td bgcolor="#ffffff" style="background:#ffffff;padding:27px 26px 19px;word-wrap:break-word">${paragraphs}${button}</td></tr>
-    <tr><td bgcolor="#edf2f5" style="background:#edf2f5;padding:14px 26px;border-top:1px solid #d8e0e6;color:#495c70;font:11px/1.5 'Courier New',monospace;letter-spacing:1px">BRANDED NETWORK</td></tr></table>
+    ${labels?`<tr><td bgcolor="#edf2f5" style="background:#edf2f5;padding:14px 26px;border-top:1px solid #d8e0e6;color:#495c70;font:11px/1.5 'Courier New',monospace;letter-spacing:1px">BRANDED NETWORK</td></tr>`:''}</table>
     <!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>`;
-  return {html,text:brandedText(body,actionUrl)};
+  return {html,text:brandedText(body,actionUrl,labels)};
 }

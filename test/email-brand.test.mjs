@@ -21,7 +21,7 @@ test('every workspace email uses the brand, preserves plain text and escapes cli
     ['team_invite','Team access','Accept invitation'],['password_reset','Account security','Reset password'],
     ['client_intake','Client onboarding','Open client intake'],['agreement_signed','Signed agreement'],
     ['billing_completed','Billing update'],['weekly_report','Weekly update'],['guest_ack','Hospitality Hangout'],
-    ['outreach_draft','Introductions'],['error_alert','App alert','Open the logs'],['new_notification','Workspace update'],
+    ['outreach_draft','Introductions'],['new_notification','Workspace update'],
   ];
   for (const [kind,section,action] of cases) {
     const body='Client & partner <notes>\nLine two\n\nView https://branded.example/reports?a=1&b=2';
@@ -34,4 +34,11 @@ test('every workspace email uses the brand, preserves plain text and escapes cli
     assert.equal(text,'BRANDED NETWORK\n\n'+body+(action?'\n\n'+actionUrl:''));
     if(action) assert(html.includes('>'+action+'</a>') && html.includes('href="https://branded.example/action?key=one&amp;v=2"'),kind);
   }
+});
+
+test('an error alert has no small capital labels in the header, footer or plain text', () => {
+  const {html,text}=brandedEmail({kind:'error_alert',subject:'Something broke in sign-in',body:'What broke: sign-in'},'https://branded.example','https://branded.example/logs');
+  assert(!/App alert|Workspace update|BRANDED NETWORK|Courier New/i.test(html));
+  assert(html.includes('Something broke in sign-in') && html.includes('alt="BRANDED"') && html.includes('>Open the logs</a>'));
+  assert.equal(text,'What broke: sign-in\n\nhttps://branded.example/logs');
 });
