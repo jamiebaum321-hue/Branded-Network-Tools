@@ -42,7 +42,8 @@ function libraryView(result,sales) {
     ${statCards([{label:'Clients',value:result.totals.clients,note:'in '+plural(result.projects.length,'project'),zero:!result.totals.clients},
       {label:'Overdue steps',value:result.totals.overdue,note:'past their due date, not done',zero:!result.totals.overdue,lost:true},...started(result.totals)],'Totals across all projects')}
     <div class="project-library">${result.projects.map(p=>`<article class="project-wrap"><a class="project-tile" href="${boardUrl(p.id)}">
-      <h2>${projectGlyph(p.icon)}${h(p.name)}</h2>${p.description?`<p>${h(p.description)}</p>`:''}
+      <span class="tile-band">${projectGlyph(p.icon)}</span>
+      <h2>${h(p.name)}</h2>${p.description?`<p>${h(p.description)}</p>`:''}
       <span class="tile-foot">${p.overdue||p.looks_done?`<span class="tile-flags">${p.overdue?`<span class="is-late">${p.overdue} overdue</span>`:''}${p.looks_done?`<span class="step-pill state-done">${p.looks_done} look${p.looks_done===1?'s':''} done, to confirm</span>`:''}</span>`:''}
       <small class="tile-meta">${schedule(p)} · ${plural(p.count,'client')} · ${plural(p.stage_count,'step')} each</small>
       <progress max="100" value="${p.percent}" aria-label="${h(p.name)} progress"></progress>

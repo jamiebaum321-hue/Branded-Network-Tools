@@ -3,7 +3,9 @@ import { guides } from './tutorial-content.mjs';
 export function createTutorials(api) {
   const root = document.querySelector('#tutorial-help');
   const panel = root.querySelector('#tutorial-panel');
-  const launch = root.querySelector('[data-tour="replay"]');
+  // The "?" floats in the corner on a computer. On phones the header has its own, so nothing covers the page.
+  const launchers = () => [...document.querySelectorAll('[data-tour="replay"]')];
+  const expanded = open => launchers().forEach(el => el.setAttribute('aria-expanded', String(open)));
   const next = root.querySelector('[data-tour="next"]');
   const seen = new Set();
   const syncing = new Set();
@@ -22,8 +24,8 @@ export function createTutorials(api) {
     panel.classList.remove('tutorial-inline');
     if (panel.parentElement !== root) root.prepend(panel);
     root.removeAttribute('data-placement');
-    launch.setAttribute('aria-expanded', 'false');
-    if (focus) launch.focus({ preventScroll: true });
+    expanded(false);
+    if (focus) launchers().find(el => el.getClientRects().length)?.focus({ preventScroll: true });
   }
 
   function place() {
@@ -55,7 +57,7 @@ export function createTutorials(api) {
       if (scroll && (rect.bottom < 70 || rect.top > innerHeight - 70)) target.scrollIntoView({ block: 'center', inline: 'nearest' });
     }
     panel.hidden = false;
-    launch.setAttribute('aria-expanded', 'true');
+    expanded(true);
     panel.querySelector('#tutorial-name').textContent = guide.name;
     panel.querySelector('#tutorial-count').textContent = 'Step ' + (index + 1) + ' of ' + guide.steps.length;
     panel.querySelector('#tutorial-title').textContent = step.title;
@@ -110,13 +112,14 @@ export function createTutorials(api) {
       (action === 'next' || index === 0 ? next : panel.querySelector('[data-tour="back"]')).focus({ preventScroll: true });
     }
   }
-  launch.addEventListener('click', control);
+  // The header is drawn again on every page, so listen on the document for its button.
+  document.addEventListener('click', event => { if (event.target.closest('[data-tour="replay"]')) control(event); });
   panel.addEventListener('click', control);
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !panel.hidden && !document.querySelector('dialog[open]')) close(root.contains(document.activeElement) || panel.contains(document.activeElement));
   });
   document.addEventListener('pointerdown', event => {
-    if (!inline && !panel.hidden && !root.contains(event.target)) close();
+    if (!inline && !panel.hidden && !root.contains(event.target) && !event.target.closest('[data-tour="replay"]')) close();
   });
   window.addEventListener('resize', place);
   return { visit };

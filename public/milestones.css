@@ -14,16 +14,19 @@
 
 /* Project menu (three dots) */
 .projects-page .project-menu summary { width: 36px; height: 36px; border: 1px solid #cfd8e0; border-radius: 6px; background: var(--c-card); }
-.projects-page .project-wrap > .project-menu { top: 10px; right: 10px; }
-.projects-page .project-wrap > .project-menu summary { width: 32px; height: 32px; border-color: transparent; background: none; color: var(--c-second); }
+.projects-page .project-wrap > .project-menu { top: 12px; right: 12px; }
+.projects-page .project-wrap > .project-menu summary { width: 32px; height: 32px; border-color: transparent; background: none; color: white; }
+.projects-page .project-wrap > .project-menu:is([open], :hover) summary { background: #ffffff24; }
 .projects-page .project-menu summary:hover { background: var(--c-fill); }
 
 /* Project cards */
 .project-library { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 16px; }
-.project-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px; border: 1px solid var(--c-line); border-radius: var(--c-radius); background: var(--c-card); box-shadow: none; color: var(--c-ink); text-decoration: none; }
+.project-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 0 16px 16px; border: 1px solid var(--c-line); border-radius: var(--c-radius); background: var(--c-card); box-shadow: none; overflow: hidden; color: var(--c-ink); text-decoration: none; }
 .project-tile:hover { border-color: #b9c6d2; box-shadow: none; transform: none; }
-.project-tile h2 { display: flex; align-items: center; gap: 8px; margin: 0; padding-right: 32px; font-size: 15px; font-weight: 600; line-height: 20px; letter-spacing: 0; }
-.project-tile h2 .icon { flex: none; width: 16px; height: 16px; color: var(--c-second); }
+/* Slim navy band with the faint grid, the same on every project: it carries the icon and the menu, never a status or stage colour. */
+.tile-band { display: flex; align-items: center; align-self: stretch; height: 56px; margin: 0 -16px 6px; padding: 0 16px; background: linear-gradient(#5580a62c 1px, transparent 1px) 0 -1px / 19px 19px, linear-gradient(90deg, #5580a62c 1px, transparent 1px) -1px 0 / 19px 19px, var(--hero); }
+.tile-band .icon { width: 26px; height: 26px; color: #a0d5f5; stroke-width: 1.4; }
+.project-tile h2 { margin: 0; font-size: 15px; font-weight: 600; line-height: 20px; letter-spacing: 0; }
 .project-tile p { margin: 0; color: var(--c-second); font-size: 13px; line-height: 20px; }
 /* Same three lines at the bottom of every card, so the bars line up; overdue and "look done" sit above them. */
 .tile-foot { display: grid; gap: 8px; width: 100%; margin-top: auto; padding-top: 4px; }
@@ -121,7 +124,7 @@
 @media (max-width: 760px) {
   .projects-page > .back-link, .projects-page .period-nav a, .tracking-filters a, .tracking-table td:last-child .button, .ld-banner .button, .project-client .text-link { min-height: 44px; }
   .projects-page .project-menu summary, .projects-page .project-wrap > .project-menu summary { width: 44px; height: 44px; }
-  .projects-page .project-wrap > .project-menu { top: 4px; right: 4px; }
+  .projects-page .project-wrap > .project-menu { top: 6px; right: 6px; }
   .project-grid .pinned { width: 136px; min-width: 136px; max-width: 136px; }
   .project-client .text-link { display: flex; align-items: center; }
   .client-line { align-items: center; }
@@ -131,3 +134,6 @@
 /* Header buttons stay on one line on a small laptop, and share one height on a phone. */
 @media (min-width: 761px) { .projects-page .page-actions { flex-wrap: nowrap; flex: none; } }
 @media (max-width: 760px) { .projects-page .page-actions .button { height: 44px; min-height: 44px; padding-block: 0; } }
+
+/* Fades the edge of a table while more of it can be reached by scrolling sideways (.more-right is set in app.mjs). */
+:is(.project-grid-wrap, .tracking-table).more-right { -webkit-mask-image: linear-gradient(to left, transparent, #000 48px); mask-image: linear-gradient(to left, transparent, #000 48px); }

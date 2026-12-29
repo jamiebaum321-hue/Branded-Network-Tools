@@ -223,7 +223,7 @@ dialog::backdrop { background: #10253d65; }
   .bp-top { height: 40px; padding: 0 16px; }
   #shell:not(:empty) + #main { padding: 16px 16px calc(86px + env(safe-area-inset-bottom)); }
   body:has(.bp-rail) .tutorial-help { bottom: calc(66px + env(safe-area-inset-bottom)); }
-  body:has(.bp-rail) .toast { bottom: calc(118px + env(safe-area-inset-bottom)); }
+  body:has(.bp-rail) .toast { bottom: calc(72px + env(safe-area-inset-bottom)); }
   .bluehero { min-height: 172px; padding: 22px 25px; }
   .bluehero h1 { font-size: 50px; }
   .orbitart { right: -65px; transform: translateY(-50%) scale(.8); }
