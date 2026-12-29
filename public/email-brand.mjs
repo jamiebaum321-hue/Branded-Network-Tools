@@ -13,6 +13,13 @@ const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<'
 const linkStyle = 'color:#205b93;text-decoration:underline;word-break:break-all';
 export const brandedText = (body,actionUrl='') => 'BRANDED NETWORK\n\n'+body+(actionUrl?'\n\n'+actionUrl:'');
 
+// The intake email's wording lives here once, so the preview in the send popup always matches what goes out.
+export const intakeMessage = company => ({ subject: 'Branded Hospitality Solutions | '+company+' client intake',
+  body: 'Please complete the Branded Hospitality Solutions intake for '+company+'. You can include existing documents and shared links.' });
+// Used instead when workspace email is off and the sender's own email app opens a draft.
+export const intakeDraft = (company,url) => ({ subject: intakeMessage(company).subject,
+  body: 'Hi,\n\nPlease complete the Branded Hospitality Solutions intake for '+company+'. You can include existing files and shared links.\n\n'+url+'\n\nThank you,\nBranded Hospitality Solutions' });
+
 function textLine(line) {
   return line.split(/(https?:\/\/[^\s<>"']+)/gi).map(part => {
     if (!/^https?:\/\//i.test(part)) return escape(part);
