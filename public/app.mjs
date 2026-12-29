@@ -153,15 +153,22 @@ function centreOpenTab() {
   if (row) row.scrollLeft += tab.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - tab.offsetWidth) / 2;
 }
 
+// Wide tables fade at the right edge until they are scrolled to the end, so a phone shows that there is more.
+const wideTables = '.project-grid-wrap, .tracking-table';
+const markMore = el => el.classList.toggle('more-right', el.scrollWidth - el.clientWidth - el.scrollLeft > 4);
+const markWideTables = () => main.querySelectorAll(wideTables).forEach(markMore);
+main.addEventListener('scroll', event => { if (event.target.matches(wideTables)) markMore(event.target); }, { capture: true, passive: true });
+window.addEventListener('resize', markWideTables);
+
 function show(html, focus, hash, tutorial) {
   const boardScroll=main.querySelector('.sales-board')?.scrollLeft || 0;
   main.innerHTML = html;
   connectBoardScrollbar(boardScroll);
   const selectedStage = main.querySelector('.deal-board > .chosen');
   if (selectedStage) selectedStage.parentElement.scrollLeft = selectedStage.offsetLeft;
-  centreOpenTab();
-  // Tab widths change once the font arrives on a first visit, so line it up again then.
-  document.fonts?.ready.then(centreOpenTab);
+  centreOpenTab(); markWideTables();
+  // Widths change once the font arrives on a first visit, so check them again then.
+  document.fonts?.ready.then(() => { centreOpenTab(); markWideTables(); });
   main.setAttribute('aria-busy', 'false');
   clearTimeout(progressTimer); progress.hidden = true;
   // Switching tabs within the same page (only ?tab= or other query changes) keeps your scroll position.
@@ -279,7 +286,7 @@ async function render({ focus = false } = {}) {
     } else if (path.startsWith('/pipeline/suggestions/')) {
       html = suggestionPage((await api(`/api/suggestions/${pathId(path.split('/').at(-1))}`)).suggestion);
     } else if (path === '/introductions') {
-      // Deals and project milestones feed Today and the projects and deals cards; a viewer who can't read them still gets the introductions.
+      // Deals and project steps feed Today and the projects and deals cards; a viewer who can't read them still gets the introductions.
       const optional = url => api(url).catch(() => null);
       const [intros, board, projects, library] = await Promise.all([api('/api/introductions'), optional('/api/workspaces/solutions'), optional('/api/projects'), optional('/api/project-library')]);
       html = introductionsPage(intros, query, user, zone, { board, projects: projects?.projects, library: library?.projects });

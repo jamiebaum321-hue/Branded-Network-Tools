@@ -5,7 +5,7 @@ import { clientFor } from './store.mjs';
 import { checkLine, todayKey } from './engagements.mjs';
 import { clientWorkspace, editIntroduction, recordIntroduction, removeConnection, saveClientNote, saveConnection, savePerson } from './solution-clients.mjs';
 import { deleteClient, deletedClients, restoreClient } from './clients.mjs';
-import { projectGrid, saveBrief, saveStep } from './solution-projects.mjs';
+import { projectGrid, projectWeek, saveBrief, saveStep } from './solution-projects.mjs';
 import { addIntroduction, introductionTracker } from './intro-tracker.mjs';
 import { clientEmails } from './client-emails.mjs';
 
@@ -15,8 +15,9 @@ export function registerSolutionRoutes(route,s,config) {
   registerWeeklyView(route,s,config,root);
   route('GET','/api/projects',({actor,url})=>{
     checkLine(s,actor,'solutions');
-    const month=url.searchParams.get('month') || todayKey(config.timeZone).slice(0,7);
-    return {month,projects:projectGrid(s,actor,month)};
+    const today=todayKey(config.timeZone), asked=url.searchParams.get('month'), month=asked || today.slice(0,7);
+    // Without a month this is "now", so this week's steps come too and Overview lists every step its Overdue steps card counts.
+    return {month,projects:projectGrid(s,actor,month,null,asked?'':projectWeek(today))};
   });
   route('GET','/api/introductions',({actor})=>introductionTracker(s,actor,config));
   route('POST','/api/introductions',({actor,data})=>addIntroduction(s,actor,data,config));

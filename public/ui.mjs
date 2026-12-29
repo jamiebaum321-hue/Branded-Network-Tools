@@ -73,6 +73,8 @@ export const initials = name => String(name ?? '').trim().split(/\s+/).slice(0, 
 export const formatDate = (value, zone, options = {}) => value ? new Intl.DateTimeFormat(undefined,
   { timeZone: zone, month: 'short', day: 'numeric', ...options }).format(new Date(value)) : '—';
 export const timeLabel = (value, zone) => formatDate(value, zone, { hour: 'numeric', minute: '2-digit' });
+// One wording for a late date everywhere: "4d overdue". Both dates are YYYY-MM-DD.
+export const overdue = (due, today) => Math.round((Date.parse(today) - Date.parse(due)) / 864e5) + 'd overdue';
 export const currentDate = zone => new Intl.DateTimeFormat(undefined, { timeZone: zone, weekday: 'long', month: 'long', day: 'numeric' }).format(new Date());
 
 export function stageDuration(start, end = Date.now()) {
@@ -129,11 +131,7 @@ export function heading(title, detail = '', action = '', { art, date } = {}) {
   if (art) return hero(title, detail, { eyebrow: date || (title === 'Settings' ? 'Workspace administration' : 'Branded Network'), actions: action });
   return `<div class="heading"><div><h1>${h(title)}</h1>${detail ? `<p>${h(detail)}</p>` : ''}</div>${action}</div>`;
 }
-export function metricStrip(items, label, extra = '') {
-  return `<dl class="metric-strip ${h(extra)}" aria-label="${h(label)}">${items.map(([key,value,help,note]) =>
-    `<div${help ? ` title="${h(help)}"` : ''}><dt>${h(key)}</dt><dd>${h(value)}</dd>${note ? `<small class="metric-note">${h(note)}</small>` : ''}</div>`).join('')}</dl>`;
-}
-// The calm page header and stat cards (styles in calm.css). Pages move from hero() and metricStrip() to these one at a time.
+// The calm page header and stat cards (styles in calm.css). Pages move from hero() to these one at a time.
 export const pageHead = (title, detail, actions = '') => `<header class="page-head"><div><h1>${h(title)}</h1><p>${h(detail)}</p></div>
     ${actions ? `<div class="page-actions">${actions}</div>` : ''}</header>`;
 // Each item: { label, value, help, note, zero, lost }. `zero` greys the number; `lost` makes it red.
@@ -182,7 +180,7 @@ export function shell(user, location, zone) {
     <span class="account-label"><b>${h(user.name)}</b><small>${user.role==='admin'?'Workspace admin':'Team member'}</small></span></button></div>
     <div class="bp-top"><div class="crumb" aria-label="Breadcrumb"><span>Workspace</span>${icon('chevron')}<span>${h(names[line])}</span>${icon('chevron')}
     <strong>${h(current?.[1] || (location==='/profile'?'My profile':names[line]))}</strong></div>
-    <div class="toptools"><button type="button" class="command-open" data-command-open aria-label="Search or jump to (${shortcut()})" aria-haspopup="dialog">${icon('search')}<span>Search or jump to…</span><kbd>${shortcut()}</kbd></button><span class="top-date">${icon('calendar')}${h(date)}</span><button class="icon-button" data-action="alerts" aria-label="Alerts" title="Alerts">${icon('bell')}<span id="alert-dot" class="alert-dot" hidden></span></button></div></div></header>`;
+    <div class="toptools"><button type="button" class="command-open" data-command-open aria-label="Search or jump to (${shortcut()})" aria-haspopup="dialog">${icon('search')}<span>Search or jump to…</span><kbd>${shortcut()}</kbd></button><span class="top-date">${icon('calendar')}${h(date)}</span><button class="icon-button" data-action="alerts" aria-label="Alerts" title="Alerts">${icon('bell')}<span id="alert-dot" class="alert-dot" hidden></span></button><button type="button" class="icon-button top-help" data-tour="replay" aria-label="Replay page tutorial" aria-controls="tutorial-panel" aria-expanded="false" title="Replay page tutorial">?</button></div></div></header>`;
 }
 
 export function pipelineTabs(selected) {

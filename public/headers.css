@@ -28,15 +28,6 @@
 /* Form pages (public intake) keep their own, slightly larger band. */
 .form-page .bluehero { padding: 20px 24px; }
 
-/* Stat row: separate count cards, like the Introductions Summary tiles. */
-.metric-strip { gap: 12px; margin: 0 0 22px; padding: 0; border: 0; background: none; box-shadow: none; }
-.metric-strip > div, .metric-strip > div + div {
-  flex-direction: column-reverse; justify-content: flex-end; gap: 2px; padding: 14px 16px;
-  background: var(--surface, #fff); border: 1px solid var(--line-card, var(--line)); border-radius: 7px;
-}
-.metric-strip dd { font-size: 30px; letter-spacing: -.03em; line-height: 1.1; margin: 0; }
-.metric-strip dt { font: 400 13px/1.4 Inter, sans-serif; letter-spacing: 0; text-transform: none; color: var(--muted); }
-
 @media (max-width: 600px) {
   .bluehero, .form-page .bluehero { padding: 14px 16px; }
   .bluehero .heroText { grid-template-columns: minmax(0,1fr); padding-right: 40px; }
@@ -44,7 +35,4 @@
   .bluehero h1, .form-page .bluehero h1 { font-size: 28px; }
   .bluehero .eyebrow { font-size: 9px; }
   .bluehero .orbitart, .form-page .bluehero .orbitart { right: -150px; transform: translateY(-50%) scale(.36); opacity: .35; }
-  .metric-strip { gap: 8px; }
-  .metric-strip > div, .metric-strip > div + div, .metric-strip > div:nth-child(n+3) { padding: 10px 12px; border: 1px solid var(--line-card, var(--line)); }
-  .metric-strip dd { font-size: 22px; }
 }

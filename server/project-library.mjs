@@ -66,14 +66,14 @@ function library(s,actor,date,key,details=false,zone='UTC') {
   const enrollments=s.all('SELECT project_id,client_id FROM delivery_project_clients');
   const stages=s.all('SELECT * FROM delivery_stages WHERE archived=0 ORDER BY position,id');
   const ownerNames=new Map(s.all('SELECT id,name FROM users').map(u=>[u.id,u.name]));
-  const projects=[],portfolioClients=new Set(),totals={done:0,working:0,waiting:0,pending:0};
+  const projects=[],portfolioClients=new Set(),totals={done:0,working:0,waiting:0,pending:0,overdue:0},today=todayKey(zone);
   for(const p of s.all('SELECT * FROM delivery_projects WHERE deleted_at IS NULL ORDER BY position,id')) {
     if(key && p.id!==key) continue;
     const selected=new Set(enrollments.filter(x=>x.project_id===p.id).map(x=>x.client_id));
     const assigned=clients.filter(c=>p.all_clients ? Boolean(p.creator || c.delivery_ready) : selected.has(c.id));
     if(!p.all_clients && !assigned.length && !canManage(p,actor)) continue;
     const columns=stages.filter(x=>x.project_id===p.id).map(stage=>({...stage,period:stage.cadence==='week'?week:stage.cadence==='month'?month:''}));
-    let done=0,looksDone=0;
+    let done=0,looksDone=0,overdue=0;
     const rows=assigned.map(c=>{
       portfolioClients.add(c.id);
       const steps={};
@@ -85,12 +85,15 @@ function library(s,actor,date,key,details=false,zone='UTC') {
         if(hint && existing?.status!=='done') {steps[stage.id]={...steps[stage.id],hint};looksDone++;}
         totals[existing?.status||'pending']++;
         if(existing?.status==='done') complete++;
+        // Overdue: a due date before today on a step that isn't done. Project management and Overview both show this count.
+        else if(existing?.due && existing.due<today) overdue++;
       }
       done+=complete;
       return {...c,steps,complete,percent:columns.length?Math.round(100*complete/columns.length):0};
     });
-    const total=assigned.length*columns.length;
-    projects.push({...p,manage:canManage(p,actor),count:rows.length,looks_done:looksDone,stage_count:columns.length,stage_ids:columns.map(c=>c.id),done,total,
+    totals.overdue+=overdue;
+    const total=assigned.length*columns.length,repeating=frequency=>assigned.length*columns.filter(c=>c.cadence===frequency).length;
+    projects.push({...p,manage:canManage(p,actor),count:rows.length,looks_done:looksDone,overdue,stage_count:columns.length,stage_ids:columns.map(c=>c.id),done,total,weekly:repeating('week'),monthly:repeating('month'),
       percent:total?Math.round(100*done/total):0,...(details?{rows,stages:columns}:{})});
   }
   if(key && !projects.length) throw new AppError(404,'Project not found.');

@@ -1,7 +1,7 @@
 // Overview page (/introductions): four key numbers, what needs doing today and what is coming up, recent replies
 // nobody has scheduled, then projects and deals. "View all introductions" (or any filter in the address) swaps the
 // replies for the full table with its filters, in the same place. A side panel shows one person's timeline.
-import { btn, emptyState, field, formatDate, h, icon, link, pageHead, select, stageClass, stageDot } from './ui.mjs';
+import { btn, emptyState, field, formatDate, h, icon, link, overdue, pageHead, select, stageClass, stageDot } from './ui.mjs';
 import { mapButton } from './map-button.mjs';
 import { introKinds, reportChoices } from './solution-model.mjs';
 import { listTools } from './board-filters.mjs';
@@ -23,8 +23,6 @@ const href = (query, changes) => {
   const text = next.toString();
   return '/introductions' + (text ? '?' + text : '');
 };
-// One wording for a late date everywhere on this page: "4d overdue". The exact date shows on hover.
-const overdue = (due, today) => Math.round((Date.parse(today) - Date.parse(due)) / day) + 'd overdue';
 const openKey = i => i.client_id + '~' + i.key;
 
 function followUp(i, today) {
@@ -116,13 +114,13 @@ const stepName = key => key.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase(
 
 // "Copper Kettle Group → Northline": who the person is with, then the client they were introduced to.
 const introSub = i => i.person && i.company ? i.company + ' → ' + i.client : 'For ' + i.client;
-// An introduction is clear from its arrow; deals and milestones name themselves.
-const under = i => i.kind === 'Introduction' ? i.sub : [i.kind === 'Milestones' ? 'Milestone' : i.kind, i.sub].filter(Boolean).join(' · ');
+// An introduction is clear from its arrow; deals and project steps name themselves.
+const under = i => i.kind === 'Introduction' ? i.sub : [i.kind === 'Steps' ? 'Project step' : i.kind, i.sub].filter(Boolean).join(' · ');
 const hover = i => [under(i), i.todo].filter(Boolean).join('\n');
 // "Add next step" opens the edit popup that already exists for the item, at its Next action field.
 const addStep = i => `data-action="sol-connection" data-client="${h(i.client_id)}" data-key="${h(i.key)}" data-focus="next_action"`;
 
-// Everything with a follow-up date: open introductions, open deals and unfinished project milestones.
+// Everything with a follow-up date: open introductions, open deals and unfinished project steps.
 // `href` is where the item is handled; the rows in Today and Coming up both go there.
 function dueItems(data, board, projects, library) {
   const items = [];
@@ -136,19 +134,19 @@ function dueItems(data, board, projects, library) {
     add: `data-action="ws-edit" data-id="${h(d.id)}" data-focus="next_action"`, href: '/work/solutions/' + encodeURIComponent(d.id) });
   const boardOf = key => (library || []).find(b => b.stage_ids?.includes(key))?.id;
   for (const p of projects || []) for (const [key, step] of Object.entries(p.steps || {})) if (step.due && step.status !== 'done')
-    // A milestone is its own next step, so its name stands in when nobody has written a note.
-    items.push({ due: step.due, kind: 'Milestone', title: p.name, sub: step.notes ? stepName(key) : '', todo: step.notes || stepName(key), owner: p.owner, owner_id: p.owner_id,
+    // A step is its own next step, so its name stands in when nobody has written a note.
+    items.push({ due: step.due, kind: 'Project step', title: p.name, sub: step.notes ? stepName(key) : '', todo: step.notes || stepName(key), owner: p.owner, owner_id: p.owner_id,
       href: boardOf(key) ? '/projects?' + new URLSearchParams({ board: boardOf(key), client: p.id }) : '/projects' });
   return items.sort((a, b) => a.due.localeCompare(b.due));
 }
 
-// Milestones whose activity suggests they are done. A person confirms each one on its board.
+// Project steps whose activity suggests they are done. A person confirms each one on its board.
 function looksDone(library) {
   const boards = (library || []).filter(p => p.looks_done > 0);
   const total = boards.reduce((n, p) => n + p.looks_done, 0);
   if (!total) return null;
   const target = boards.length === 1 ? '/projects?board=' + encodeURIComponent(boards[0].id) : '/projects';
-  return { kind: 'Milestones', title: total + (total === 1 ? ' milestone looks done' : ' milestones look done'), sub: boards.map(p => p.name).join(' · '),
+  return { kind: 'Steps', title: total + (total === 1 ? ' step looks done' : ' steps look done'), sub: boards.map(p => p.name).join(' · '),
     todo: total === 1 ? 'Confirm it' : 'Confirm them', href: target };
 }
 
@@ -205,7 +203,7 @@ const isOpenStage = s => !['signed', 'dead'].includes(s.id);
 const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
 const usd = cents => money(cents).replace(/\.00$/, '');
 
-// Four key numbers, neutral except for an overdue count in red. Each uses the same rule as the page it opens, so the two always agree.
+// Four key numbers, neutral except for overdue counts in red. Each uses the same rule as the page it opens, so the two always agree.
 function keyNumbers(now, data, board, library) {
   const late = now.filter(i => i.due && i.due < data.today).length, today = now.filter(i => i.due === data.today).length;
   const following = data.intros.filter(i => i.status === 'followup'), follow = following.length, lateIntros = following.filter(i => i.due && i.due < data.today).length;
@@ -217,17 +215,18 @@ function keyNumbers(now, data, board, library) {
     cards.push(['/work/solutions', 'Open pipeline value', usd(open.value), plural(open.count, 'open deal'), !open.value]);
   }
   if (library) {
-    const done = library.reduce((n, p) => n + p.done, 0), total = library.reduce((n, p) => n + p.total, 0);
-    cards.push(['/projects', 'Project progress', (total ? Math.round(done / total * 100) : 0) + '%', `${done} of ${plural(total, 'milestone')} done`, !done]);
+    // The same count as on Project management; it opens the one project that has them, or the page where each project shows its own.
+    const boards = library.filter(p => p.overdue), steps = boards.reduce((n, p) => n + p.overdue, 0);
+    cards.push([boards.length === 1 ? '/projects?board=' + encodeURIComponent(boards[0].id) : '/projects', 'Overdue steps', steps, 'in ' + plural(boards.length || library.length, 'project'), !steps, 0, steps]);
   }
-  return `<nav class="ov-stats" aria-label="Key numbers">${cards.map(([url, label, value, note, zero, late]) =>
-    `<a href="${h(url)}"><span>${h(label)}</span><b${zero ? ' class="ov-quiet"' : ''}>${h(value)}</b><small>${late ? `<span class="ov-late">${late} overdue</span>${note ? ' · ' : ''}` : ''}${h(note)}</small></a>`).join('')}</nav>`;
+  return `<nav class="ov-stats" aria-label="Key numbers">${cards.map(([url, label, value, note, zero, late, red]) =>
+    `<a href="${h(url)}"><span>${h(label)}</span><b${zero ? ' class="ov-quiet"' : red ? ' class="ov-late"' : ''}>${h(value)}</b><small>${late ? `<span class="ov-late">${late} overdue</span>${note ? ' · ' : ''}` : ''}${h(note)}</small></a>`).join('')}</nav>`;
 }
 
-// Same numbers as the Project management page: each project's done and total milestones across clients.
+// Same numbers as the Project management page: each project's done and total steps across clients.
 function projectsCard(library) {
   const rows = library.map(p => { const share = p.total ? Math.round(p.done / p.total * 100) : 0;
-    return `<li><a href="${h('/projects?board=' + encodeURIComponent(p.id))}"><span>${h(p.name)}</span><progress max="${p.total || 1}" value="${p.done}" aria-label="${h(p.name)}: ${p.done} of ${p.total} milestones done"></progress><small>${p.done} of ${p.total}</small><b${share ? '' : ' class="ov-quiet"'}>${share}%</b></a></li>`; }).join('');
+    return `<li><a href="${h('/projects?board=' + encodeURIComponent(p.id))}"><span>${h(p.name)}</span><progress max="${p.total || 1}" value="${p.done}" aria-label="${h(p.name)}: ${p.done} of ${p.total} steps done"></progress><small>${p.done} of ${p.total}</small><b${share ? '' : ' class="ov-quiet"'}>${share}%</b></a></li>`; }).join('');
   return card('ov-projects', 'ov-projects-title', 'Projects', null, rows ? `<ul class="ov-progress">${rows}</ul>` : '<p class="ov-clear">No projects yet.</p>', link('/projects', 'Open projects'));
 }
 

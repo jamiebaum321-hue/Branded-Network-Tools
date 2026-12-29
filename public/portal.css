@@ -1,39 +1,5 @@
-/* Dec 2026 restyle: Introduction targets table (Project management boards), Client Portal weekly update,
+/* Dec 2026 restyle: Client Portal weekly update,
    Previously saved updates and SCA cards. Loaded last so it wins over workspace.css, studio.css and blueprint.css. */
-
-/* ---------- Introduction targets / Follow-up queue ---------- */
-.tracking-panel { gap: 16px; }
-.tracking-panel .section-toolbar h2 { font-size: 17px; font-weight: 600; }
-.tracking-filters { gap: 8px; }
-.tracking-filters a { --tone: #10253d; --tone-bg: #fff; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px;
-  border: 1px solid transparent; border-radius: 99px; background: color-mix(in srgb, var(--tone-bg) 45%, #fff); color: var(--tone);
-  font-size: 13.5px; font-weight: 500; text-decoration: none; transition: background .15s, border-color .15s; }
-.tracking-filters a b { font-weight: 600; }
-.tracking-filters a:hover { background: var(--tone-bg); }
-.tracking-filters a[aria-current=page] { background: var(--tone-bg); border-color: var(--tone); color: var(--tone); }
-.tracking-filters .tf-all { border-color: #dfe6ec; }
-.tracking-filters .tf-followup { --tone: #9b2c24; --tone-bg: #f6c9c6; }
-.tracking-filters .tf-unanswered { --tone: #7f5506; --tone-bg: #fbe3a7; }
-.tracking-sent { padding: 10px 14px; border: 1px solid #dfe6ec; border-radius: 10px; background: #fbfcfd; font-size: 13.5px; }
-.tracking-sent summary { color: #3d4b5c; font-weight: 500; }
-.tracking-table { border: 1px solid #dfe6ec; border-radius: 10px; }
-.tracking-table table { font-size: 14px; }
-.tracking-table th { padding: 9px 14px; border-bottom: 1px solid #dfe6ec; background: #f8fafc; color: var(--muted); font-size: 12.5px; font-weight: 500; }
-.tracking-table th + th { border-left: 1px solid #dfe6ec; }
-.tracking-table td { min-width: 7rem; padding: 12px 14px; border-bottom: 1px solid #edf1f4; vertical-align: middle; }
-.tracking-table tbody tr:last-child td { border-bottom: 0; }
-.tracking-table tbody tr { transition: background .12s; }
-.tracking-table tbody tr:hover { background: #f1f5f8; }
-.tracking-table td strong { font-weight: 500; }
-.tracking-table td small { margin-top: 2px; color: var(--muted); font-size: 12px; }
-.tracking-table td:first-child a { color: var(--primary); font-weight: 500; text-decoration: none; }
-.tracking-table td:first-child a:hover { text-decoration: underline; }
-.tracking-table td:nth-child(3) { color: #3d4b5c; }
-.tracking-table td.tracking-none { color: #8a97a5; }
-.tracking-pill { display: block; width: fit-content; margin-top: 4px; padding: 2px 9px; border-radius: 99px; background: #fbe3a7; color: #7f5506; font-size: 12px; font-weight: 500; }
-.tracking-table small.tracking-late { color: #b3261e; font-weight: 500; }
-.tracking-table td:last-child { width: 1%; text-align: right; }
-.tracking-table td:last-child .button { min-height: 32px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
 
 /* ---------- Weekly update preview ---------- */
 article.weekly-preview > .weekly-glance { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 28px; border-bottom: 1px solid #eef1f4; background: #fbfcfd; }
@@ -120,15 +86,7 @@ article.weekly-preview > section ul.weekly-rows > li::before { content: none; di
   .weekly-saved-rev, .weekly-saved-to { grid-column: 2 / -1; }
   .weekly-saved-list > details > summary .mail-status { grid-column: 3; grid-row: 1; }
 }
-@media (prefers-reduced-motion: reduce) { .tracking-filters a, .tracking-table tbody tr, .weekly-chevron .icon { transition: none; } }
-
-/* Empty Follow-up queue / Introduction targets: a soft box with an icon, a title and one line. */
-p.tracking-sent { margin: 0; color: #6b7a8a; }
-.tracking-empty { display: flex; align-items: center; gap: 14px; padding: 22px 20px; border: 1px dashed #d7dfe7; border-radius: 10px; background: #fbfcfd; }
-.tracking-empty-icon { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 10px; background: #e7f0f8; color: #25639d; }
-.tracking-empty-icon .icon { width: 18px; height: 18px; }
-.tracking-empty b { display: block; color: #10253d; font-size: 14.5px; font-weight: 600; }
-.tracking-empty p { margin: 3px 0 0; color: #6b7a8a; font-size: 13.5px; }
+@media (prefers-reduced-motion: reduce) { .weekly-chevron .icon { transition: none; } }
 
 /* ---------- View a sample weekly update ---------- */
 /* A light blue card with an icon, a hint and a Show/Hide button, so it reads as clickable. */

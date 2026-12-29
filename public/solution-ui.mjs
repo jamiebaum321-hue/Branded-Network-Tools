@@ -346,7 +346,7 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
       }
       if('version' in d) d.version=Number(d.version);
       await api('/api/clients/'+client+'/'+resource,method,d);
-      await saved({connections:'Connection saved.',people:'Contact saved.',notes:'Note saved.',milestones:'Milestone saved.',project:'Project brief saved.'}[resource]);
+      await saved({connections:'Connection saved.',people:'Contact saved.',notes:'Note saved.',milestones:'Step saved.',project:'Project brief saved.'}[resource]);
     };
   }
   forms['sol-weekly-send']=async(f,values)=>{
