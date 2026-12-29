@@ -58,3 +58,15 @@ test('The meaning of Accepted is a tooltip, shown only when there are emails', (
   assert.match(emailsView({ items: [mail] }, 'UTC', true), /role="tooltip"[^>]*>Accepted means/);
   assert.doesNotMatch(emailsView({ items: [] }, 'UTC', true), /Accepted means/);
 });
+
+test('The map shows five connections in a category and offers the rest', async () => {
+  const { mapView } = await import('../public/solution-ui.mjs');
+  const connections = (n) => Array.from({ length: n }, (_, i) => ({ key: 'k' + i, category: 'other', company: 'Company ' + i, health: 'unknown', stage: 'identified', added_at: '2026-12-0' + (i + 1) }));
+  const page = (n) => mapView({ client: { id: 'c1', name: 'Bay' }, connections: connections(n) }, new URLSearchParams(), true);
+  assert.equal(page(7).match(/class="map-item" hidden/g).length, 2);
+  assert.match(page(7), /aria-expanded="false">Show 2 more</);
+  assert.doesNotMatch(page(5), /map-item" hidden|Show \d+ more/);
+  // No connections: one message with the button, no empty tree or zoom.
+  assert.match(page(0), /No connections yet/);
+  assert.doesNotMatch(page(0), /map-branch|map-zoom/);
+});

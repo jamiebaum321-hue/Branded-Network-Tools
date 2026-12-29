@@ -31,7 +31,19 @@ const sourceLink = (client,source) => {
 // Map zoom is kept for the browser tab, so it stays put while moving between clients and tabs.
 export const zoomSteps=[0.5,0.67,0.8,0.9,1,1.1,1.25,1.5];
 export function mapZoom() { const value=Number(sessionStorage.getItem('map-zoom')); return zoomSteps.includes(value)?value:1; }
-function mapView(data,query,canDelete) {
+// A category shows its first few connections. Which ones are opened is remembered until the page is reloaded, so saving a
+// connection doesn't close them again.
+const mapLimit=5, openedBranches=new Set();
+const moreLabel=(open,extra)=>open?'Show fewer':'Show '+extra+' more';
+export function toggleBranch(button) {
+  const key=button.dataset.branch, open=!openedBranches.has(key);
+  if(open) openedBranches.add(key); else openedBranches.delete(key);
+  const items=[...button.closest('.map-branch').querySelectorAll('.map-item:not(.map-toggle)')].slice(mapLimit);
+  for(const item of items) item.hidden=!open;
+  button.setAttribute('aria-expanded',String(open));
+  button.textContent=moreLabel(open,items.length);
+}
+export function mapView(data,query,canDelete) {
   const id=data.client.id,health=query.get('health')||'',sort=query.get('sort')||'latest',since=query.get('since')||'',until=query.get('until')||'';
   const visible=data.connections.filter(n=>{
     const date=n.added_at?.slice(0,10)||'';
@@ -50,16 +62,16 @@ function mapView(data,query,canDelete) {
         <button type="button" class="button map-zoom-level" data-action="map-zoom" data-step="0" title="Reset zoom">${Math.round(mapZoom()*100)}%</button>${btn('',{action:'map-zoom',data:'data-step="1" aria-label="Zoom in" title="Zoom in"',glyph:'plus'})}</div>
       <div class="map-viewport"><div class="map-canvas" data-zoom="${mapZoom()}"><div class="map-root">${icon('network')}<strong>${h(data.client.name)}</strong><span>${data.connections.length} ${data.connections.length===1?'connection':'connections'}</span></div>
       <div class="map-branches">${Object.entries(groups).map(([key,label])=>{
-        const children=visible.filter((node)=>node.category===key), tip='map-tip-'+key;
+        const children=visible.filter((node)=>node.category===key), tip='map-tip-'+key, branch=id+':'+key, open=openedBranches.has(branch), extra=children.length-mapLimit;
         return `<section class="map-branch"><header><h2>${h(label)}</h2>
           <span class="map-info"><button type="button" class="map-info-button" aria-label="About ${h(label)}" aria-describedby="${tip}">${icon('info')}</button><span class="map-tooltip" role="tooltip" id="${tip}">${h(groupInfo[key])}</span></span>
           <span class="map-count">${children.length}</span></header>
-          ${children.map((node)=>{const name=node.company || node.person;
-            return `<div class="map-item"><button type="button" class="map-node" data-action="sol-connection" data-key="${h(node.key)}" data-menu="connection" data-name="${h(name)}"${canDelete?' data-can-delete="1"':''}
+          ${children.map((node,i)=>{const name=node.company || node.person;
+            return `<div class="map-item"${i>=mapLimit&&!open?' hidden':''}><button type="button" class="map-node" data-action="sol-connection" data-key="${h(node.key)}" data-menu="connection" data-name="${h(name)}"${canDelete?' data-can-delete="1"':''}
             title="Open ${h(name)}. Right-click for more options."><span class="node-title">${h(name)}${icon('chevron')}</span>
           ${node.company && (node.contact_name||node.person)?`<span>${h(node.contact_name||node.person)}${node.title?' · '+h(node.title):''}</span>`:''}<span class="node-state"><i class="health-dot health-${h(node.health)}"></i>${h(healthStates[node.health])} · ${h(relationshipStages[node.stage])}</span>
           ${node.unanswered?'<small>Awaiting reply</small>':''}${node.next_action?`<small>${h(node.next_action)}</small>`:''}</button>
-          <button type="button" class="map-more" data-action="map-item-menu" aria-label="More actions for ${h(name)}">${icon('more')}</button></div>`;}).join('') || '<p class="map-empty">No matching connections</p>'}</section>`;
+          <button type="button" class="map-more" data-action="map-item-menu" aria-label="More actions for ${h(name)}">${icon('more')}</button></div>`;}).join('') || '<p class="map-empty">No matching connections</p>'}${extra>0?`<div class="map-item map-toggle"><button type="button" class="button" data-action="map-branch-more" data-branch="${h(branch)}" aria-expanded="${open}">${moreLabel(open,extra)}</button></div>`:''}</section>`;
       }).join('')}</div></div></div></section>`;
 }
 
@@ -173,7 +185,9 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
     };
     return `<section data-engagement-context="${h(selected||'')}">${backLink()}
       ${pageHead(c.name,'Solutions client · '+(c.owner_id===getUser()?.id?'You':c.owner_name),
-        moreMenu('More options for '+c.name,`<button type="button" data-action="ws-new" data-client="${h(c.id)}">${icon('plus')}New engagement</button>`),
+        btn('New engagement',{action:'ws-new',glyph:'plus',data:`data-client="${h(c.id)}"`})+
+        // The same Edit and Delete menu as the client's card, for the same people: the owner and admins.
+        (getUser()?.role==='admin'||c.owner_id===getUser()?.id?`<button type="button" class="icon-button" data-action="client-menu" data-menu="client" data-id="${h(c.id)}" data-name="${h(c.name)}" data-owner="${h(c.owner_id)}" aria-label="More options for ${h(c.name)}" title="Edit or delete">${icon('more')}</button>`:''),
         {extra:'client-head',identity:logo?`<img class="client-logo" src="/api/files/${h(logo.id)}?preview=1" alt="${h(c.name)} logo">`:`<span class="client-logo is-initials" aria-hidden="true">${h(initials(c.name))}</span>`})}
       <nav class="client-tabs" aria-label="Client sections">${Object.entries(tabs).map(([id,label])=>`<a href="${clientUrl(c.id,id)}"${id===tab?' aria-current="page"':''}>${label}</a>`).join('')}</nav>${views[tab]()}</section>`;
   }

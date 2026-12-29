@@ -182,7 +182,7 @@ await page.reload();
   await page.getByRole('link',{name:'Client profile'}).click();await heading(page,'Browser Pilot');
   const originalClient=new URL(page.url()).pathname;
   await page.locator('.awaiting-intake').waitFor();
-  await page.locator('.client-head .project-menu summary').click();await button(page,'New engagement').click();await dialog.getByLabel('Engagement name').fill('Pilot renewal');
+  await button(page,'New engagement').click();await dialog.getByLabel('Engagement name').fill('Pilot renewal');
   await button(dialog,'Create engagement').click();await heading(page,'Browser Pilot');
   await page.getByRole('link',{name:'Client profile'}).click();assert.equal(new URL(page.url()).pathname,originalClient);
   await page.getByRole('link',{name:'Agreement & billing',exact:true}).click();await page.getByRole('navigation',{name:'Client engagements'}).getByText('Pilot renewal').waitFor();

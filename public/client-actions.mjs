@@ -12,7 +12,8 @@ export function clientActions({ api, navigate, render, showDialog, notify, getUs
   // Edit and delete are for the client's owner and admins. Everyone else only sees Open client.
   const mine = owner => getUser()?.role === 'admin' || owner === getUser()?.id;
   const items = el => [
-    { label: 'Open client', action: 'client-open', glyph: 'arrow', data: { id: el.dataset.id } },
+    // On the client's own page there is nothing to open.
+    ...(el.matches('button') ? [] : [{ label: 'Open client', action: 'client-open', glyph: 'arrow', data: { id: el.dataset.id } }]),
     ...(mine(el.dataset.owner) ? [
       { label: 'Edit client', action: 'client-quick-edit', glyph: 'edit', data: { id: el.dataset.id } },
       { label: 'Delete client', action: 'client-delete', glyph: 'trash', danger: true, data: { id: el.dataset.id, name: el.dataset.name } },

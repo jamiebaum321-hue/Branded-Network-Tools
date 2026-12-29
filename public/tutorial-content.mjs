@@ -73,13 +73,13 @@ export const guides = {
   ]),
   'client-reports': guide('Weekly updates', [
     ['.report-period', 'Set the reporting period', 'Choose the start and end dates, then select Update preview.'],
-    ['.weekly-preview', 'Review the update', 'Read each section to see exactly what the export will include for this client and period.'],
+    ['.weekly-update > .weekly-preview', 'Review the update', 'Read each section to see exactly what the export will include for this client and period.'],
     ['.weekly-update a[download]', 'Download the update', 'Choose Export PDF for a readable report or Export workbook for a spreadsheet.'],
   ]),
   'client-account': guide('Agreement & billing', [
     [['.engagement-list', '.client-head'], 'Choose the engagement', 'If this client has several engagements, select the one you want to review.'],
     [['.sca-main', '.client-head'], 'Review the agreement', 'Use Edit for the retainer, referral rules and payment terms. Upload the agreement under Agreement and files.'],
-    ['.client-head .project-menu summary', 'Add another engagement', 'Open the ••• menu and choose New engagement to start another opportunity for this client without creating a second profile.'],
+    ['.client-head [data-action="ws-new"]', 'Add another engagement', 'Use New engagement to start another opportunity for this client without creating a second profile.'],
   ]),
   submission: guide('Intake submission', [
     ['.submission-section', 'Read this version', 'Review the answers as they were submitted. The heading gives the version and submission date.'],

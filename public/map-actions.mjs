@@ -1,7 +1,7 @@
 // Introduction map: right-click menus on connections, delete from map, and zoom.
 // The menu is adapted from the client and map menus proposed in PR #1.
 import { btn, h, icon } from './ui.mjs';
-import { mapZoom, zoomSteps } from './solution-ui.mjs';
+import { mapZoom, toggleBranch, zoomSteps } from './solution-ui.mjs';
 
 let menu = null;
 export function closeMenu() { menu?.remove(); menu = null; }
@@ -80,6 +80,7 @@ export function mapActions({ api, render, showDialog, notify }) {
       const el = button.parentElement.querySelector('[data-menu]'), box = button.getBoundingClientRect();
       if (el) show(el, box.left, box.bottom + 4);
     },
+    'map-branch-more': toggleBranch,
     'map-zoom': button => stepZoom(Number(button.dataset.step)),
     'connection-remove': button => showDialog('Delete from map', `<form class="stack" data-form="connection-remove" data-id="${h(button.dataset.key)}">
       <div class="delete-warning"><strong>Delete ${h(button.dataset.name)} from this map?</strong>

@@ -467,10 +467,11 @@ export function reportsView(report,clientId,zone) {
       ${field('Period ends','end_day',report.end_day,{type:'date',required:true})}${btn('Update preview',{type:'submit'})}</form>
       <div class="actions">${downloads('/api/clients/'+encodeURIComponent(clientId)+'/weekly-update/','?'+period)}${report.send?btn('Send to client',{action:'sol-weekly-send',kind:'primary',glyph:'mail',data:`data-client="${h(clientId)}" data-start="${h(report.start_day)}" data-end="${h(report.end_day)}"`}):''}</div></div>
     ${report.send?lastSentLine(report.last_sent,zone):''}
+    <details class="panel weekly-example"><summary class="disclosure"><span><b>New to weekly updates?</b> See what a finished one looks like.</span><span class="button"><span class="when-closed">Show sample</span><span class="when-open">Hide sample</span></span></summary>
+      <p class="quiet">Made-up example. None of this is your client’s data.</p>
+      ${weeklyArticle({client:'Harbor Kitchen',start_day:'2026-12-14',end_day:'2026-12-20',sections:sampleSections},true)}</details>
     ${weeklyArticle(report)}
-    ${report.saved.length?`<details class="panel weekly-saved"><summary>Previously saved updates<span class="weekly-saved-count">${report.saved.length}</span></summary><div class="weekly-saved-list">${report.saved.map(r=>savedUpdate(r,zone,downloads)).join('')}</div></details>`:''}
-    <details class="panel weekly-example"><summary>See a sample weekly update</summary><p class="quiet">Made-up example. None of this is your client’s data.</p>
-      ${weeklyArticle({client:'Harbor Kitchen',start_day:'2026-12-14',end_day:'2026-12-20',sections:sampleSections},true)}</details></section>`;
+    ${report.saved.length?`<details class="panel weekly-saved"><summary>Previously saved updates<span class="weekly-saved-count">${report.saved.length}</span></summary><div class="weekly-saved-list">${report.saved.map(r=>savedUpdate(r,zone,downloads)).join('')}</div></details>`:''}</section>`;
 }
 function detailView(columns, data, owners, user, query, zone) {
   const e = data.deal,
