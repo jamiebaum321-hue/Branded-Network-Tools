@@ -299,11 +299,14 @@ export function boardFilterController({ navigate }) {
   // Menus beside the search box (owner, group by) apply as soon as they change.
   document.addEventListener('change', (event) => {
     const t = event.target;
-    if (t.matches('form[data-form="board-search"] [name="owner"], form[data-live-search] select')) {
+    if (t.matches('form[data-form="board-search"] [name="owner"], form[data-live-search] :is(select, input[type="date"], input[type="hidden"])')) {
+      // While a year is being typed, the box briefly holds 0002 or 0020. Wait for the whole year.
+      if (t.type === 'date' && (t.validity.badInput || (t.value && t.value < '1900'))) return;
       const query = current();
       if (t.value) query.set(t.name, t.value);
       else query.delete(t.name);
       go(query);
+      if (t.type === 'date') refocus(t);
     }
     if (t.matches('form[data-form="list-sort"] [name="sort"]')) {
       const query = current();

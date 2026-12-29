@@ -164,11 +164,11 @@
 /* ---------- Emails ---------- */
 .client-emails { padding: 12px 16px; }
 .client-emails > h3 { display: flex; align-items: center; gap: 6px; padding-bottom: 8px; font-size: 14px; font-weight: 500; }
-.client-emails .map-info { position: relative; display: inline-flex; }
-.client-emails .map-info-button { width: 24px; height: 24px; color: var(--c-quiet); }
-.client-emails .map-info-button .icon { width: 16px; height: 16px; }
-.client-emails .map-info .map-tooltip { bottom: auto; top: calc(100% + 8px); left: -40px; max-width: 70vw; transform: none; }
-.client-emails .map-info .map-tooltip::before { bottom: auto; top: -5px; left: 52px; }
+:is(.client-emails, .sent-messages) .map-info { position: relative; display: inline-flex; }
+:is(.client-emails, .sent-messages) .map-info-button { width: 24px; height: 24px; color: var(--c-quiet); }
+:is(.client-emails, .sent-messages) .map-info-button .icon { width: 16px; height: 16px; }
+:is(.client-emails, .sent-messages) .map-info .map-tooltip { bottom: auto; top: calc(100% + 8px); left: -40px; max-width: 70vw; transform: none; }
+:is(.client-emails, .sent-messages) .map-info .map-tooltip::before { bottom: auto; top: -5px; left: 52px; }
 .client-emails .mail-list > .mail-row { padding: 10px 0; border-top: 1px solid var(--c-line); }
 .client-mail > .mail-kind { grid-column: 1; color: var(--c-second); font-size: 12px; line-height: 16px; }
 .client-mail > strong { font-size: 14px; }

@@ -346,11 +346,6 @@ progress::-moz-progress-bar { border-radius: 999px; background: linear-gradient(
 .submission-field { margin-top: 9px; }
 .submission-field dt { font-size: .8rem; }
 .submission-field dd { overflow-wrap: anywhere; }
-.admin-tabs { margin-top: -3px; }
-.admin-list details { padding: 12px 14px; border-top: 1px solid var(--line); }
-.admin-list details:first-child { border-top: 0; }
-.admin-list summary { min-height: 44px; padding: 9px 0; }
-.admin-list summary small { margin-left: 8px; }
 .admin-row { display: grid; gap: 4px; padding: 11px 14px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .admin-row:first-child { border-top: 0; }
 .admin-row code { font-size: .8rem; }
@@ -501,8 +496,6 @@ dialog::backdrop { background: linear-gradient(145deg, #2319486b, #17152d69); ba
   @keyframes button-glint { from { transform: translateX(-110%); } to { transform: translateX(110%); } }
 }
 @media (max-width: 480px) {
-  .admin-tabs .icon { display: none; }
-  .admin-tabs a { flex: 1; min-width: 0; justify-content: center; text-align: center; white-space: normal; line-height: 1.2; padding-inline: 4px; font-size: .8rem; }
 }
 @media (max-width: 370px) {
   .bar { gap: 8px; }

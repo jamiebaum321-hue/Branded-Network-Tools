@@ -24,7 +24,6 @@ const sectionLabel = (title, glyph, tone = 'blue') => `<div class="section-label
 const appLockups = { Claude: ['claude-name', 101, 22], 'Claude Code': ['claude-code-name', 160, 22], ChatGPT: ['chatgpt', 144, 44] };
 const appLockup = name => { const [file, width, height] = appLockups[name];
   return `<span class="app-name"><img class="lockup-${file}" src="/assets/apps/${file}.svg" alt="${h(name)}" width="${width}" height="${height}"></span>`; };
-const claudeLabel = title => `<div class="section-label"><img class="app-logo" src="/assets/apps/claude.svg" alt="" width="34" height="34"><h2>${h(title)}</h2></div>`;
 // Only OAuth labels are set by the server. A personal key's name is typed by the user, so it never picks a logo.
 const connectionApp = row => row.method === 'oauth' && Object.hasOwn(appLockups, row.label) ? appLockup(row.label)
   : `<span class="app-name"><span class="section-icon blue">${icon(row.method === 'key' ? 'lock' : 'network')}</span><strong>${h(row.label)}</strong></span>`;
@@ -376,12 +375,16 @@ export function alertRows(data, zone) {
     <div class="row-main"><strong>${h(row.title)}</strong><small>${h(row.client_name)} · ${h(timeLabel(row.occurred_at, zone))}</small></div>${row.seen_at ? '' : badge('New', 'blue')}${navArrow()}</a>`).join('') : emptyState('You’re caught up.');
 }
 
-const adminSections = [['accounts', 'Team', 'team'], ['operations','Workspace settings','settings'], ['email','Email delivery','mail'], ['audit', 'Audit log', 'history'], ['deleted', 'Recently deleted', 'trash'], ['import', 'Import JSON', 'upload'], ['mcp', 'MCP access', 'lock']];
-const roleOptions = [{ id: 'member', name: 'Team member' }, { id: 'admin', name: 'Admin' }];
+// Settings menu, in groups. The keys are the ?tab= addresses, so old links keep working.
+const adminSections = [['Team', [['accounts', 'People'], ['operations', 'Workspace access']]], ['Email', [['email', 'Email delivery']]],
+  ['Data', [['audit', 'Audit log'], ['deleted', 'Recently deleted'], ['import', 'Import']]], ['Integrations', [['mcp', 'AI connections']]]];
+// The title, one plain sentence and main button at the top of every Settings page.
+const settingsHead = (title, detail, action = '') => `<div class="settings-head"><div><h2>${h(title)}</h2>${detail ? `<p>${h(detail)}</p>` : ''}</div>${action}</div>`;
+const roleOptions = [{ id: 'member', name: 'Member' }, { id: 'admin', name: 'Admin' }];
 
 function accountList(rows, emailReady, lastEmails = {}, zone) {
-  return `<div class="panel flush admin-list">${rows.map(user => `<details><summary><span class="account-avatar" aria-hidden="true">${h(initials(user.name))}</span><strong>${h(user.name)}</strong><span class="chip">${h(user.role === 'admin' ? 'Admin' : 'Member')}</span>${(([label, tone]) => `<span class="chip ${tone}">${label}</span>`)(user.enabled ? user.has_password ? ['Active', 'ok'] : ['Invited', 'wait'] : ['Disabled', 'off'])}</summary>
-    <p class="muted wrap">${h(user.email)}</p>${subjectForm('edit-account', user.id, `${fieldset(`${field('Name', 'name', user.name, { max: 100, required: true })}
+  return `<div class="panel flush admin-list">${rows.map(user => `<details><summary><span class="account-avatar" aria-hidden="true">${h(initials(user.name))}</span><span class="person"><strong>${h(user.name)}</strong><small>${h(user.email)}</small></span><span class="person-role">${user.role === 'admin' ? 'Admin' : 'Member'}</span>${(([label, tone]) => `<span class="fact-pill ${tone}">${label}</span>`)(user.enabled ? user.has_password ? ['Active', 'green'] : ['Invited', 'amber'] : ['Disabled', ''])}</summary>
+    ${subjectForm('edit-account', user.id, `${fieldset(`${field('Name', 'name', user.name, { max: 100, required: true })}
     ${select('Role', 'role', roleOptions, user.role)}${select('Status', 'enabled', [{ id: 'true', name: 'Enabled' }, { id: 'false', name: 'Disabled' }], user.enabled ? 'true' : 'false')}
     <details><summary>External OAuth provider</summary>${field('External subject', 'oauth_subject', user.oauth_subject, { max: 300 })}</details>`)}
     <label class="check"><input type="checkbox" name="onboarding_alerts" ${user.onboarding_alerts ? 'checked' : ''}>Receive onboarding alerts</label>
@@ -399,27 +402,21 @@ export function inviteForm(emailReady) {
     <div>${btn('Invite person', { type: 'submit', kind: 'primary' })}</div>`);
 }
 
-// Audit log table: record + ID, module, action chip, who did it, and when. Clicking a row or the eye opens the side panel (public/audit-panel.mjs).
+// Audit log table: record + client, module, action, who did it, and when. The record ID is in the side panel. Clicking a row or the eye opens the side panel (public/audit-panel.mjs).
 const pretty = (text) => { const words = String(text).replaceAll('_', ' ').trim(); return words.charAt(0).toUpperCase() + words.slice(1); };
-const auditModuleIcon = { account: 'user', session: 'lock', client: 'building', intake: 'intake', card: 'board', engagement: 'stack', project: 'folder',
-  introduction: 'network', connection: 'network', draft: 'draft', activity: 'mail', research: 'shortlist', suggestion: 'shortlist', workspace: 'settings', file: 'upload' };
-const auditTone = (verb) => /created|added|submitted|saved|invited|uploaded|connected|restored/.test(verb) ? ['add', 'plus']
-  : /deleted|removed|revoked|disabled|archived|failed/.test(verb) ? ['del', 'trash']
-  : /signed_in|signed_out|viewed|exported|opened/.test(verb) ? ['view', 'arrow'] : ['edit', 'edit'];
 export function auditRows(rows, zone) {
   return rows.map(row => {
     const [module, ...rest] = row.action.split('.');
     const verb = rest.join('.') || module;
-    const [tone, glyph] = auditTone(verb);
     const actor = row.actor === 'claude' ? 'Claude' : row.actor;
     // The side panel reads this entry straight from the row, so Load more and Previous/Next need no extra requests.
-    const entry = { seq: row.seq, module: pretty(module), action: pretty(verb.replaceAll('.', ' ')), tone, glyph, entity: pretty(row.entity), entity_id: row.entity_id || '',
+    const entry = { seq: row.seq, module: pretty(module), action: pretty(verb.replaceAll('.', ' ')), entity: pretty(row.entity), entity_id: row.entity_id || '',
       record_name: row.record_name || '', client_name: row.client_name || '', actor, actor_id: row.actor_id || '', at: row.at, details: row.details || {}, readable: row.readable || [], restorable: Boolean(row.restorable), restore_blocked: row.restore_blocked || '' };
-    return `<tr class="audit-row" data-audit="${h(JSON.stringify(entry))}"><td><span class="audit-name">${h(row.record_name || pretty(row.entity))}</span>${row.entity_id ? `<span class="audit-sub" title="${h(row.entity_id)}">${h(row.entity_id)}</span>` : ''}</td>
-      <td><span class="audit-module">${icon(auditModuleIcon[module] || 'history')}${h(pretty(module))}</span></td>
-      <td><span class="audit-action ${tone}">${icon(glyph)}${h(entry.action)}</span></td>
-      <td><span class="audit-who"><span class="audit-avatar${actor === 'System' ? ' system' : ''}" aria-hidden="true">${h(initials(actor))}</span>${h(actor)}</span></td>
-      <td>${h(formatDate(row.at, zone, { year: 'numeric' }))}<span class="audit-sub plain">at ${h(formatDate(row.at, zone, { month: undefined, day: undefined, hour: 'numeric', minute: '2-digit' }))}</span></td>
+    return `<tr class="audit-row" data-audit="${h(JSON.stringify(entry))}"><td data-label="Name"><span class="audit-name">${h(row.record_name || pretty(row.entity))}</span>${row.client_name && row.client_name !== row.record_name ? `<span class="audit-sub">${h(row.client_name)}</span>` : ''}</td>
+      <td data-label="Module">${h(pretty(module))}</td>
+      <td data-label="Action"><span class="audit-action">${h(entry.action)}</span></td>
+      <td data-label="Done by"><span class="audit-who"><span class="audit-avatar${actor === 'System' ? ' system' : ''}" aria-hidden="true">${h(initials(actor))}</span>${h(actor)}</span></td>
+      <td data-label="Date">${h(formatDate(row.at, zone, { year: 'numeric' }))}<span class="audit-sub">${h(formatDate(row.at, zone, { month: undefined, day: undefined, hour: 'numeric', minute: '2-digit' }))}</span></td>
       <td><button type="button" class="audit-open" data-action="audit-open" aria-label="Open details">${icon('eye')}</button></td></tr>`;
   }).join('');
 }
@@ -469,7 +466,7 @@ const connectOption = (name, hint, body) => `<details class="connector-app"><sum
 
 export function claudePanel(data, zone, team = false) {
   return `<section class="panel stack claude-connect">
-    <div class="section-head">${sectionLabel('Connect an AI app','network')}</div>
+    ${team ? settingsHead('Connect an AI app','Let Claude or ChatGPT work with Branded Tools, with the same access you have.') : `<div class="section-head">${sectionLabel('Connect an AI app','network')}</div>`}
     <div class="connector-url"><code>${h(data.endpoint)}</code>${btn('Copy connector URL',{action:'copy-connector',kind:'primary',glyph:'copy'})}</div>
     <div class="connector-list">
       ${connectOption(appLockup('Claude'),'Setup steps',`<ol class="connector-steps">
@@ -487,7 +484,8 @@ export function claudePanel(data, zone, team = false) {
         ${subjectForm('personal-key','',field('Key name','label','Claude',{required:true,max:100}) + '<div>' + btn('Create personal key',{type:'submit'}) + '</div>')}`)}
     </div>
     <div><h3>${team ? 'Team connections' : 'My connections'}</h3>
-      <p class="muted">Apps use the permissions of the person who connected them, until disconnected. A password reset or account deactivation also disconnects them.</p>
+      <p class="muted">${team ? 'Each app has the same access as the person who connected it, until you disconnect it, reset their password or disable them.'
+        : 'Apps use the permissions of the person who connected them, until disconnected. A password reset or account deactivation also disconnects them.'}</p>
       ${data.connections.length ? data.connections.map(row => `<div class="admin-row connection-row">${connectionApp(row)}
         <div><strong>${team ? h(row.name) : row.method === 'key' ? 'Personal key' : 'OAuth'}</strong>
           <span class="muted">${team ? (row.method === 'key' ? 'Personal key' : 'OAuth') + ' · ' : ''}${row.scope.includes('pipeline:write') ? 'Read and write' : 'Read only'} · ${row.expires_at ? 'Expires ' + h(timeLabel(row.expires_at,zone)) : 'Until revoked'} · ${row.last_used_at ? 'Last used ' + h(timeLabel(row.last_used_at,zone)) : 'Awaiting first use'}</span></div>
@@ -523,26 +521,29 @@ function auditEmpty(query, verbs, modules) {
 const auditClear = query => '/admin?' + new URLSearchParams([['tab', 'audit'], ...[...query].filter(([k]) => k === 'sort' || k === 'dir')]);
 
 export function adminPage(tab, data, context, query, zone, preview, workspaceSettings) {
-  const nav = `<nav class="subnav admin-tabs" aria-label="Admin sections">${adminSections.map(([key, label, glyph]) => `<a href="/admin?tab=${key}"${key === tab ? ' aria-current="page"' : ''}>${icon(glyph)}${label}</a>`).join('')}</nav>`;
+  const nav = `<nav class="settings-nav" aria-label="Settings menu">${adminSections.map(([group, items]) => `<div role="group" aria-label="${group}"><small aria-hidden="true">${group}</small>${
+    items.map(([key, label]) => `<a href="/admin?tab=${key}"${key === tab ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</div>`).join('')}</nav>`;
   let content;
   if (tab === 'audit') {
     const actions = data.actions || [];
     const modules = [...new Set(actions.map(a => a.split('.')[0]))].map(id => ({ id, name: pretty(id) }));
     const verbs = [...new Set(actions.map(a => a.split('.').slice(1).join('.')).filter(Boolean))].sort().map(id => ({ id, name: pretty(id.replaceAll('.', ' ')) }));
-    content = `<form class="audit-filters" data-form="filter">${hidden('tab', 'audit')}${['sort', 'dir'].filter(k => query.get(k)).map(k => hidden(k, query.get(k))).join('')}
-    ${field('Search', 'q', query.get('q'), { placeholder: 'Search by name or ID', max: 120, glyph: 'search' })}
+    // data-live-search: every filter applies as soon as it changes (board-filters.mjs).
+    content = `${settingsHead('Audit log', 'Who changed what, and when. Open a row for the full details.')}<form class="audit-filters" data-form="list-search" data-live-search role="search">
+    ${field('Search', 'q', query.get('q'), { type: 'search', placeholder: 'Search by name or ID', max: 120, glyph: 'search' })}
     ${select('User', 'user_id', names(data.users), query.get('user_id'), 'All users')}${select('Module', 'module', modules, query.get('module'), 'All modules')}
     ${comboField('Action', 'verb', verbs, query.get('verb'), 'All actions')}${field('From', 'from', query.get('from'), { type: 'date' })}${field('To', 'to', query.get('to'), { type: 'date' })}
-    <div class="actions">${btn('Apply', { type: 'submit' })}${[...query.keys()].some(k => !['tab', 'sort', 'dir'].includes(k)) ? `<a class="button quiet" href="${h(auditClear(query))}">Clear</a>` : ''}${auditTools.toolButtons(query, data, { filters: false })}</div></form>${auditTools.sortMenu(query)}
+    <div class="actions">${[...query.keys()].some(k => !['tab', 'sort', 'dir'].includes(k)) ? `<a class="button quiet" href="${h(auditClear(query))}">Clear</a>` : ''}${auditTools.toolButtons(query, data, { filters: false })}</div></form>${auditTools.sortMenu(query)}
     <section class="panel flush audit-panel">${data.items.length ? `<div class="audit-scroll"><table class="audit-table"><thead><tr><th scope="col">Name</th><th scope="col">Module</th><th scope="col">Action</th>
       <th scope="col">Done by</th><th scope="col">Date &amp; time</th><th scope="col"><span class="visually-hidden">Details</span></th></tr></thead><tbody id="audit-list">${auditRows(data.items, zone)}</tbody></table></div>`
       : emptyState(auditEmpty(query, verbs, modules))}${pageMore('more-audit', data.next)}</section>`;
   }
   else if (['operations', 'email', 'deleted'].includes(tab)) content = workspaceSettings;
-  else if (tab === 'import') content = `<div class="stack"><section class="panel stack"><div><h2>Seed existing records</h2><p class="muted">Preview a version 1 JSON export, review its counts, then apply it.</p></div>
-    ${subjectForm('preview-import', '', `<label class="field"><span>JSON export</span><input type="file" name="file" accept=".json,application/json" required></label><div>${btn('Preview import', { kind: 'primary', type: 'submit', glyph: 'upload' })}</div>`)}</section>${importPreview(preview)}</div>`;
-  else if (tab === 'mcp') content = `<div class="stack">${claudePanel(data,zone,true)}<section class="panel stack"><div class="section-head">${claudeLabel('Claude job credentials')}${btn('Create credential', { action: 'new-job', kind: 'primary', glyph: 'plus' })}</div>
-    <p class="muted">For scheduled jobs limited to specific clients. Use the connector above for full workspace access.</p>${data.items.length ? `<div class="job-list">${tokenList(data.items, context, zone)}</div>` : '<p class="connection-empty muted">No credentials yet.</p>'}</section></div>`;
-  else content = `<div class="stack"><div class="section-head">${sectionLabel('Team accounts', 'team')}${btn('Invite people', { action: 'invite-account', glyph: 'plus', kind: 'primary', data: `data-email-ready="${data.email_ready ? 1 : 0}"` })}</div>${accountList(data.items, data.email_ready, data.last_emails, zone)}</div>`;
-  return `${heading('Settings', 'Manage your team, workspace access and email delivery.', '', { art: 'workspace-controls' })}${nav}${content}`;
+  else if (tab === 'import') content = `${settingsHead('Import', 'Add clients, introductions and past outreach from a prepared file. You’ll see what will be added before anything is saved.')}<section class="panel stack">
+    ${subjectForm('preview-import', '', `<label class="file-drop">${icon('upload')}<b>Drop the file here or <u>browse</u></b><small data-file-chosen data-empty="JSON file, up to 5 MB">JSON file, up to 5 MB</small>
+      <input type="file" name="file" accept=".json,application/json" aria-label="File to import" required></label><div>${btn('Preview import', { kind: preview && !preview.applied && !preview.errors.length ? '' : 'primary', type: 'submit' })}</div>`)}</section>${importPreview(preview)}`;
+  else if (tab === 'mcp') content = `${claudePanel(data,zone,true)}<section class="panel stack">${settingsHead('Claude job credentials', 'For scheduled Claude jobs that should only see the clients you choose.', btn('Create credential', { action: 'new-job', glyph: 'plus' }))}
+    ${data.items.length ? `<div class="job-list">${tokenList(data.items, context, zone)}</div>` : '<p class="connection-empty muted">No credentials yet.</p>'}</section>`;
+  else content = `${settingsHead('People', 'Open a person to change their name, role or status, or to help them sign in.', btn('Invite people', { action: 'invite-account', glyph: 'plus', kind: 'primary', data: `data-email-ready="${data.email_ready ? 1 : 0}"` }))}${accountList(data.items, data.email_ready, data.last_emails, zone)}`;
+  return `${pageHead('Settings', 'Your team, email, data and connected apps.')}<div class="settings-layout">${nav}<div class="settings-body">${content}</div></div>`;
 }

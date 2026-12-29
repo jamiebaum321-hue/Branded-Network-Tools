@@ -7,7 +7,7 @@ import { applyFilters, applySort, boardFilterController, filterChips, filterDraw
 import { sections } from './intake-fields.mjs';
 import { blockedFileMessage, blockedFileName, fileLimitMiB, uploadPartBytes } from './solution-model.mjs';
 import { bodySections, itemParts, shortDay, shortRange } from './weekly-items.mjs';
-import { cancelButton, lastSentLine, mailStatus, mailTone, statusChip } from './email-status.mjs';
+import { acceptedInfo, cancelButton, lastSentLine, mailStatus, mailTone, statusChip } from './email-status.mjs';
 
 const choices = (values) => Object.entries(values).map(([id, name]) => ({ id, name }));
 const options = (keys) => keys.map((id) => ({ id, name: stages[id] }));
@@ -501,9 +501,9 @@ export function operations(data) {
   const userAccess = data.users
     .map(
       (u) =>
-        `<details><summary>${h(u.name)} · ${h(u.role)}</summary>${
+        `<details><summary><strong>${h(u.name)}</strong><span class="person-role">${u.role === 'admin' ? 'Admin' : 'Member'}</span><small>${u.role === 'admin' ? 'All workspaces' : h(names.filter((k) => u.workspaces.includes(k)).map((k) => lines[k].name).join(', ')) || 'No workspaces'}</small></summary>${
           u.role === 'admin'
-            ? '<p>Access to all business lines.</p>'
+            ? '<p>Admins can open every workspace.</p>'
             : form(
                 'ws-access',
                 `<div class="check-list">${names.map((k) => `<label class="check"><input type="checkbox" name="workspaces" value="${k}" ${u.workspaces.includes(k) ? 'checked' : ''}>${lines[k].name}</label>`).join('')}</div>` +
@@ -519,15 +519,16 @@ export function operations(data) {
         `<article class="ws-entry"><strong>${h(s.label)}</strong><small>${h(lines[s.line].name)} · ${h(s.owner)} · ${s.active ? 'Active' : 'Disabled'}</small><small>${s.inquiries} inquiries · ${s.in_discussion} in active sales discussions · ${s.signed} signed</small>${s.active ? `<div class="actions">${action('Copy inquiry link', 'ws-source-link', s.id, 'link')}${action('Disable link', 'ws-source-disable', s.id)}</div>` : ''}</article>`
     )
     .join('');
-  return `<div class="ws-detail-grid">
-    ${panel('Team access', userAccess)}${panel('Inbound inquiry links', action('Create inquiry link', 'ws-source', '', 'plus', 'primary') + (sources || emptyState('No active inquiry links.')))}</div>`;
+  return `<div class="settings-head"><div><h2>Workspace access</h2><p>Choose which workspaces each person can open.</p></div></div>
+    <section class="panel flush admin-list access-list">${userAccess}</section>
+    <section class="panel stack inquiry-links"><div class="settings-head"><div><h2>Inbound inquiry links</h2><p>Share a link, and each inquiry becomes a new engagement for its owner.</p></div>${action('Create inquiry link', 'ws-source', '', 'plus')}</div>${sources || '<p class="connection-empty muted">No active inquiry links.</p>'}</section>`;
 }
 // Settings > Email delivery: how email is sent, then every message with its status.
-export function emailDelivery(data) {
+export function emailDelivery(data, zone) {
   // One line per message with a status chip. Provider IDs move to the hover title; problems keep their detail and form.
   const mailRow = (m) => {
     const problem = ['failed', 'check_delivery'].includes(m.status);
-    return `<article class="mail-row"${m.detail && !problem ? ` title="${h(m.detail)}"` : ''}><strong>${h(m.subject)}</strong><small>${h(m.recipient || (m.status === 'cancelled' ? 'No recipient' : 'Waiting for accounting address'))}</small><span class="mail-status ${mailTone[m.status] || ''}">${h(mailStatus(m.status))}</span>${cancelButton(m, true)}${
+    return `<article class="mail-row"${m.detail && !problem ? ` title="${h(m.detail)}"` : ''}><strong>${h(m.subject)}</strong><small>${h(m.recipient || (m.status === 'cancelled' ? 'No recipient' : 'Waiting for accounting address'))} · <time datetime="${h(m.created_at)}">${h(formatDate(m.created_at, zone, { hour: 'numeric', minute: '2-digit' }))}</time></small><span class="mail-status ${mailTone[m.status] || ''}">${h(mailStatus(m.status))}</span>${cancelButton(m, true)}${
       problem ? `${m.detail ? `<p>${h(m.detail)}</p>` : ''}${form('ws-reconcile', select('After checking delivery', 'decision', choices({ confirmed_sent: 'Confirm sent', retry: 'Retry delivery' })) + submit('Record decision'), m.id)}` : ''}</article>`;
   };
   const shownMail = 20;
@@ -535,22 +536,15 @@ export function emailDelivery(data) {
     ? `<div class="mail-list">${data.mail.slice(0, shownMail).map(mailRow).join('')}</div>${
         data.mail.length > shownMail ? `<details class="mail-more"><summary>Show all ${data.mail.length} messages</summary><div class="mail-list">${data.mail.slice(shownMail).map(mailRow).join('')}</div></details>` : ''}`
     : '';
-  return `<div class="stack email-delivery">
-    ${panel(
-      'Workspace email',
-      fields([
-        [
-          'Delivery configuration',
-          h(data.demo ? 'Local demo' : data.delivery_provider || 'Awaiting configuration'),
-        ],
-        ['Accounting', h(data.accounting || 'Unassigned')],
-        ['Error alerts', data.error_alerts ? 'On' : 'Off'],
-      ]) + (data.error_alerts
-        ? `<div class="test-alert">${btn('Send test alert', { action: 'mail-test-alert', glyph: 'mail' })}<p class="muted" id="test-alert-result" role="status">Sends one email to the address set in Vercel.</p></div>`
-        : '<p class="muted">Error alerts are off. Set ERROR_ALERT_EMAIL in Vercel, then redeploy.</p>')
-    )}
-    <div id="email-delivery">${panel('Messages', dispatches || emptyState('No messages queued.'))}</div>
-    <p class="muted mail-note">Accepted means our email service took the message. It doesn’t confirm the email reached the inbox.</p></div>`;
+  const connection = data.demo ? ['Local demo', ''] : data.delivery_provider ? ['Connected', 'green'] : ['Not connected', 'amber'];
+  return `<div class="settings-head"><div><h2>Email delivery</h2><p>How the app sends email, and what happened to each message.</p></div></div>
+    <section class="panel email-setup"><dl><div><dt>Email sending</dt><dd><span class="fact-pill ${connection[1]}">${connection[0]}</span></dd></div>
+      <div><dt>Accounting emails go to</dt><dd>${data.accounting ? h(data.accounting) : '<span class="empty-value">Unassigned</span>'}</dd></div>
+      <div><dt>Error alerts</dt><dd><span class="fact-pill ${data.error_alerts ? 'green' : ''}">${data.error_alerts ? 'On' : 'Off'}</span></dd></div></dl>
+      ${data.error_alerts
+        ? `<div class="test-alert">${btn('Send test alert', { action: 'mail-test-alert' })}<p id="test-alert-result" role="status">Sends one email to the address set in Vercel.</p></div>`
+        : '<p class="test-alert-off">Error alerts are off. Set ERROR_ALERT_EMAIL in Vercel, then redeploy.</p>'}</section>
+    <section class="panel sent-messages" id="email-delivery"><h3>Sent messages${acceptedInfo}</h3>${dispatches || '<p class="connection-empty muted">No messages yet.</p>'}</section>`;
 }
 function editForm(e, users, user, context={}) {
   const key = e.id ? 'ws-save' : 'ws-create',
@@ -629,7 +623,7 @@ export function workspaceController({
     // Show which files were picked inside the drop zone.
     if(control.matches('.file-drop input[type=file]')) {
       const note=control.closest('.file-drop').querySelector('[data-file-chosen]'), names=[...control.files].map(f=>f.name);
-      note.textContent=names.length?names.join(', '):'Documents, images, video · up to '+fileLimitMiB+' MB each';
+      note.textContent=names.length?names.join(', '):note.dataset.empty||'Documents, images, video · up to '+fileLimitMiB+' MB each';
       control.closest('.file-drop').classList.toggle('has-files',names.length>0);
       return;
     }
@@ -780,7 +774,7 @@ async function uploadFiles(f,values,external) {
         'Business workspaces',
         emptyState(
           'No workspace assigned.',
-          'Your administrator can assign a business line in Workspace operations.'
+          'An admin can give you access in Settings.'
         )
       );
     if (!line) {

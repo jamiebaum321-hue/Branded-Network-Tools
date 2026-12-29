@@ -40,7 +40,7 @@ function panelBody(entry, zone) {
     ${entry.entity_id ? item('Record ID', `<span class="audit-id"><code>${h(entry.entity_id)}</code><button type="button" class="icon-button" data-action="audit-copy-id" aria-label="Copy record ID" title="Copy">${icon('copy')}</button></span>`) : ''}
     ${item('Name', h(entry.record_name || entry.entity))}
     ${entry.client_name ? item('Client', h(entry.client_name)) : ''}
-    ${item('Action', `<span class="audit-action ${h(entry.tone)}">${icon(entry.glyph)}${h(entry.action)}</span>`)}
+    ${item('Action', `<span class="audit-action">${h(entry.action)}</span>`)}
     ${item('Date of change', h(fullDate(entry.at, zone)))}
     ${item('Done by', `<span class="audit-who"><span class="audit-avatar${entry.actor === 'System' ? ' system' : ''}" aria-hidden="true">${h(initials(entry.actor))}</span>
       <span><span class="audit-who-name">${h(entry.actor)}</span>${from ? `<small>${h(from)}</small>` : ''}</span></span>`)}
@@ -126,10 +126,12 @@ export function auditPanel({ api, render, notify, clipboard, getZone, loadMore }
     c.list.querySelectorAll('.active').forEach(o => o.classList.remove('active'));
   }
   function pick(c, option) {
+    const changed = c.value.value !== option.dataset.value;
     c.value.value = option.dataset.value;
     c.input.value = option.dataset.value ? option.textContent : '';
     c.list.querySelectorAll('[role="option"]').forEach(o => o.setAttribute('aria-selected', String(o === option)));
     shut(c);
+    if (changed) c.value.dispatchEvent(new Event('change', { bubbles: true })); // the filter applies right away
   }
   // Leaving the box with text that matches nothing puts back the last real choice.
   function settle(c) {
@@ -176,7 +178,7 @@ export function auditPanel({ api, render, notify, clipboard, getZone, loadMore }
       active?.classList.remove('active');
       if (next) { next.classList.add('active'); c.input.setAttribute('aria-activedescendant', next.id); next.scrollIntoView({ block: 'nearest' }); }
     } else if (event.key === 'Enter' && !c.list.hidden) {
-      // Enter picks the highlighted choice, or the first match. The next Enter applies the filters.
+      // Enter picks the highlighted choice, or the first match. It applies right away.
       const choice = active || visible[0];
       if (choice) { event.preventDefault(); pick(c, choice); }
     } else if (event.key === 'Escape' && !c.list.hidden) {

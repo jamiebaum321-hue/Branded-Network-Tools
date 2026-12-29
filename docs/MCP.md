@@ -1,6 +1,6 @@
 # Connect Claude to Branded Tools
 
-1. Open **My profile** or **Settings → MCP access**. Copy the connector URL. Production uses `https://brandedprojecttools.store/mcp`.
+1. Open **My profile** or **Settings → AI connections**. Copy the connector URL. Production uses `https://brandedprojecttools.store/mcp`.
 2. In [Claude Connectors](https://claude.ai/customize/connectors) choose **+ Add → Add custom connector**. Paste the URL and continue. Use the name **Branded Tools**, **OAuth** and **Automatic registration (DCR)**. Leave client credentials blank.
 3. Add and connect. Sign in with your Branded Tools account. Check the account, permissions and callback host before selecting **Allow access**. For hosted Claude the host is `claude.ai`. Only approve a localhost callback if you started a Claude Code connection on this computer.
 4. Ask Claude “Check my Branded Tools connection and list my workspaces. Read only.” The `get_connection_status` tool returns the account, role, write access and whether it stays connected until revoked.
@@ -11,7 +11,7 @@ If an older connector used a job credential, add the OAuth connection above to g
 
 Each person signs in with their own account. Members retain their client and workspace assignments. Administrators can manage the full workspace and team. The app checks permissions on every request. Viewed documents and notes are data. Ask before sending emails, changing roles, recording signed agreements, updating billing or removing records.
 
-Branded Tools handles OAuth registration and approval directly. The one-time authorization code uses S256 PKCE and lasts five minutes. Access tokens last one hour. Claude requests `offline_access` and renews access with rotating refresh tokens that have no scheduled expiration. Signing out of the website does not disconnect Claude. Disconnect from **My profile** or manage all team connections in **Settings → MCP access**. Password changes, password resets, disabling an account and detected refresh-token reuse revoke access. Reconnect if Claude loses its saved credential. [Claude authentication](https://claude.com/docs/connectors/building/authentication)
+Branded Tools handles OAuth registration and approval directly. The one-time authorization code uses S256 PKCE and lasts five minutes. Access tokens last one hour. Claude requests `offline_access` and renews access with rotating refresh tokens that have no scheduled expiration. Signing out of the website does not disconnect Claude. Disconnect from **My profile** or manage all team connections in **Settings → AI connections**. Password changes, password resets, disabling an account and detected refresh-token reuse revoke access. Reconnect if Claude loses its saved credential. [Claude authentication](https://claude.com/docs/connectors/building/authentication)
 
 An optional personal API key has your account's full permissions until revoked. Create one in **My profile → Use a personal API key instead**. In Claude select **API key** and **Authorization Bearer**. Paste only the key into that credential field. Never put it in a conversation or URL. Passwords and creation of credentials remain in the signed-in web app. Invitations and setup links go directly to the user's email.
 
@@ -31,7 +31,7 @@ Follow list cursors until the next cursor is null. When a large read returns `js
 
 ## Configure the scheduled job
 
-In **Settings → MCP access**, leave expiration blank for access until revoked or choose 1–365 days. Create a credential with access to the clients the job manages. Save the displayed token in the job’s secret store. It is shown once. Send it as `Authorization: Bearer <token>` on each MCP request. For time-limited jobs, create a new credential before expiration and revoke the old one when the replacement works. MCP writes identify the credential as `claude` in audit records.
+In **Settings → AI connections**, leave expiration blank for access until revoked or choose 1–365 days. Create a credential with access to the clients the job manages. Save the displayed token in the job’s secret store. It is shown once. Send it as `Authorization: Bearer <token>` on each MCP request. For time-limited jobs, create a new credential before expiration and revoke the old one when the replacement works. MCP writes identify the credential as `claude` in audit records.
 
 For optional introduction discovery and follow-up collection, keep that job’s timing, mailbox cursor, event cursor and receipts in its own storage. The separate personal morning briefing is configured in Branded’s Claude.
 
