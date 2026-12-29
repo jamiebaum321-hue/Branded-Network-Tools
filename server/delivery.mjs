@@ -194,7 +194,6 @@ export function newReport(s, a, key, input, zone) {
       ['Press activity', evidence.activity.weekly_press],
       ['Completed and outcomes', evidence.otherCompleted],
       ['Outstanding work', evidence.outstanding],
-      ['Introductions and next steps', evidence.introductions],
     ]);
     const rid = id();
     s.run(

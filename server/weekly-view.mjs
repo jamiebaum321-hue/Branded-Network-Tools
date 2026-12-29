@@ -27,9 +27,6 @@ function weeklyPreview(s,actor,client,query,zone) {
   const milestones=s.all(`SELECT p.name project,t.name,m.status,m.due FROM project_steps m JOIN delivery_stages t ON t.id=m.step
     JOIN delivery_projects p ON p.id=t.project_id WHERE m.client_id=? AND ((t.cadence='week' AND m.period BETWEEN ? AND ?) OR (t.cadence<>'week' AND m.updated_at>=? AND m.updated_at<?)) AND m.step NOT IN ('weekly_intros','weekly_social','weekly_press') ORDER BY m.updated_at,t.id`,client,projectWeek(start),end,from,until)
     .map(r=>[r.project,r.name,milestoneStates[r.status],r.due && 'Due '+r.due].filter(Boolean).join(' · '));
-  const changes=s.all(`SELECT e.title deal,w.title FROM work_items w JOIN engagements e ON e.id=w.engagement_id
-    WHERE e.client_id=? AND w.recorded_at>=? AND w.recorded_at<? AND w.kind='note' AND instr(w.title,' → ')>0 ORDER BY w.recorded_at,w.id`,...window)
-    .map(r=>r.deal+' · '+r.title);
   const intake=s.all('SELECT version FROM submissions WHERE client_id=? AND submitted_at>=? AND submitted_at<? ORDER BY version',...window)
     .map(r=>'Client intake submitted · Version '+r.version);
   const files=s.all(`SELECT f.name,f.purpose FROM attachments f LEFT JOIN engagements e ON e.id=f.engagement_id
@@ -48,10 +45,11 @@ function weeklyPreview(s,actor,client,query,zone) {
     AND submitted_at<? ORDER BY version DESC LIMIT 1) priorities FROM clients c LEFT JOIN project_briefs b ON b.client_id=c.id WHERE c.id=?`,until,client);
   const priorities=[brief.goals || brief.priorities,brief.deliverables && 'Deliverables · '+brief.deliverables].filter(Boolean);
   const focus=[['Introductions','weekly_intros'],['Social media activity','weekly_social'],['Press activity','weekly_press']];
+  // Deal stage moves and the Next step text on contact cards are the team's own sales notes, so the client never gets them.
   const sections=[...focus.map(([label,key])=>[label,evidence.activity[key]]),
     ['Goals and deliverables',priorities],['Completed and outcomes',evidence.otherCompleted],['Outstanding work',evidence.outstanding],
-    ['Introductions and next steps',evidence.introductions],['Connection updates',[...connections.values()]],['Project milestones',milestones],
-    ['Client notes',notes],['Intake and files',[...intake,...files]],['Pipeline changes',changes]];
+    ['Connection updates',[...connections.values()]],['Project milestones',milestones],
+    ['Client notes',notes],['Intake and files',[...intake,...files]]];
   const body=weeklyBody(c.name,start,end,sections);
   return {client:c.name,engagement_id:engagement,owner_id:c.owner_id,start_day:start,end_day:end,sections:sections.map(([title,items])=>({title,items})),body,revision:digest(body)};
 }
