@@ -9,6 +9,8 @@ import { formToken } from './clients.mjs';
 import { invitationToken } from './invite-link.mjs';
 
 const graphRoot = 'https://graph.microsoft.com/v1.0';
+// Vercel fills in the team and project for whoever is signed in, so the link holds nothing private.
+const logsUrl = 'https://vercel.com/d?to=%2F%5Bteam%5D%2F%5Bproject%5D%2Flogs';
 export function mailSettings(env, demo) {
   if (demo) return {};
   const settings = {
@@ -262,6 +264,7 @@ export async function drainMail(s, config, token, request = fetch, limit = 30, d
       }
       actionUrl=new URL('/onboard/'+value,config.origin).href;
     }
+    if(d.kind==='error_alert') actionUrl=logsUrl;
     const attachments = [];
     let remaining = 2 * 1024 * 1024;
     if (['agreement_signed', 'billing_completed'].includes(d.kind))

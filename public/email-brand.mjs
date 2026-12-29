@@ -7,8 +7,9 @@ const sections = {
   weekly_report: 'Weekly update',
   guest_ack: 'Hospitality Hangout',
   outreach_draft: 'Introductions',
+  error_alert: 'App alert',
 };
-const actions = { team_invite: 'Accept invitation', password_reset: 'Reset password', client_intake: 'Open client intake' };
+const actions = { team_invite: 'Accept invitation', password_reset: 'Reset password', client_intake: 'Open client intake', error_alert: 'Open the logs' };
 const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const linkStyle = 'color:#205b93;text-decoration:underline;word-break:break-all';
 export const brandedText = (body,actionUrl='') => 'BRANDED NETWORK\n\n'+body+(actionUrl?'\n\n'+actionUrl:'');

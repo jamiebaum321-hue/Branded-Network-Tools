@@ -1,0 +1,44 @@
+// Emails one person when the app breaks: what broke, a reference and a link to the logs. Off until ERROR_ALERT_EMAIL is set.
+import { drainMail, ready } from './mail.mjs';
+import { digest, id, iso } from './store.mjs';
+
+export const dailyAlerts = 5;
+
+// Only names written in this code ever leave the app: the route as we declared it, never the address someone opened,
+// and never the error's message, because both can hold names, emails or private link keys.
+export const routeName = regex => regex.source.replace(/^\^|\$$/g, '').replaceAll('\\/', '/').replace(/\((?:[^()\\]|\\.)*\)/g, ':id');
+// The plain name of the part that broke, for the subject. Anything not listed here is just "the app".
+const areas = { onboard: 'the client intake form', clients: 'client pages', projects: 'project management', 'project-library': 'project management',
+  introductions: 'introductions', workspaces: 'pipelines', engagements: 'pipelines', files: 'file uploads and downloads', 'accounting-file': 'file uploads and downloads',
+  inquire: 'the inquiry form', session: 'sign-in', setup: 'sign-in', 'password-reset': 'sign-in', admin: 'settings', profile: 'profiles', claude: 'the AI connection' };
+const areaName = place => { const segment = / \/api\/([a-z-]+)/.exec(place)?.[1]; return segment ? (Object.hasOwn(areas, segment) ? areas[segment] : 'the app') : place; };
+
+// The first line of our own code in the trail, such as clients.mjs:250. Hosting logs are only kept for a short time.
+const codeLine = error => String(error?.stack ?? '').split('\n').filter(line => /^ +at /.test(line))
+  .map(line => /\/server\/([\w-]+\.mjs:\d+)/.exec(line)?.[1]).find(Boolean) ?? 'unknown';
+const word = value => /^[A-Za-z0-9_]{1,40}$/.test(String(value ?? '')) ? String(value) : '';
+
+export function queueErrorAlert(store, config, { place, error, incident }) {
+  if (!config.errorAlertEmail || !ready(config)) return null;
+  const at = iso(), day = at.slice(0, 10);
+  const type = [word(error?.name) || 'Error', word(error?.code)].filter(Boolean).join(' ');
+  const signature = digest(`${place} ${type}`).slice(0, 16);
+  const messageId = id();
+  return store.tx(() => {
+    const today = store.all("SELECT dedupe_key FROM dispatches WHERE kind='error_alert' AND dedupe_key LIKE ?", `error:${day}:%`);
+    if (today.length >= dailyAlerts || today.some(row => row.dedupe_key.endsWith(':' + signature))) return null;
+    const last = today.length + 1 === dailyAlerts ? '\n\nThis is the last alert for today. Check the logs for anything newer.' : '';
+    const added = store.run(`INSERT INTO dispatches(id,dedupe_key,kind,recipient,subject,body,created_at) VALUES(?,?,'error_alert',?,?,?,?)
+      ON CONFLICT(dedupe_key) DO NOTHING`, messageId, `error:${day}:${signature}`, config.errorAlertEmail, `Something broke in ${areaName(place)}`,
+      `What broke: ${areaName(place)}\nRequest: ${place}\nError type: ${type}\nCode: ${codeLine(error)}\nTime: ${at.slice(0, 16).replace('T', ' ')} UTC\nReference: ${incident}\n\nSearch the logs for the reference to see the details. The same error won’t email you again today.${last}`, at);
+    return added.changes ? messageId : null;
+  });
+}
+
+// Never throws and never holds the page up for long: a broken alert must not make the original error worse.
+export async function alertError(store, config, details, request = fetch) {
+  try {
+    const dispatchId = queueErrorAlert(store, config, details);
+    if (dispatchId && config.serverless && config.mail?.resendKey) await drainMail(store, config, undefined, request, 1, dispatchId);
+  } catch (error) { console.error('Error alert:', error.code || error.name); }
+}
