@@ -46,7 +46,7 @@ test('a saved update can be corrected, and the status, weekly update and audit l
   assert.equal(after.stage, 'followup');
   assert.equal(after.due, shift(today, 4), 'the follow-up date is not part of the correction');
   assert.equal((await intro(key)).status, 'replied');
-  assert.doesNotMatch((await call(root + '/weekly-update')).body.split('Connection updates')[0], /Mistake Co/);
+  assert.doesNotMatch((await call(root + '/weekly-update')).body, /Mistake Co/);
   // Two people editing at once: the second is told, not overwritten.
   await call(root + '/introductions/activity', edit, 'PUT', 409);
   await call(root + '/introductions/activity', { ...edit, version: after.version, event: 'missing' }, 'PUT', 404);
@@ -65,6 +65,22 @@ test('a stage chosen by hand is kept when an older update is corrected', () => d
   const closed = await node(key), e = closed.events[0];
   await call(root + '/introductions/activity', { key, event: e.id, version: closed.version, kind: 'followup', occurred_at: e.occurred_at, reportable: false }, 'PUT');
   assert.equal((await node(key)).stage, 'closed');
+}));
+
+test('a connection edit reaches the client only when it is shared', () => demo(async ({ call, root, today }) => {
+  const save = async extra => {
+    const n = (await call(root + '/workspace')).connections.find(c => c.company === 'Harbor Distribution');
+    await call(root + '/connections', { version: n.version, key: n.key, company: n.company, person: n.person, category: n.category, health: 'red', stage: n.stage, ...extra }, 'PUT');
+    return (await call(root + '/weekly-update')).body;
+  };
+  assert.doesNotMatch(await save({ next_action: 'Chase them again', due: shift(today, 2) }), /Harbor Distribution/);
+  const shared = await save({ next_action: 'Meet the regional lead', reportable: true });
+  assert.match(shared, /Harbor Distribution · Drew Hayes · Following up · Meet the regional lead/);
+  assert.doesNotMatch(shared, /At risk/);
+  // A later internal edit does not change what was shared.
+  const later = await save({ next_action: 'Private plan' });
+  assert.match(later, /Meet the regional lead/);
+  assert.doesNotMatch(later, /Private plan/);
 }));
 
 test('Add introduction records what the person said: not sent, sent earlier, or sent and internal', () => demo(async ({ config, call, client, root, node, intro, today }) => {

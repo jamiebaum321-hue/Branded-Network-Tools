@@ -229,7 +229,8 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
         select('Map branch','category',choices(groups),n.category||'priority')+select('Relationship health','health',choices(healthStates),n.health||'unrated')+
         select('Introduction status','stage',choices(relationshipStages),n.stage||'identified')+select('Relationship owner','owner_id',who,n.owner_id,'Unassigned')+
         field('Next action','next_action',n.next_action,{max:400})+field('Follow-up date','due',n.due,{type:'date'})+
-        field('Connection notes','notes',n.notes,{type:'textarea',max:4000})+primary('Save connection'))+
+        field('Connection notes','notes',n.notes,{type:'textarea',max:4000})+
+        '<label class="check"><input type="checkbox" name="reportable"> Include in weekly update</label><p class="muted">Leave unticked to keep this change internal. If ticked, the client sees the name, status and next action.</p>'+primary('Save connection'))+
         (n.key?`<section class="panel intro-history"><div class="section-toolbar"><h3>Introduction history</h3>${action('Log activity','intro-log',`data-key="${h(n.key)}" data-client="${h(c)}"`,'plus')}</div>
           <small>${n.open_confirmed?'Email open confirmed':n.open_signal==='unopened'?'No open observed':'Email open unknown'}${n.unanswered?' · Awaiting reply':''}</small>
           ${(n.events||[]).map(e=>`<article class="ws-entry"><strong>${h(introKinds[e.kind]||e.kind)}</strong><small>${h(formatDate(e.occurred_at,getZone()))} · ${h(e.author)}${e.solutions_copied?' · Solutions copied':''}${e.reportable===0?' · Internal':''}</small>
@@ -328,7 +329,7 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
     forms[name]=async(f,values)=>{
       const d=Object.fromEntries(values), client=d.client || currentClient();
       delete d.client;
-      if(name==='sol-note') d.reportable=values.has('reportable');
+      if(name==='sol-note' || name==='sol-connection') d.reportable=values.has('reportable');
       if(name==='sol-step' && d.submission_id) {
         d.checklist=[...f.querySelectorAll('[data-review]')].map(row=>({section:row.dataset.review,reviewed:row.querySelector('[name="reviewed"]').checked,notes:row.querySelector('[name="section_notes"]').value}));
         delete d.reviewed;delete d.section_notes;

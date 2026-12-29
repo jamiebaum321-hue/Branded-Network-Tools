@@ -35,12 +35,12 @@ function weeklyPreview(s,actor,client,query,zone) {
   const files=s.all(`SELECT f.name,f.purpose FROM attachments f LEFT JOIN engagements e ON e.id=f.engagement_id
     WHERE (e.client_id=? OR (f.client_id=? AND f.submission_id IS NOT NULL)) AND f.deleted_at IS NULL AND f.created_at>=? AND f.created_at<? ORDER BY f.created_at,f.id`,client,...window)
     .map(r=>r.name+' · '+r.purpose);
-  // Relationship ratings (Strong, At risk) are for the team, so they are left out of what the client reads.
+  // Only saves someone chose to share. Relationship ratings (Strong, At risk) are for the team, so they are left out even then.
   const connections=new Map();
   for(const entry of s.all(`SELECT a.entity_id,a.details,n.company,n.person FROM audit_log a JOIN client_connections n ON n.client_id=a.client_id AND n.node_key=a.entity_id
     WHERE a.action='connection.saved' AND a.client_id=? AND a.at>=? AND a.at<? ORDER BY a.at,a.seq`,...window)) {
     const d=JSON.parse(entry.details);
-    if(d.internal) continue;
+    if(!d.reportable) continue;
     const label=[d.company||entry.company,d.person??entry.person].filter(Boolean).join(' · ');
     connections.set(entry.entity_id,[label,relationshipStages[d.stage]||'Connection updated',d.next_action].filter(Boolean).join(' · '));
   }

@@ -31,7 +31,7 @@ const catalog = {
   get_client_project: tool('Read assigned project boards, stage labels and milestone versions for a client and month. An optional calendar day selects the reporting week.',
     object({client_id:str(80),month:str(7),week:str(10)},['client_id']),clientProjectCatalog),
   save_client_note: tool('Add a sourced note. Supply company or person to create or link an introduction target. Notes are internal; set reportable to true only when the note should appear in the client’s weekly update. Reuse source_key when retrying.',noteSchema,saveClientNote,'scoped'),
-  update_client_connection: tool('Create or edit a client map node. Use the current version and only record an evidenced or owner-specified relationship assessment.',connectionSchema,saveConnection,'scoped'),
+  update_client_connection: tool('Create or edit a client map node. Use the current version and only record an evidenced or owner-specified relationship assessment. The save stays internal unless reportable is true, which shows its status and next action in the client’s weekly update.',connectionSchema,saveConnection,'scoped'),
   record_introduction_activity: tool('Log an evidenced introduction, reply, handoff, meeting, follow-up or a reply that moved Branded to BCC (kind bcc) against a map key. Reuse a stable source_key. Record opens only when observed.',introEventSchema,recordIntroduction,'scoped'),
   save_client_contact: tool('Add or update a client group member. Use the key and version for edits.',contactSchema,savePerson,'scoped'),
   update_project_milestone: tool('Record the status, date, owner and notes of an authorized client project milestone. Use the stage period returned by get_client_project for weekly or monthly work.',stepSchema,saveStep,'scoped'),

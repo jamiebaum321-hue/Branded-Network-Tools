@@ -70,8 +70,7 @@ export function addIntroduction(s, a, input, config = {}) {
     stage: existing && existing.stage !== 'identified' ? existing.stage : sent ? 'contacted' : 'planning',
     owner_id: d.owner_id || existing?.owner_id || '', ...(d.email ? { email: d.email } : {}),
     ...(!sent && d.due ? { due: d.due } : {}),
-    // Someone who has not been introduced yet, or whose introduction was marked internal, is not announced to the client.
-  }, config, !sent || d.reportable === false);
+  });
   const node = find();
   if (sent) recordIntroduction(s, a, { client_id: d.client_id, key: node.key, kind: 'sent', occurred_at: at, source_key: d.source_key, reportable: d.reportable !== false, ...(d.due ? { due: d.due } : {}) }, config);
   return { key: node.key };

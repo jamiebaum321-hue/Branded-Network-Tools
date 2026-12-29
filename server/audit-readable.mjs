@@ -16,7 +16,7 @@ const names = {
   solutions_copied: 'Shared Solutions mailbox copied', recipient: 'Referred to', recipient_title: 'Referred contact title', recipient_email: 'Referred contact email', to: 'Sent to', order: 'New order', revision: 'Version',
 };
 // Ids and nested data that mean nothing on their own. They stay in Technical details.
-const technical = new Set(['via', 'connection', 'changes', 'edited', 'fields', 'event', 'card_id', 'suggestion_id', 'followup_id', 'namespace', 'counts', 'internal']);
+const technical = new Set(['via', 'connection', 'changes', 'edited', 'fields', 'event', 'card_id', 'suggestion_id', 'followup_id', 'namespace', 'counts']);
 // Says which milestone or activity was changed, so it shows next to the changes themselves.
 const context = new Set(['step', 'period', 'kind']);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-/i;

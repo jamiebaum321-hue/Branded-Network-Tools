@@ -38,6 +38,8 @@ test('the weekly update carries only notes marked for it, and never relationship
     await call(root + '/milestones', { step: 'intake_sent', status: 'done', version: now?.version || 0, notes: 'Slow to answer us' }, 'PUT');
     const week = projectWeek(todayKey(config.timeZone));
     await call(root + '/milestones', { step: 'weekly_social', period: week, status: 'working', version: 0, notes: 'Weak numbers this week' }, 'PUT');
+    const harbor = (await call(root + '/workspace')).connections.find(n => n.company === 'Harbor Distribution');
+    await call(root + '/connections', { version: harbor.version, key: harbor.key, company: harbor.company, person: harbor.person, category: harbor.category, health: 'red', stage: harbor.stage, reportable: true }, 'PUT');
     const report = await call(root + '/weekly-update');
     assert.match(report.body, /Good news to share/);
     assert.doesNotMatch(report.body, /Private thought|Unticked thought|change in ownership/);

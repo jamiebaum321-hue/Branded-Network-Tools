@@ -227,11 +227,11 @@ export function projectConnections(s,clients,today) {
 export const connectionSchema = object({
   client_id:str(80), key:text(64), version:revision, company:text(180), person:text(150), category,
   health:choice(...Object.keys(healthStates)), stage:choice(...Object.keys(relationshipStages)), next_action:text(400),
-  due:text(10), owner_id:text(80), notes:text(4000), contact_name:text(150), title:text(150), email:text(254), origin:choice('',...Object.keys(introOrigins)),
+  due:text(10), owner_id:text(80), notes:text(4000), contact_name:text(150), title:text(150), email:text(254), origin:choice('',...Object.keys(introOrigins)), reportable:bool,
 }, ['client_id','version','company','person','category','health','stage']);
 
-// `internal` keeps this save out of the "Connection updates" part of the client's weekly update.
-export function saveConnection(s,a,input,config,internal=false) {
+// Saving a connection is internal. `reportable` puts this save under "Connection updates" in the client's weekly update.
+export function saveConnection(s,a,input) {
   const d=validate(connectionSchema,input);
   clientFor(s,a,d.client_id);
   if (!d.company && !d.person) throw new AppError(400,'Enter a company or a person.');
@@ -250,7 +250,7 @@ export function saveConnection(s,a,input,config,internal=false) {
       category=excluded.category,health=excluded.health,stage=excluded.stage,next_action=excluded.next_action,due=excluded.due,removed_at=NULL,
       owner_id=excluded.owner_id,notes=excluded.notes,version=excluded.version,title=excluded.title,email=excluded.email,origin=excluded.origin,contact_name=excluded.contact_name`,
       d.client_id,key,d.company,d.person,d.category,d.health,d.stage,d.next_action ?? old?.next_action ?? '',d.due ?? old?.due ?? '',(d.owner_id ?? old?.owner_id) || null,d.notes ?? old?.notes ?? '',next,iso(),d.title??old?.title??'',d.email??old?.email??'',d.origin??old?.origin??'',d.contact_name??old?.contact_name??'');
-    audit(s,a,'connection.saved','connection',key,d.client_id,{company:d.company,person:d.contact_name??d.person,health:d.health,stage:d.stage,next_action:d.next_action||'',due:d.due ?? old?.due ?? '',...(internal?{internal:true}:{}),
+    audit(s,a,'connection.saved','connection',key,d.client_id,{company:d.company,person:d.contact_name??d.person,health:d.health,stage:d.stage,next_action:d.next_action||'',due:d.due ?? old?.due ?? '',...(d.reportable?{reportable:true}:{}),
       ...(old?changesBetween(old,s.get('SELECT category,health,stage,next_action,due,owner_id,notes,title,email,origin,contact_name FROM client_connections WHERE client_id=? AND node_key=?',d.client_id,key)):{})});
     return {key,version:next};
   });
