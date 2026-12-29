@@ -329,8 +329,8 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
       const {path:intake}=await api(path,'POST');
       const url=new URL(intake,location.origin).href;
       const {subject,body}=intakeDraft(v.get('company'),url);
+      close(); // First, so the browser doesn't ask about unsaved changes when the email app opens.
       location.href='mailto:'+encodeURIComponent(v.get('email'))+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
-      close();
     },
   };
   for(const [name,resource,method] of [['sol-connection','connections','PUT'],['sol-person','people','PUT'],['sol-note','notes','POST'],['sol-step','milestones','PUT'],['sol-brief','project','PUT']]){

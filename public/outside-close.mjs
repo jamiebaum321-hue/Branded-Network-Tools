@@ -1,6 +1,7 @@
 // Click outside a popup, side panel or ••• menu to close it, as well as with its X.
 // A popup with a form someone has typed into does NOT close on an outside click: it shows a short
 // "unsaved changes" note instead, so typing is never lost by a stray click. The X, Cancel and Escape still close it.
+// The browser's Back and Forward buttons follow the same rule.
 
 // Typing in these never counts as unsaved work: field searches and filter/sort choices that haven't been applied.
 const notWork = '[data-field-search], input[type="search"], [data-combo-input], form[data-form="list-filters"] *, form[data-form="list-sort"] *';
@@ -29,6 +30,32 @@ function warn(dialog) {
   note._timer = setTimeout(() => { note.hidden = true; }, 4000);
   dialog.animate?.([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }],
     { duration: 220, easing: 'ease-in-out' });
+}
+
+// Each page in the browser's history gets a number, so when Back or Forward is refused we know which way to return.
+let here = history.state?.at ?? 0;
+export const numbered = (state, replace) => ({ ...state, at: replace ? here : ++here });
+
+export function guardBack(leave) {
+  history.replaceState({ ...history.state, at: here }, '');
+  let returning = false;
+  const unsavedPopup = () => [...document.querySelectorAll('dialog[open]')].find(hasUnsaved);
+  window.addEventListener('popstate', () => {
+    if (returning) { returning = false; return; }
+    const at = history.state?.at, popup = unsavedPopup();
+    if (popup && at !== here) {
+      returning = true;
+      history.go(at === undefined ? 1 : here - at);
+      warn(popup);
+      return;
+    }
+    // An address with a #section, followed by the browser itself, has no number yet.
+    if (at === undefined) history.replaceState(numbered(history.state), '');
+    else here = at;
+    leave();
+  });
+  // Reloading, closing the tab or going back to another website: only the browser itself can ask.
+  window.addEventListener('beforeunload', event => { if (unsavedPopup()) event.preventDefault(); });
 }
 
 export function outsideClose() {
