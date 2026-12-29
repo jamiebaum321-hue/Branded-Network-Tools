@@ -2,7 +2,7 @@ import { sections } from './intake-fields.mjs';
 import { listTools } from './board-filters.mjs';
 import { mapButton } from './map-button.mjs';
 import { lastSentLine } from './email-status.mjs';
-import { badge, brand, btn, emptyState, field, formatDate, h, heading, hidden, icon, initials, link, orbitArt,
+import { badge, brand, btn, emptyState, field, formatDate, h, heading, hidden, icon, initials, link, orbitArt, pageHead,
   localInput, outboundLink, pathId, pipelineTabs, select, stageBadge, stageDuration, stageOptions, stages, timeLabel } from './ui.mjs';
 
 const names = rows => rows.map(row => ({ id: row.id, name: row.name }));
@@ -252,29 +252,21 @@ export function suggestionPage(row) {
       <p class="muted multiline">${h(item.detail)}</p>${item.reference ? `<p class="small wrap">${outboundLink(item.reference)}</p>` : ''}</div>`).join('') : emptyState('No evidence was included.')}</section></div>`;
 }
 
-export function clientRows(rows, zone) {
-  const accents = ['iris', 'sky', 'rose', 'mint'];
-  return rows.map(row => {
-    const shade = [...row.name].reduce((hash, char) => (hash * 31 + char.codePointAt(0)) >>> 0, 0) % accents.length;
-    return `<div class="client-wrap"><a class="client-card" data-accent="${accents[shade]}" href="/clients/${pathId(row.id)}" data-menu="client" data-id="${h(row.id)}" data-name="${h(row.name)}" data-owner="${h(row.owner_id)}">
-      <span class="client-watermark">${icon('building')}</span>
+export function clientRows(rows, zone, user) {
+  return rows.map(row => `<div class="client-wrap"><a class="client-card" href="/clients/${pathId(row.id)}" data-menu="client" data-id="${h(row.id)}" data-name="${h(row.name)}" data-owner="${h(row.owner_id)}">
       <div class="client-card-top"><span class="client-mark" aria-hidden="true">${h(initials(row.name))}</span>
-        <div class="row-main"><strong>${h(row.name)}</strong><small>${icon('user')}<span>${h(row.owner_name)}</span></small></div>
-        <span class="client-open">${icon('arrow')}</span></div>
-      <div class="client-facts"><span class="client-count">${icon('board')}${row.active_introductions} active ${row.active_introductions === 1 ? 'introduction' : 'introductions'}</span>
-        ${row.latest_submission ? badge(`Intake ${formatDate(row.latest_submission, zone)}`, 'green', 'check') : badge('No intake yet', 'neutral', 'draft')}</div></a>
-      <button type="button" class="card-more" data-action="client-menu" aria-label="More options for ${h(row.name)}" title="Edit or delete">${icon('more')}</button>${mapButton(row.id, row.name)}</div>`;
-  }).join('');
+        <div class="row-main"><strong>${h(row.name)}</strong><small>${h(row.owner_id === user?.id ? 'You' : row.owner_name)}</small></div></div>
+      <div class="client-facts"><span${row.active_introductions ? '' : ' class="is-zero"'}>${row.active_introductions} active ${row.active_introductions === 1 ? 'introduction' : 'introductions'}</span>
+        <span${row.latest_submission ? '' : ' class="is-zero"'}>${row.latest_submission ? 'Intake ' + h(formatDate(row.latest_submission, zone)) : 'No intake yet'}</span></div></a>
+      <button type="button" class="card-more" data-action="client-menu" aria-label="More options for ${h(row.name)}" title="Edit or delete">${icon('more')}</button>${mapButton(row.id, row.name)}</div>`).join('');
 }
 
 export function clientsPage(data, query, user, zone) {
-  return `${heading('Client Portal', 'Client profiles, introduction maps and team contacts.', btn('New engagement',{action:'ws-new',glyph:'board'})+(user.role === 'admin' ? btn('Add client', { action: 'add-client', glyph: 'plus', kind: 'primary' }) : ''),
-    { art: 'signal-clients', signature: true })}
+  return `${pageHead('Client Portal', 'Client profiles, introduction maps and contacts.', btn('New engagement',{action:'ws-new'})+(user.role === 'admin' ? btn('Add client', { action: 'add-client', glyph: 'plus', kind: 'primary' }) : ''), { extra: 'portal-head' })}
     <form class="client-search list-toolbar" data-form="list-search" data-live-search role="search">${field('Search clients', 'q', query.get('q'), { type: 'search', placeholder: 'Client name', max: 180, glyph: 'search' })}
     ${select('Owner', 'owner', data.owners || [], query.get('owner'), 'All owners')}${clientTools.toolButtons(query, data)}</form>
     ${clientTools.filterChips(query, data, '/clients')}${clientTools.filterDrawer(query, data)}${clientTools.sortMenu(query)}
-    <section aria-label="Client directory"><div class="client-grid" id="client-list">${data.items.length ? clientRows(data.items, zone) : `<div class="panel">${emptyState('No matching clients.')}</div>`}</div>${pageMore('more-clients', data.next_offset)}</section>
-    <p class="quiet menu-hint">Right-click a client, or use its ••• button, to edit or delete it.</p>`;
+    <section aria-label="Client directory"><div class="client-grid" id="client-list">${data.items.length ? clientRows(data.items, zone, user) : `<div class="panel">${emptyState('No matching clients.')}</div>`}</div>${pageMore('more-clients', data.next_offset)}</section>`;
 }
 
 const checkboxes = (label, key, rows, selected = []) => `<fieldset class="repeater"><legend>${h(label)}</legend><div class="check-list">${rows.map(row =>

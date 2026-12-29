@@ -53,18 +53,18 @@ export const guides = {
   ]),
   'client-intake': guide('Client intake', [
     ['.intake-share', 'Send the intake form', 'Choose Send client intake form to email it to your contact, or Copy link to share it yourself.'],
-    [['.submission-section', '.client-head'], 'Review the response', 'After submission, return here to read the client’s answers and open the files they provided.'],
+    [['.intake-answers', '.client-head'], 'Review the response', 'After submission, return here to read the client’s answers and open the files they provided.'],
     ['.client-tabs a[href*="tab=notes"]', 'Compare submissions', 'Open Notes & activity and choose a submission to see its answers and changes from the previous version.'],
   ]),
   'client-map': guide('Introduction map', [
-    ['.relationship-map', 'Follow the connections', 'Start at the client and follow each branch to Ideal Customer Profile (ICP) targets, partners and other contacts.'],
-    ['.map-toolbar [data-action="sol-connection"]', 'Add or update a connection', 'Choose Add connection for a new target. Open a target and choose Log activity to record a sent email, reply, referral or call and its next action.'],
-    ['.map-filter summary', 'Focus the map', 'Open Filter to narrow by relationship health or date, or sort by when a connection was added.'],
+    [['.relationship-map', '.tab-empty'], 'Follow the connections', 'Start at the client and follow each branch to Ideal Customer Profile (ICP) targets, partners and other contacts.'],
+    ['[data-action="sol-connection"]', 'Add or update a connection', 'Choose Add connection for a new target. Open a target and choose Log activity to record a sent email, reply, referral or call and its next action.'],
+    [['.map-filter summary', '.client-tabs'], 'Focus the map', 'Open Filter to narrow by relationship health or date, or sort by when a connection was added.'],
   ]),
-  'client-people': guide('Client group', [
-    ['.people-grid', 'Find the right contact', 'Contacts are grouped by department. Look here for a person’s title, email and phone number.'],
+  'client-people': guide('Contacts', [
+    [['.people-grid', '.tab-empty'], 'Find the right contact', 'Contacts are grouped by department. Look here for a person’s title, email and phone number.'],
     ['[data-action="sol-person"]', 'Add a team member', 'Choose Add contact and enter their name, function and contact details.'],
-    [['.person-row', '.people-grid'], 'Keep contacts current', 'Use Edit on a contact to update their role, phone number or notes.'],
+    [['.person-row', '.client-tabs'], 'Keep contacts current', 'Use Edit on a contact to update their role, phone number or notes.'],
   ]),
   'client-notes': guide('Notes & activity', [
     ['.client-feed', 'Read the timeline', 'Find notes, milestones, recorded work and intake submissions together in date order.'],
@@ -73,13 +73,13 @@ export const guides = {
   ]),
   'client-reports': guide('Weekly updates', [
     ['.report-period', 'Set the reporting period', 'Choose the start and end dates, then select Update preview.'],
-    ['.weekly-preview', 'Review the update', 'Read each section to see exactly what the export will include for this client and period.'],
+    ['.weekly-update > .weekly-preview', 'Review the update', 'Read each section to see exactly what the export will include for this client and period.'],
     ['.weekly-update a[download]', 'Download the update', 'Choose Export PDF for a readable report or Export workbook for a spreadsheet.'],
   ]),
-  'client-account': guide('Strategic Collaboration Agreement', [
+  'client-account': guide('Agreement & billing', [
     [['.engagement-list', '.client-head'], 'Choose the engagement', 'If this client has several engagements, select the one you want to review.'],
-    [['.ws-detail-grid', '.client-head'], 'Review the agreement', 'Use Edit SCA and billing for the retainer, referral rules and payment terms. Upload the agreement under Agreement and files.'],
-    ['[data-action="ws-new"]', 'Add another engagement', 'Use New engagement to start another opportunity for this client without creating a second profile.'],
+    [['.sca-main', '.client-head'], 'Review the agreement', 'Use Edit for the retainer, referral rules and payment terms. Upload the agreement under Agreement and files.'],
+    ['.client-head [data-action="ws-new"]', 'Add another engagement', 'Use New engagement to start another opportunity for this client without creating a second profile.'],
   ]),
   submission: guide('Intake submission', [
     ['.submission-section', 'Read this version', 'Review the answers as they were submitted. The heading gives the version and submission date.'],

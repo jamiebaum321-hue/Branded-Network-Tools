@@ -298,39 +298,13 @@ progress::-moz-progress-bar { border-radius: 999px; background: linear-gradient(
 .client-grid > .panel { grid-column: 1 / -1; }
 /* Client card ⋯ button and the admin list of deleted clients (Client Portal). */
 .client-wrap { position: relative; display: grid; min-width: 0; }
-.client-wrap .client-facts { padding-right: 38px; }
 .card-more { position: absolute; right: 9px; bottom: 9px; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
 .card-more .icon { width: 18px; height: 18px; margin: 0; }
 .card-more:is(:hover, :focus-visible) { background: var(--hover-wash); border-color: var(--line); color: var(--ink); }
-.menu-hint { margin-top: 12px; font-size: 12.5px; }
 .deleted-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
 .deleted-row:first-child { border-top: 0; }
 .deleted-row strong, .deleted-row small { display: block; }
 .deleted-row small { color: var(--muted); font-size: 12.5px; }
-.client-card { --client-wash: #eae4ff; --client-ink: #493bb4; --client-rim: #d9d0fa;
-  position: relative; isolation: isolate; display: grid; align-content: space-between; gap: 15px; min-height: 126px; min-width: 0;
-  padding: 15px; border: 1px solid var(--line); border-radius: var(--radius);
-  background: radial-gradient(ellipse at 102% 4%, var(--client-wash), transparent 60%), white; box-shadow: var(--shadow-card); }
-.client-card[data-accent="sky"] { --client-wash: #e4eeff; --client-ink: #2b5298; --client-rim: #cdddff; }
-.client-card[data-accent="rose"] { --client-wash: #f8e4f3; --client-ink: #803e76; --client-rim: #efcce6; }
-.client-card[data-accent="mint"] { --client-wash: #e2f3ef; --client-ink: #176655; --client-rim: #c7e7dd; }
-.client-card::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
-  background: radial-gradient(ellipse at 99% 0%, var(--client-wash) 18%, transparent 72%); opacity: 0; }
-.client-watermark { position: absolute; inset: 7px 47px auto auto; z-index: -1; pointer-events: none;
-  color: var(--client-ink); opacity: .095; transform: rotate(-12deg); }
-.client-watermark .icon { width: 71px; height: 71px; stroke-width: 1.1; }
-.client-card-top { display: flex; align-items: center; gap: 11px; min-width: 0; }
-.client-mark { display: inline-grid; place-items: center; flex: 0 0 auto; width: 43px; height: 43px; border-radius: 12px;
-  border: 1px solid var(--client-rim); background: linear-gradient(150deg, #fff, var(--client-wash));
-  color: var(--client-ink); font-size: .85rem; font-weight: 600; box-shadow: inset 0 1px 0 white, 0 3px 7px -3px #21194543; }
-.client-card .row-main strong { font-size: 1rem; letter-spacing: -.012em; }
-.client-card .row-main small, .client-count { display: flex; gap: 5px; align-items: center; }
-.client-card .row-main small .icon, .client-count .icon { width: 14px; height: 14px; }
-.client-open { display: inline-grid; place-items: center; flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%;
-  background: #ffffffc7; border: 1px solid var(--client-rim); color: var(--client-ink); box-shadow: var(--shadow-control); }
-.client-open .icon { width: 17px; height: 17px; }
-.client-facts { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 12px; padding-top: 10px; border-top: 1px solid var(--line); }
-.client-count { color: var(--muted); font-weight: 500; font-size: .8rem; }
 .evidence { padding: 10px 0; border-top: 1px solid var(--line); }
 .note { background: var(--blue-bg); color: var(--blue-fg); border-radius: 10px; padding: 10px 12px; font-size: .88rem; overflow-wrap: anywhere; }
 .error { background: var(--red-bg); color: var(--red-fg); padding: 10px 12px; border-radius: 8px; font-size: .9rem; overflow-wrap: anywhere; }
@@ -408,10 +382,8 @@ dialog::backdrop { background: linear-gradient(145deg, #2319486b, #17152d69); ba
 .queue-row:is(:active, :focus-visible), .list-row:is(:active, :focus-visible) { background: var(--hover-wash); outline-offset: -3px; }
 .queue-row:is(:active, :focus-visible)::before, .list-row:is(:active, :focus-visible)::before { opacity: 1; transform: none; }
 :is(.queue-row, .list-row):is(:active, :focus-visible) .row-chevron { background: var(--blue-bg); color: var(--blue-fg); }
-:is(.client-card, .board-card):focus-visible { border-color: var(--iris-line); box-shadow: var(--shadow-lift); }
-.client-card:is(:active, :focus-visible)::before { opacity: 1; }
-.client-card:focus-visible .client-open, .client-card:active .client-open { background: var(--client-wash); }
-:is(.client-card, .board-card):active { border-color: var(--iris-line); box-shadow: var(--shadow-control); }
+:is( .board-card):focus-visible { border-color: var(--iris-line); box-shadow: var(--shadow-lift); }
+:is( .board-card):active { border-color: var(--iris-line); box-shadow: var(--shadow-control); }
 .board-card:active { background: var(--iris-wash); }
 .board-card.is-dragging { border-color: var(--primary); box-shadow: 0 0 0 3px #5146ee21, var(--shadow-lift); }
 .board-card.is-dragging .drag-grip { opacity: 1; color: var(--primary); }
@@ -452,7 +424,6 @@ dialog::backdrop { background: linear-gradient(145deg, #2319486b, #17152d69); ba
   .auth-art { border-top: 0; border-left: 1px solid #392962; }
   .auth-art img { height: min(84%, 396px); }
   .toast { bottom: 25px; }
-  .client-card { padding: 18px; }
 }
 @media (min-width: 1180px) {
   .bar, #main { padding-left: clamp(26px, 2.5vw, 42px); padding-right: clamp(26px, 2.5vw, 42px); }
@@ -491,9 +462,7 @@ dialog::backdrop { background: linear-gradient(145deg, #2319486b, #17152d69); ba
   .queue-row:hover, .list-row:hover { background: var(--hover-wash); }
   .queue-row:hover::before, .list-row:hover::before { opacity: 1; transform: none; }
   :is(.queue-row, .list-row):hover .row-chevron { background: var(--blue-bg); color: var(--blue-fg); }
-  .client-card:hover:not(:active), .board-card:hover:not(:active) { border-color: var(--client-rim, var(--iris-line)); box-shadow: var(--shadow-lift); }
-  .client-card:hover::before { opacity: 1; }
-  .client-card:hover .client-open { background: var(--client-wash); }
+  .board-card:hover:not(:active) { border-color: var(--client-rim, var(--iris-line)); box-shadow: var(--shadow-lift); }
   .board-card:hover .drag-grip { color: var(--blue-fg); opacity: 1; }
   .text-link:hover { text-decoration-color: var(--primary); }
 }
@@ -503,14 +472,14 @@ dialog::backdrop { background: linear-gradient(145deg, #2319486b, #17152d69); ba
   .drag-grip { display: inline-grid; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .button, .icon-button, .account-button, .main-nav a, .subnav a, .queue-row, .list-row, .disclosure, .row-chevron, .client-open {
+  .button, .icon-button, .account-button, .main-nav a, .subnav a, .queue-row, .list-row, .disclosure, .row-chevron {
     transition: background-color var(--fast) ease, color var(--fast) ease, border-color var(--fast) ease, box-shadow var(--fast) ease, transform 180ms var(--ease-lift);
   }
-  .client-card, .board-card { transition: border-color var(--fast) ease, background-color var(--fast) ease, box-shadow 210ms var(--ease-lift), transform 210ms var(--ease-lift); }
+  .board-card { transition: border-color var(--fast) ease, background-color var(--fast) ease, box-shadow 210ms var(--ease-lift), transform 210ms var(--ease-lift); }
   .board-column, .field :is(input, select, textarea) { transition: border-color var(--fast) ease, box-shadow 180ms ease; }
-  .main-nav .icon, .icon-button .icon, .client-mark, .client-watermark, .contact-avatar, .button-end, .disclosure-arrow, .hero-visual img { transition: transform 210ms var(--ease-lift); }
-  .client-card::before, .queue-row::before, .list-row::before, .subnav a::after { transition: opacity var(--fast) ease, transform 180ms var(--ease-lift); }
-  .button:not(:disabled):active, .icon-button:not(:disabled):active, .client-card:active, .board-card:active { transform: translateY(1px); }
+  .main-nav .icon, .icon-button .icon, .contact-avatar, .button-end, .disclosure-arrow, .hero-visual img { transition: transform 210ms var(--ease-lift); }
+  .queue-row::before, .list-row::before, .subnav a::after { transition: opacity var(--fast) ease, transform 180ms var(--ease-lift); }
+  .button:not(:disabled):active, .icon-button:not(:disabled):active, .board-card:active { transform: translateY(1px); }
   .page-hero { animation: surface-in 200ms var(--ease-lift); }
   dialog[open] { animation: dialog-in 230ms var(--ease-lift); }
   dialog[open]::backdrop { animation: backdrop-in 180ms ease-out; }
@@ -524,10 +493,7 @@ dialog::backdrop { background: linear-gradient(145deg, #2319486b, #17152d69); ba
   .button:not(:disabled):hover:not(:active) { transform: translateY(-1px); }
   .button:not(:disabled):hover .button-end { transform: translateX(2px); }
   .button.primary:not(:disabled):hover::before { animation: button-glint 480ms ease-out; }
-  .client-card:hover:not(:active) { transform: translateY(-4px); }
-  .client-card:hover .client-mark { transform: translateY(-1px) rotate(-3deg); }
-  .client-card:hover .client-watermark { transform: translate(-3px, -2px) rotate(-8deg); }
-  .client-card:hover .client-open, :is(.queue-row, .list-row):hover .row-chevron { transform: translateX(3px); }
+  :is(.queue-row, .list-row):hover .row-chevron { transform: translateX(3px); }
   .board-card:hover:not(:active, .is-dragging) { transform: translateY(-3px); }
   .board-card:hover .contact-avatar { transform: translateY(-1px); }
   .main-nav a:hover .icon, .icon-button:not(:disabled):hover .icon { transform: translateY(-2px); }

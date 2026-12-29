@@ -1,5 +1,5 @@
 import { projectController } from './project-views.mjs';
-import { btn, emptyState, field, formatDate, h, hero, hidden, icon, initials, link, outboundLink, select, stageDot } from './ui.mjs';
+import { btn, emptyState, field, formatDate, h, hero, hidden, icon, initials, link, moreMenu, outboundLink, pageHead, select, stageDot } from './ui.mjs';
 import { lines, stages, statuses as workStatuses } from './business-lines.mjs';
 import { clientForm } from './views.mjs';
 import { overview, profileView, reportsView, workView } from './workspace.mjs';
@@ -14,6 +14,8 @@ const action = (label,name,attrs='',glyph='') => btn(label,{action:name,data:att
 const form = (name,body) => '<form class="stack" data-form="'+name+'">'+body+'</form>';
 const panel = (name,body) => '<section class="panel stack"><h2>'+h(name)+'</h2>'+body+'</section>';
 const clientUrl = (id,tab) => '/clients/'+encodeURIComponent(id)+(tab?'?tab='+tab:'');
+// The open tab already names the page, so its heading is only for screen readers.
+const tabTitle = (title) => `<h2 class="visually-hidden">${h(title)}</h2>`;
 const backPages = {'/work/solutions':'Back to Pipelines','/introductions':'Back to Overview','/projects':'Back to Project management'};
 const backLink = () => {
   const from = history.state?.clientFrom, label = typeof from === 'string' && backPages[from.split('?')[0]];
@@ -29,7 +31,19 @@ const sourceLink = (client,source) => {
 // Map zoom is kept for the browser tab, so it stays put while moving between clients and tabs.
 export const zoomSteps=[0.5,0.67,0.8,0.9,1,1.1,1.25,1.5];
 export function mapZoom() { const value=Number(sessionStorage.getItem('map-zoom')); return zoomSteps.includes(value)?value:1; }
-function mapView(data,query,canDelete) {
+// A category shows its first few connections. Which ones are opened is remembered until the page is reloaded, so saving a
+// connection doesn't close them again.
+const mapLimit=5, openedBranches=new Set();
+const moreLabel=(open,extra)=>open?'Show fewer':'Show '+extra+' more';
+export function toggleBranch(button) {
+  const key=button.dataset.branch, open=!openedBranches.has(key);
+  if(open) openedBranches.add(key); else openedBranches.delete(key);
+  const items=[...button.closest('.map-branch').querySelectorAll('.map-item:not(.map-toggle)')].slice(mapLimit);
+  for(const item of items) item.hidden=!open;
+  button.setAttribute('aria-expanded',String(open));
+  button.textContent=moreLabel(open,items.length);
+}
+export function mapView(data,query,canDelete) {
   const id=data.client.id,health=query.get('health')||'',sort=query.get('sort')||'latest',since=query.get('since')||'',until=query.get('until')||'';
   const visible=data.connections.filter(n=>{
     const date=n.added_at?.slice(0,10)||'';
@@ -37,55 +51,73 @@ function mapView(data,query,canDelete) {
   }).sort((a,b)=>sort==='name'?(a.company||a.person).localeCompare(b.company||b.person):
     (sort==='oldest'?1:-1)*(a.added_at||'').localeCompare(b.added_at||'')||a.key.localeCompare(b.key));
   const filtered=health||since||until||sort!=='latest';
-  return `<div class="map-toolbar"><h2>Introduction map</h2>${action('Add connection','sol-connection','','plus')}<details class="map-filter"><summary>${icon('settings')}Filter${filtered?' · Active':''}</summary>
+  if(!data.connections.length) return `${tabTitle('Introduction map')}<section class="panel tab-empty">${emptyState('No connections yet','Add the companies and people this client should meet. They will show here as a map.')}
+    ${btn('Add connection',{action:'sol-connection',glyph:'plus',kind:'primary'})}</section>`;
+  return `${tabTitle('Introduction map')}<div class="tab-bar map-toolbar"><details class="map-filter"><summary>${icon('settings')}Filter${filtered?' · Active':''}</summary>
     <form class="stack" data-form="filter">${hidden('tab','map')}${select('Relationship health','health',choices(healthStates),health,'All connections')}
     ${select('Sort by','sort',[{id:'latest',name:'Latest added'},{id:'oldest',name:'Oldest added'},{id:'name',name:'Name A–Z'}],sort)}
-    ${field('Added from','since',since,{type:'date'})}${field('Added through','until',until,{type:'date'})}<div class="actions">${primary('Apply filters')}${link(clientUrl(id,'map'),'Reset')}</div></form></details></div>
+    ${field('Added from','since',since,{type:'date'})}${field('Added through','until',until,{type:'date'})}<div class="actions">${primary('Apply filters')}${link(clientUrl(id,'map'),'Reset')}</div></form></details>${btn('Add connection',{action:'sol-connection',glyph:'plus',kind:'primary'})}</div>
     <section class="relationship-map" aria-label="Client introduction map">
       <div class="map-zoom" role="group" aria-label="Map zoom">${btn('',{action:'map-zoom',data:'data-step="-1" aria-label="Zoom out" title="Zoom out"',glyph:'minus'})}
         <button type="button" class="button map-zoom-level" data-action="map-zoom" data-step="0" title="Reset zoom">${Math.round(mapZoom()*100)}%</button>${btn('',{action:'map-zoom',data:'data-step="1" aria-label="Zoom in" title="Zoom in"',glyph:'plus'})}</div>
-      <div class="map-viewport"><div class="map-canvas" data-zoom="${mapZoom()}"><div class="map-root">${icon('network')}<strong>${h(data.client.name)}</strong><span>${data.connections.length} connections</span></div>
+      <div class="map-viewport"><div class="map-canvas" data-zoom="${mapZoom()}"><div class="map-root">${icon('network')}<strong>${h(data.client.name)}</strong><span>${data.connections.length} ${data.connections.length===1?'connection':'connections'}</span></div>
       <div class="map-branches">${Object.entries(groups).map(([key,label])=>{
-        const children=visible.filter((node)=>node.category===key), tip='map-tip-'+key;
+        const children=visible.filter((node)=>node.category===key), tip='map-tip-'+key, branch=id+':'+key, open=openedBranches.has(branch), extra=children.length-mapLimit;
         return `<section class="map-branch"><header><h2>${h(label)}</h2>
           <span class="map-info"><button type="button" class="map-info-button" aria-label="About ${h(label)}" aria-describedby="${tip}">${icon('info')}</button><span class="map-tooltip" role="tooltip" id="${tip}">${h(groupInfo[key])}</span></span>
           <span class="map-count">${children.length}</span></header>
-          ${children.map((node)=>{const name=node.company || node.person;
-            return `<div class="map-item"><button type="button" class="map-node" data-action="sol-connection" data-key="${h(node.key)}" data-menu="connection" data-name="${h(name)}"${canDelete?' data-can-delete="1"':''}
+          ${children.map((node,i)=>{const name=node.company || node.person;
+            return `<div class="map-item"${i>=mapLimit&&!open?' hidden':''}><button type="button" class="map-node" data-action="sol-connection" data-key="${h(node.key)}" data-menu="connection" data-name="${h(name)}"${canDelete?' data-can-delete="1"':''}
             title="Open ${h(name)}. Right-click for more options."><span class="node-title">${h(name)}${icon('chevron')}</span>
           ${node.company && (node.contact_name||node.person)?`<span>${h(node.contact_name||node.person)}${node.title?' · '+h(node.title):''}</span>`:''}<span class="node-state"><i class="health-dot health-${h(node.health)}"></i>${h(healthStates[node.health])} · ${h(relationshipStages[node.stage])}</span>
           ${node.unanswered?'<small>Awaiting reply</small>':''}${node.next_action?`<small>${h(node.next_action)}</small>`:''}</button>
-          <button type="button" class="map-more" data-action="map-item-menu" aria-label="More actions for ${h(name)}">${icon('more')}</button></div>`;}).join('') || '<p class="map-empty">No matching connections</p>'}</section>`;
+          <button type="button" class="map-more" data-action="map-item-menu" aria-label="More actions for ${h(name)}">${icon('more')}</button></div>`;}).join('') || '<p class="map-empty">No matching connections</p>'}${extra>0?`<div class="map-item map-toggle"><button type="button" class="button" data-action="map-branch-more" data-branch="${h(branch)}" aria-expanded="${open}">${moreLabel(open,extra)}</button></div>`:''}</section>`;
       }).join('')}</div></div></div></section>`;
 }
 
 function peopleView(data) {
-  return `<div class="section-toolbar"><h2>Client group</h2>${action('Add contact','sol-person','','plus')}</div>
+  const add=btn('Add contact',{action:'sol-person',glyph:'plus',kind:'primary'});
+  if(!data.people.length) return `${tabTitle('Contacts')}<section class="panel tab-empty">${emptyState('No contacts yet','Add a contact, or send the intake form and the client fills in their team.')}${add}</section>`;
+  return `${tabTitle('Contacts')}<div class="tab-bar">${add}</div>
     <div class="people-grid">${[...departments,'Unassigned'].map((dep)=>{
       const people=data.people.filter((p)=>(p.department || 'Unassigned')===dep);
       if(!people.length) return '';
-      return panel(dep,people.map((p)=>`<article class="person-row"><span class="avatar">${h(initials(p.first_name+' '+p.last_name))}</span>
-        <div><strong>${h([p.first_name,p.last_name].filter(Boolean).join(' ') || p.email)}</strong><small>${h(p.title)}</small>
+      return panel(dep,people.map((p)=>`<article class="person-row"><span class="avatar" aria-hidden="true">${h(initials(p.first_name+' '+p.last_name) || '–')}</span>
+        <div><strong>${h([p.first_name,p.last_name].filter(Boolean).join(' ') || p.email)}</strong>${p.title?`<small>${h(p.title)}</small>`:''}
         ${p.email?`<a href="mailto:${h(p.email)}">${h(p.email)}</a>`:''}${p.phone?`<small>${h(p.phone)}</small>`:''}${p.notes?`<p class="multiline">${h(p.notes)}</p>`:''}</div>
-        ${action('Edit','sol-person',`data-key="${h(p.key)}"`,'edit')}</article>`).join(''));
-    }).join('') || emptyState('No client contacts yet.','Add a contact or collect the client’s intake.')}</div>`;
+        ${action('Edit','sol-person',`data-key="${h(p.key)}" aria-label="Edit ${h([p.first_name,p.last_name].filter(Boolean).join(' ') || p.email)}"`)}</article>`).join(''));
+    }).join('')}</div>`;
 }
 
-function notesView(feed,client,zone,detail,owners) {
-  return `<div class="section-toolbar"><h2>Notes &amp; activity</h2>${action('Add note','sol-note','','draft')}</div>${detail?`<details class="panel feed-composer"><summary>Record activity</summary>${workView(detail,owners,zone,true)}</details>`:''}
+function notesView(feed,client,zone,engagement) {
+  return `${tabTitle('Notes & activity')}<div class="tab-bar">${engagement?action('Record activity','ws-log',`data-id="${h(engagement)}"`):''}${btn('Add note',{action:'sol-note',glyph:'plus',kind:'primary'})}</div>
     ${clientFeed(feed,client,zone)}
     ${feed.next?link(clientUrl(client,'notes')+'&before='+encodeURIComponent(feed.next),'Older activity','down'):''}`;
 }
-// The Notes & activity timeline, shared by the client page and the Pipelines activity side panel.
+const capital=text=>text?text[0].toUpperCase()+text.slice(1):'';
+// What one timeline entry says: its title, and the short parts of the grey line under it.
+function feedWords(item) {
+  if(item.kind==='submission') return ['Intake submitted'+(item.version>1?' · Version '+item.version:''),[]];
+  if(item.kind==='introduction') {
+    // The server sends "Company · kind · recipient · next step", with the kind as a short code such as "reply".
+    const parts=String(item.detail||'').split(' · '), at=parts.findIndex((p,i)=>i && Object.hasOwn(introKinds,p));
+    if(at>0) return [introKinds[parts[at]]+' · '+parts.slice(0,at).join(' · '),parts.slice(at+1)];
+  }
+  const detail=item.kind==='work'||item.detail===item.title?'':item.detail;
+  return [capital(item.title),[item.kind==='activity'?capital(detail):detail]];
+}
+// The Notes & activity timeline, shared by the client page and the Pipelines activity side panel. Grouped by day.
 export function clientFeed(feed,client,zone) {
-  return `<div class="client-feed">${feed.items.map(item=>{
-      const title=item.kind==='submission'?'Intake submitted · Version '+item.version:item.title;
-      const glyph={submission:'intake',note:'draft',work:'flag',activity:'history',milestone:'check',intake:'intake',introduction:'network'}[item.kind];
-      return `<article class="feed-entry"><span class="feed-icon">${icon(glyph)}</span><div><small>${h(item.author)} · <time datetime="${h(item.at)}">${h(formatDate(item.at,zone))}</time></small>
-        <h3>${h(title)}</h3>${item.body?`<p class="multiline">${h(item.body)}</p>`:''}${item.detail&&item.kind!=='work'?`<small>${h(item.detail)}</small>`:''}
-        ${item.kind==='submission'?link('/clients/'+client+'/submissions/'+item.id,item.version>1?'View submission and changes':'View submission','history'):''}
-        ${item.kind==='work'?`<div class="feed-work">${item.detail?`<span class="feed-status status-${h(item.detail)}">Status: ${h(workStatuses[item.detail]||item.detail)}</span>`:''}${action('Update outcome','ws-item',`data-id="${h(item.id)}" data-engagement="${h(item.engagement_id)}"`)}</div>`:''}</div></article>`;
-    }).join('')||emptyState('No notes or activity yet.')}</div>`;
+  const days=new Map(), today=formatDate(new Date(),zone,{year:'numeric'});
+  for(const item of feed.items) { const day=formatDate(item.at,zone,{year:'numeric'}); days.set(day,[...(days.get(day)||[]),item]); }
+  return `<div class="client-feed">${[...days].map(([day,items])=>`<section class="feed-day"><h3>${day===today?'Today':h(day.endsWith(today.slice(-4))?formatDate(items[0].at,zone,{weekday:'short'}):day)}</h3>${items.map(item=>{
+      const glyph={submission:'intake',note:'draft',work:'flag',activity:'mail',milestone:'check',intake:'intake',introduction:'network'}[item.kind], [title,parts]=feedWords(item);
+      const status=item.kind==='work'&&item.detail?`<span class="fact-pill ${{done:'green',waiting:'amber'}[item.detail]||''}">${h(workStatuses[item.detail]||item.detail)}</span>`:'';
+      return `<article class="feed-entry">${icon(glyph)}<div><h4>${h(title)}</h4>${item.body?`<p class="multiline">${h(item.body)}</p>`:''}
+        <small>${[...parts,item.author].filter(Boolean).map(h).join(' · ')}<time class="visually-hidden" datetime="${h(item.at)}"> ${h(formatDate(item.at,zone))}</time></small>
+        ${item.kind==='submission'?link('/clients/'+client+'/submissions/'+item.id,item.version>1?'View submission and changes':'View submission'):''}</div>${status}
+        ${item.kind==='work'?moreMenu('More options for '+item.title,`<button type="button" data-action="ws-item" data-id="${h(item.id)}" data-engagement="${h(item.engagement_id)}">${icon('edit')}Update outcome</button>`):''}</article>`;
+    }).join('')}</section>`).join('')||emptyState('No notes or activity yet.')}</div>`;
 }
 
 function profilePage(p,user) {
@@ -115,7 +147,7 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
   }
   async function client(info,ctx,query,zone) {
     const c=info.client;
-    const tabs={intake:'Client intake',map:'Introduction map',people:'Client group',notes:'Notes & activity',reports:'Weekly updates',emails:'Emails',account:'SCA'};
+    const tabs={intake:'Client intake',map:'Introduction map',people:'Contacts',notes:'Notes & activity',reports:'Weekly updates',emails:'Emails',account:'Agreement & billing'};
     const requested=query.get('tab'),tab=['activity','history'].includes(requested)?'notes':Object.hasOwn(tabs,requested)?requested:'intake';
     const selected=info.engagements.find(e=>e.id===query.get('engagement'))?.id || info.engagement_id;
     const range=new URLSearchParams();
@@ -132,27 +164,31 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
     const logo=files.find(file=>file.purpose==='logo' && file.mime?.startsWith('image/'));
     const complete=Boolean(detail?.latest || info.submissions?.items?.length);
     const recipient=detail?.latest?.answers?.contact_email || detail?.deal.details.contact_email || '';
+    const latest=detail?.latest;
     const intakeActions=`<section class="${complete?'intake-share':'intake-share awaiting-intake'}">
-      <div><h2>${complete?'Request an updated intake':'Awaiting client intake'}</h2>${complete?'':'<p>Send the form to collect this client’s goals, team contacts and files.</p>'}</div>
-      <div class="actions">${btn('Send client intake form',{action:'sol-intake-send',kind:'primary',glyph:'mail',data:`data-id="${h(c.id)}" data-company="${h(c.name)}" data-ready="${info.intake_email_ready?1:0}" data-recipient="${h(recipient)}"`})}
-      ${action('Copy link','form-link',`data-id="${h(c.id)}"`,'link')}</div>${lastSentLine(info.last_intake,zone)}</section>`;
+      <div><h3>${complete?'Intake received'+(latest?.submitted_at?' '+h(formatDate(latest.submitted_at,zone)):''):'Awaiting client intake'}</h3>
+      ${complete?(latest?link(clientUrl(c.id)+'/submissions/'+latest.id,'View submission '+latest.version):''):'<p>Send the form to collect this client’s goals, team contacts and files.</p>'}${complete&&!info.last_intake?'':lastSentLine(info.last_intake,zone)}</div>
+      <div class="actions">${action('Copy link','form-link',`data-id="${h(c.id)}"`,'link')}
+      ${btn('Send client intake form',{action:'sol-intake-send',kind:'primary',glyph:'mail',data:`data-id="${h(c.id)}" data-company="${h(c.name)}" data-ready="${info.intake_email_ready?1:0}" data-recipient="${h(recipient)}"`})}</div></section>`;
     const stageName=key=>pipeline?.stages.find(s=>s.id===key)?.name || stages[key] || key;
     const engagements=info.engagements.length>1?`<nav class="engagement-list" aria-label="Client engagements">${info.engagements.map(e=>
       `<a href="${clientUrl(c.id,'account')}&amp;engagement=${h(e.id)}" ${selected===e.id?'aria-current="page"':''}><strong>${h(e.title)}</strong><small>${stageDot(e.stage)}${h(stageName(e.stage))} · ${h(formatDate(e.created_at,zone))}</small></a>`).join('')}</nav>`:'';
     const views={
-      map:()=>mapView(data,query,getUser()?.role==='admin'||data.client.owner_id===getUser()?.id),people:()=>peopleView(data),notes:()=>notesView(feed,c.id,zone,detail,owners),
-      intake:()=>`${complete?'':intakeActions}${detail?profileView({...detail,files},getUser()):''}${complete?intakeActions:''}`,
+      map:()=>mapView(data,query,getUser()?.role==='admin'||data.client.owner_id===getUser()?.id),people:()=>peopleView(data),notes:()=>notesView(feed,c.id,zone,selected),
+      intake:()=>`${tabTitle('Client intake')}${intakeActions}${detail?profileView({...detail,files},getUser()):''}`,
       reports:()=>reportsView(weekly,c.id,zone),
       emails:()=>emailsView(emails,zone,getUser()?.role==='admin'),
-      account:()=>`${engagements}${detail?`<div class="actions">${action('Edit SCA and billing','ws-edit','','edit')}
-        ${detail.deal.stage==='unassigned'?action('Record existing agreement','ws-history'):!lines.solutions.delivery.includes(detail.deal.stage)?link('/work/solutions/'+detail.deal.id,'Open in pipeline','board'):
-          !detail.deal.signed_at?action('Record existing agreement','ws-history'):''}</div>${overview(detail,owners,getUser(),zone)}`:''}
-        ${getUser().role==='admin'?panel('Client access',clientForm(ctx,info)):''}`,
+      account:()=>`${tabTitle('Agreement & billing')}${detail?`<div class="tab-bar">${detail.deal.stage==='unassigned'?action('Record existing agreement','ws-history'):
+        !lines.solutions.delivery.includes(detail.deal.stage)?`<a class="button" href="/work/solutions/${h(detail.deal.id)}">Open in pipeline</a>`:!detail.deal.signed_at?action('Record existing agreement','ws-history'):''}
+        ${btn('Edit',{action:'ws-edit',kind:'primary',glyph:'edit',data:'aria-label="Edit agreement and billing"'})}</div>`:''}${engagements}${detail?overview(detail,owners,getUser(),zone):''}
+        ${getUser().role==='admin'?`<section class="panel stack client-access"><h2>Client access</h2>${clientForm(ctx,info)}</section>`:''}`,
     };
     return `<section data-engagement-context="${h(selected||'')}">${backLink()}
-      ${hero(c.name,'Solutions client · '+c.owner_name,{extra:'client-head',eyebrow:'Client profile',
-        identity:logo?`<img class="client-logo" src="/api/files/${h(logo.id)}?preview=1" alt="${h(c.name)} logo">`: '',
-        actions:btn('New engagement',{action:'ws-new',glyph:'plus',kind:'primary',data:`data-client="${h(c.id)}"`})})}
+      ${pageHead(c.name,'Solutions client · '+(c.owner_id===getUser()?.id?'You':c.owner_name),
+        btn('New engagement',{action:'ws-new',glyph:'plus',data:`data-client="${h(c.id)}"`})+
+        // The same Edit and Delete menu as the client's card, for the same people: the owner and admins.
+        (getUser()?.role==='admin'||c.owner_id===getUser()?.id?`<button type="button" class="icon-button" data-action="client-menu" data-menu="client" data-id="${h(c.id)}" data-name="${h(c.name)}" data-owner="${h(c.owner_id)}" aria-label="More options for ${h(c.name)}" title="Edit or delete">${icon('more')}</button>`:''),
+        {extra:'client-head',identity:logo?`<img class="client-logo" src="/api/files/${h(logo.id)}?preview=1" alt="${h(c.name)} logo">`:`<span class="client-logo is-initials" aria-hidden="true">${h(initials(c.name))}</span>`})}
       <nav class="client-tabs" aria-label="Client sections">${Object.entries(tabs).map(([id,label])=>`<a href="${clientUrl(c.id,id)}"${id===tab?' aria-current="page"':''}>${label}</a>`).join('')}</nav>${views[tab]()}</section>`;
   }
 

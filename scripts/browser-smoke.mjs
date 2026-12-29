@@ -185,7 +185,7 @@ await page.reload();
   await button(page,'New engagement').click();await dialog.getByLabel('Engagement name').fill('Pilot renewal');
   await button(dialog,'Create engagement').click();await heading(page,'Browser Pilot');
   await page.getByRole('link',{name:'Client profile'}).click();assert.equal(new URL(page.url()).pathname,originalClient);
-  await page.getByRole('link',{name:'SCA',exact:true}).click();await page.getByRole('navigation',{name:'Client engagements'}).getByText('Pilot renewal').waitFor();
+  await page.getByRole('link',{name:'Agreement & billing',exact:true}).click();await page.getByRole('navigation',{name:'Client engagements'}).getByText('Pilot renewal').waitFor();
   await page.goto(new URL(path,config.origin).href);
   for (const [stage, label] of [
     ['first_engagement', 'Engagement'],
@@ -328,15 +328,15 @@ await page.locator('.map-filter summary').click();
   await page.locator('.map-zoom-level').click();
   await node('North Bay').click({button:'right'}); await page.getByRole('menuitem',{name:'Delete from map'}).click();
   await button(dialog,'Delete from map').click(); await node('North Bay').waitFor({state:'detached'});
-  await capture(page,'client-map'); await page.getByRole('link',{name:'Client group',exact:true}).click();
-  const person=page.locator('.person-row').filter({hasText:'Devon Ray'}); await person.getByText('212-555-0100').waitFor(); await button(person,'Edit').click();
+  await capture(page,'client-map'); await page.getByRole('link',{name:'Contacts',exact:true}).click();
+  const person=page.locator('.person-row').filter({hasText:'Devon Ray'}); await person.getByText('212-555-0100').waitFor(); await button(person,'Edit Devon Ray').click();
   await dialog.getByLabel('Title',{exact:true}).fill('VP, Partnerships'); await button(dialog,'Save contact').click(); await person.getByText('VP, Partnerships').waitFor();
   await page.getByRole('link',{name:'Notes & activity',exact:true}).click(); await page.getByRole('link',{name:'View submission',exact:true}).click();
   await page.getByRole('link',{name:'Back to notes and activity'}).click(); await page.locator('.feed-entry').filter({hasText:'Harbor Kitchens wants an introduction'}).waitFor();
   await page.getByRole('link',{name:'Client intake',exact:true}).click(); await page.getByText('Multi-location restaurant operators.',{exact:true}).waitFor();
   await page.getByRole('link',{name:'existing-presentation.pptx'}).first().waitFor();
   await page.getByRole('link', { name: 'Notes & activity', exact: true }).click();
-  await page.locator('summary').filter({hasText:'Record activity'}).click();
+  await button(page, 'Record activity').click();
   const log = page.locator('form[data-form="ws-work"]');
   await log.getByLabel('Activity', { exact: true }).selectOption('newsletter');
   await log.getByLabel('Status', { exact: true }).selectOption('done');
@@ -429,7 +429,7 @@ const [exported]=await Promise.all([page.waitForEvent('download'),page.getByRole
   await dialog.getByLabel('Search clients').fill('Dock House');await dialog.getByRole('button',{name:/Dock House/}).click();
   assert.equal(await dialog.getByLabel('Contact name').inputValue(),'Aria');
   await dialog.getByLabel('Engagement name').fill('Second location');await button(dialog,'Create engagement').click();await heading(page,'Dock House');
-  await page.getByRole('link',{name:'Client profile'}).click();await page.getByRole('link',{name:'SCA',exact:true}).click();
+  await page.getByRole('link',{name:'Client profile'}).click();await page.getByRole('link',{name:'Agreement & billing',exact:true}).click();
   await page.getByRole('navigation',{name:'Client engagements'}).getByText('Second location').waitFor();
   const switchTo=async(label)=>{
     const sw=page.locator('.workspace-switch:visible'); await sw.locator('summary').click();

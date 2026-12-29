@@ -69,7 +69,8 @@ export function icon(name) {
 export const badge = (label, tone = 'neutral', glyph) => `<span class="badge ${h(tone)}">${glyph ? icon(glyph) : ''}${h(label)}</span>`;
 export const stageBadge = key => badge(stages[key]?.label ?? key, stages[key]?.tone, stages[key]?.glyph);
 export const pathId = value => encodeURIComponent(String(value));
-export const initials = name => String(name ?? '').trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+// "Orchard & Vine" gives OV: words without a letter or number don't count.
+export const initials = name => String(name ?? '').trim().split(/\s+/).filter((word, i, all) => /[\p{L}\p{N}]/u.test(word) || all.length === 1).slice(0, 2).map(part => part[0]).join('').toUpperCase();
 export const formatDate = (value, zone, options = {}) => value ? new Intl.DateTimeFormat(undefined,
   { timeZone: zone, month: 'short', day: 'numeric', ...options }).format(new Date(value)) : '—';
 export const timeLabel = (value, zone) => formatDate(value, zone, { hour: 'numeric', minute: '2-digit' });
@@ -112,6 +113,8 @@ export const btn = (label, { kind = '', action, data = '', glyph, endGlyph, type
   `<button type="${type}" class="button ${h(kind)}"${action ? ` data-action="${h(action)}"` : ''}${data ? ` ${data}` : ''}>${glyph ? icon(glyph) : ''}${h(label)}${endGlyph ? `<span class="button-end">${icon(endGlyph)}</span>` : ''}</button>`;
 export const link = (href, label, glyph, extra = '') => `<a href="${h(href)}" class="text-link ${h(extra)}">${glyph ? icon(glyph) : ''}${h(label)}</a>`;
 export const emptyState = (title, detail = '') => `<div class="empty"><strong>${h(title)}</strong>${detail ? `<p>${h(detail)}</p>` : ''}</div>`;
+// A ••• button that opens a short menu. `items` are buttons or links. outside-close.mjs closes it.
+export const moreMenu = (label, items) => `<details class="project-menu"><summary aria-label="${h(label)}" title="More options"><span aria-hidden="true">•••</span></summary><div>${items}</div></details>`;
 export const orbitArt = () => `<div class="orbitart" aria-hidden="true"><i class="crossh"></i><i class="crossv"></i>
   <i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i><i class="axis a1"></i><i class="axis a2"></i><i class="axis a3"></i>
   <img src="/assets/brand/monogram.png" width="111" height="112" alt=""></div>`;
@@ -132,7 +135,8 @@ export function heading(title, detail = '', action = '', { art, date } = {}) {
   return `<div class="heading"><div><h1>${h(title)}</h1>${detail ? `<p>${h(detail)}</p>` : ''}</div>${action}</div>`;
 }
 // The calm page header and stat cards (styles in calm.css). Pages move from hero() to these one at a time.
-export const pageHead = (title, detail, actions = '') => `<header class="page-head"><div><h1>${h(title)}</h1><p>${h(detail)}</p></div>
+// `identity` is a logo or initials tile that sits left of the title.
+export const pageHead = (title, detail, actions = '', { identity = '', extra = '' } = {}) => `<header class="page-head ${h(extra)}">${identity}<div class="page-title"><h1>${h(title)}</h1><p>${h(detail)}</p></div>
     ${actions ? `<div class="page-actions">${actions}</div>` : ''}</header>`;
 // Each item: { label, value, help, note, zero, lost }. `zero` greys the number; `lost` makes it red.
 export const statCards = (items, label) => `<dl class="stat-cards" aria-label="${h(label)}">${items.map(i =>

@@ -1,3 +1,4 @@
+import { weekRange } from './week-range.mjs';
 import { healthStates, introKinds, milestoneStates, relationshipStages } from './solution-model.mjs';
 
 // Weekly update items arrive as one line of " · "-separated parts, e.g.
@@ -16,6 +17,10 @@ const isoDay = /^\d{4}-\d{2}-\d{2}$/;
 // "2026-12-20" -> "Dec 20". Day strings carry no time, so read them at noon UTC to avoid shifting a day.
 export const shortDay = (day) => isoDay.test(day)
   ? new Date(day + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : day;
+
+// "Dec 28 – Jan 3". Weeks that don't touch the current year keep theirs.
+export const shortRange = (start, end, year = String(new Date().getFullYear())) =>
+  [start, end].some((d) => String(d).startsWith(year)) ? shortDay(start) + ' – ' + shortDay(end) : weekRange(start, end);
 
 export function itemParts(text) {
   let parts = String(text).split(' · ');

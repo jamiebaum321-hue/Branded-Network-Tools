@@ -33,8 +33,8 @@ export function emailsView(data, zone, admin) {
       <small>${h(m.recipient || (m.status === 'cancelled' ? 'No recipient' : 'Waiting for accounting address'))} · <time datetime="${h(m.sent_at)}">${h(when(m.sent_at, zone))}</time></small>
       ${statusChip(m.status)}${cancelButton(m, admin)}</article>`).join('');
   const problems = data.items.some((m) => ['failed', 'check_delivery'].includes(m.status));
-  return `<div class="section-toolbar"><h2>Emails</h2></div>
-    <section class="panel">${rows ? `<div class="mail-list">${rows}</div>` : emptyState('No emails sent for this client yet.', 'Intake forms, weekly updates and accounting handoffs will show here.')}</section>
-    ${problems && admin ? `<p class="muted">An email needs attention. <a class="text-link" href="/admin?tab=email">Review it in Email delivery</a>.</p>` : ''}
-    <p class="muted mail-note">Accepted means our email service took the message. It doesn’t confirm the email reached the inbox.</p>`;
+  const about = `<span class="map-info"><button type="button" class="map-info-button" aria-label="What Accepted means" aria-describedby="mail-tip">${icon('info')}</button><span class="map-tooltip" role="tooltip" id="mail-tip">Accepted means our email service took the message. It doesn’t confirm the email reached the inbox.</span></span>`;
+  return `<h2 class="visually-hidden">Emails</h2>
+    <section class="panel client-emails">${rows ? `<h3>${data.items.length === 1 ? '1 email' : (data.items.length === 200 ? 'Latest 200' : data.items.length) + ' emails'}${about}</h3>` : ''}${rows ? `<div class="mail-list">${rows}</div>` : emptyState('No emails sent for this client yet.', 'Intake forms, weekly updates and accounting handoffs will show here.')}</section>
+    ${problems && admin ? `<p class="muted">An email needs attention. <a class="text-link" href="/admin?tab=email">Review it in Email delivery</a>.</p>` : ''}`;
 }

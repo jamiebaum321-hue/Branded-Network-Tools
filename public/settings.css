@@ -63,7 +63,6 @@ details.mail-more[open] > summary { margin-bottom: 6px; }
 .last-sent.quiet { color: #8a96a3; }
 .section-toolbar + .last-sent, .weekly-update .last-sent { justify-content: flex-end; }
 .client-mail { grid-template-columns: minmax(0, 1fr) auto; }
-.client-mail > .mail-kind { grid-column: 1; color: #25639d; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
 .client-mail > .mail-status { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
 .mail-note { margin-top: 10px; font-size: 12.5px; }
 .client-mail > :is(strong, small) { white-space: normal; }

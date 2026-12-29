@@ -3,12 +3,7 @@
 .map-button .icon { width: 16px; height: 16px; margin: 0; }
 .map-button:is(:hover, :focus-visible) { background: var(--blue-bg, #eef4fa); border-color: #8babc6; }
 
-/* Client Portal: sits left of the ••• button in the card's bottom-right corner. */
-.client-wrap .map-button { position: absolute; right: 50px; bottom: 11px; }
-.client-wrap .client-facts { padding-right: 150px; }
-
 @media (max-width: 760px) {
   .map-button span { display: none; }
   .map-button { width: 32px; padding: 0; justify-content: center; }
-  .client-wrap .client-facts { padding-right: 84px; }
 }
