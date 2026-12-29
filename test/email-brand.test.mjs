@@ -12,33 +12,26 @@ test('a weekly update says its title and dates once, and leaves out empty sectio
   for(const once of ['Weekly update','Juniper &amp; Co','Dec 14 – Dec 20, 2026']) assert.equal(shown.split(once).length,2,once);
   assert(shown.includes('Introductions<br>• A · B'));
   // The plain-text version has no header of its own, so it keeps both lines.
-  assert.equal(text,'BRANDED NETWORK\n\n'+body);
+  assert.equal(text,body);
 });
 
 test('every workspace email uses the brand, preserves plain text and escapes client content', () => {
   const origin='https://branded.example';
   const cases=[
-    ['team_invite','Team access','Accept invitation'],['password_reset','Account security','Reset password'],
-    ['client_intake','Client onboarding','Open client intake'],['agreement_signed','Signed agreement'],
-    ['billing_completed','Billing update'],['weekly_report','Weekly update'],['guest_ack','Hospitality Hangout'],
-    ['outreach_draft','Introductions'],['new_notification','Workspace update'],
+    ['team_invite','Accept invitation'],['password_reset','Reset password'],['client_intake','Open client intake'],['agreement_signed'],
+    ['billing_completed'],['weekly_report'],['guest_ack'],['outreach_draft'],['error_alert','Open the logs'],['new_notification'],
   ];
-  for (const [kind,section,action] of cases) {
+  for (const [kind,action] of cases) {
     const body='Client & partner <notes>\nLine two\n\nView https://branded.example/reports?a=1&b=2';
     const actionUrl=action?origin+'/action?key=one&v=2':'';
     const {html,text}=brandedEmail({kind,subject:'Update for <Company>',body},origin,actionUrl);
     assert(html.includes('src="'+origin+'/assets/brand/wordmark.png"') && html.includes('alt="BRANDED"'),kind);
-    assert(html.includes(section) && html.includes('bgcolor="#10253d"'),kind);
+    assert(html.includes('bgcolor="#10253d"'),kind);
     assert(html.includes('Update for &lt;Company&gt;') && html.includes('Client &amp; partner &lt;notes&gt;<br>Line two'),kind);
     assert(html.includes('href="https://branded.example/reports?a=1&amp;b=2"'),kind);
-    assert.equal(text,'BRANDED NETWORK\n\n'+body+(action?'\n\n'+actionUrl:''));
+    assert.equal(text,body+(action?'\n\n'+actionUrl:''));
+    // No small spaced capital labels above the heading or in the footer.
+    assert(!/BRANDED NETWORK|Courier New|letter-spacing:1/.test(html+text),kind);
     if(action) assert(html.includes('>'+action+'</a>') && html.includes('href="https://branded.example/action?key=one&amp;v=2"'),kind);
   }
-});
-
-test('an error alert has no small capital labels in the header, footer or plain text', () => {
-  const {html,text}=brandedEmail({kind:'error_alert',subject:'Something broke in sign-in',body:'What broke: sign-in'},'https://branded.example','https://branded.example/logs');
-  assert(!/App alert|Workspace update|BRANDED NETWORK|Courier New/i.test(html));
-  assert(html.includes('Something broke in sign-in') && html.includes('alt="BRANDED"') && html.includes('>Open the logs</a>'));
-  assert.equal(text,'What broke: sign-in\n\nhttps://branded.example/logs');
 });
