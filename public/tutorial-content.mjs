@@ -112,8 +112,8 @@ export const guides = {
     [['[data-action="apply-import"]', '[data-form="preview-import"]'], 'Apply the reviewed import', 'Correct any errors and preview again. Choose Apply import when the counts look right.'],
   ]),
   'settings-mcp': guide('MCP access', [
-    ['.connector-url', 'Copy the connector URL', 'Add this address as a custom connector in Claude.'],
-    ['.connector-steps', 'Sign in once', 'Choose OAuth and automatic registration, then sign in with your Branded account. The connection renews automatically.'],
+    ['.connector-url', 'Copy the connector URL', 'Add this address as a custom connector in Claude or ChatGPT.'],
+    ['.connector-list', 'Sign in once', 'Open Claude or ChatGPT for the setup steps, then sign in with your Branded account. The connection renews automatically.'],
     ['.claude-connect h3', 'Manage access', 'Disconnect a personal or team connection here. For a job limited to selected clients, create a separate credential below.'],
   ]),
   profile: guide('My profile', [

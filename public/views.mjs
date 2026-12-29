@@ -20,6 +20,14 @@ const fieldset = (content) => `<div class="form-grid">${content}</div>`;
 const identity = row => `<div class="row-main"><strong>${h(row.person || row.company)}</strong>${row.person ? `<small>${h(row.company)}</small>` : ''}</div>`;
 const navArrow = () => `<span class="row-chevron">${icon('chevron')}</span>`;
 const sectionLabel = (title, glyph, tone = 'blue') => `<div class="section-label"><span class="section-icon ${h(tone)}">${icon(glyph)}</span><h2>${h(title)}</h2></div>`;
+// Official, unmodified brand files. Each lockup includes the app's name, so it stands in for the text label.
+const appLockups = { Claude: ['claude-name', 101, 22], 'Claude Code': ['claude-code-name', 160, 22], ChatGPT: ['chatgpt', 144, 44] };
+const appLockup = name => { const [file, width, height] = appLockups[name];
+  return `<span class="app-name"><img class="lockup-${file}" src="/assets/apps/${file}.svg" alt="${h(name)}" width="${width}" height="${height}"></span>`; };
+const claudeLabel = title => `<div class="section-label"><img class="app-logo" src="/assets/apps/claude.svg" alt="" width="34" height="34"><h2>${h(title)}</h2></div>`;
+// Only OAuth labels are set by the server. A personal key's name is typed by the user, so it never picks a logo.
+const connectionApp = row => row.method === 'oauth' && Object.hasOwn(appLockups, row.label) ? appLockup(row.label)
+  : `<span class="app-name"><span class="section-icon blue">${icon(row.method === 'key' ? 'lock' : 'network')}</span><strong>${h(row.label)}</strong></span>`;
 const disclosure = (title, glyph) => `<summary class="disclosure">${icon(glyph)}<span>${h(title)}</span><span class="disclosure-arrow">${icon('down')}</span></summary>`;
 const toolbar = (tab, controls) => `<div class="workspace-toolbar">${pipelineTabs(tab)}${controls}</div>`;
 const pageMore = (name, next) => next === null || next === undefined ? '' : `<div class="pagination">${btn('Load more', { action: name, endGlyph: 'down', data: `data-next="${h(next)}"` })}</div>`;
@@ -464,36 +472,42 @@ export function consentPage(info, user) {
     </div></div><div class="auth-art" aria-hidden="true">${orbitArt()}</div></div>`;
 }
 
+const connectOption = (name, hint, body) => `<details class="connector-app"><summary class="disclosure">${name}<span class="setup-hint">${hint}</span><span class="disclosure-arrow">${icon('down')}</span></summary>${body}</details>`;
+
 export function claudePanel(data, zone, team = false) {
   return `<section class="panel stack claude-connect">
-    <div class="section-head">${sectionLabel('Connect Claude','network')}
-      <a class="button" href="https://claude.ai/customize/connectors" target="_blank" rel="noopener noreferrer">Open Claude ${icon('arrow')}</a></div>
+    <div class="section-head">${sectionLabel('Connect an AI app','network')}</div>
     <div class="connector-url"><code>${h(data.endpoint)}</code>${btn('Copy connector URL',{action:'copy-connector',kind:'primary',glyph:'copy'})}</div>
-    <ol class="connector-steps">
-      <li>In Claude, choose <strong>+ Add → Add custom connector</strong>. Paste this URL and continue.</li>
-      <li>Name it <strong>Branded Tools</strong>. Choose <strong>OAuth</strong> and <strong>Automatic registration (DCR)</strong>.</li>
-      <li>Choose <strong>Add</strong>, then connect. Sign in to Branded Tools and select <strong>Allow access</strong>.</li>
-    </ol>
-    <p class="muted"><strong>ChatGPT</strong> can use the same URL: add it as a custom connector with OAuth (ChatGPT developer mode), then select <strong>Allow access</strong>. It gets the same permissions as Claude.</p>
-    <p class="muted">Claude and ChatGPT use your permissions and stay connected until revoked. Password resets and account deactivation disconnect it.</p>
-    <div><h3>${team ? 'Team connections' : 'My connections'}</h3>
-      ${data.connections.length ? data.connections.map(row => `<div class="admin-row">
-        <div><strong>${h(row.label)}</strong>${team ? ' · ' + h(row.name) : ''} · ${row.method === 'key' ? 'Personal key' : 'OAuth'}</div>
-        <span class="muted">${row.scope.includes('pipeline:write') ? 'Read and write' : 'Read only'} · ${row.expires_at ? 'Expires ' + h(timeLabel(row.expires_at,zone)) : 'Until revoked'} · ${row.last_used_at ? 'Last used ' + h(timeLabel(row.last_used_at,zone)) : 'Awaiting first use'}</span>
-        <div>${btn('Disconnect',{kind:'danger',action:'disconnect-claude',data:'data-id="'+h(row.id)+'"'})}</div>
-      </div>`).join('') : '<p class="muted">No active connections yet.</p>'}
+    <div class="connector-list">
+      ${connectOption(appLockup('Claude'),'Setup steps',`<ol class="connector-steps">
+        <li>In Claude, choose <strong>+ Add → Add custom connector</strong>. Paste this URL and continue.</li>
+        <li>Name it <strong>Branded Tools</strong>. Choose <strong>OAuth</strong> and <strong>Automatic registration (DCR)</strong>.</li>
+        <li>Choose <strong>Add</strong>, then connect. Sign in to Branded Tools and select <strong>Allow access</strong>.</li>
+      </ol><a class="button" href="https://claude.ai/customize/connectors" target="_blank" rel="noopener noreferrer">Open Claude ${icon('arrow')}</a>`)}
+      ${connectOption(appLockup('ChatGPT'),'Setup steps',`<ol class="connector-steps">
+        <li>In ChatGPT developer mode, add a custom connector with this URL.</li>
+        <li>Choose <strong>OAuth</strong>.</li>
+        <li>Sign in to Branded Tools and select <strong>Allow access</strong>. It gets the same permissions as Claude.</li>
+      </ol>`)}
+      ${connectOption(`<span class="app-name"><span class="section-icon blue">${icon('lock')}</span><strong>Personal API key</strong></span>`,'Create a key',`
+        <p class="muted">For a connector using API key and Authorization Bearer. Anyone with the key can read and change your workspace with your permissions until you revoke it. Keep it private.</p>
+        ${subjectForm('personal-key','',field('Key name','label','Claude',{required:true,max:100}) + '<div>' + btn('Create personal key',{type:'submit'}) + '</div>')}`)}
     </div>
-    <details><summary class="disclosure">${icon('lock')} Use a personal API key instead</summary>
-      <p class="muted">For a connector using API key and Authorization Bearer. Anyone with the key can read and change your workspace with your permissions until you revoke it. Keep it private.</p>
-      ${subjectForm('personal-key','',field('Key name','label','Claude',{required:true,max:100}) + '<div>' + btn('Create personal key',{type:'submit'}) + '</div>')}
-    </details>
+    <div><h3>${team ? 'Team connections' : 'My connections'}</h3>
+      <p class="muted">Apps use the permissions of the person who connected them, until disconnected. A password reset or account deactivation also disconnects them.</p>
+      ${data.connections.length ? data.connections.map(row => `<div class="admin-row connection-row">${connectionApp(row)}
+        <div><strong>${team ? h(row.name) : row.method === 'key' ? 'Personal key' : 'OAuth'}</strong>
+          <span class="muted">${team ? (row.method === 'key' ? 'Personal key' : 'OAuth') + ' · ' : ''}${row.scope.includes('pipeline:write') ? 'Read and write' : 'Read only'} · ${row.expires_at ? 'Expires ' + h(timeLabel(row.expires_at,zone)) : 'Until revoked'} · ${row.last_used_at ? 'Last used ' + h(timeLabel(row.last_used_at,zone)) : 'Awaiting first use'}</span></div>
+        ${btn('Disconnect',{kind:'danger',action:'disconnect-claude',data:'data-id="'+h(row.id)+'"'})}
+      </div>`).join('') : '<p class="connection-empty muted">No active connections yet.</p>'}
+    </div>
   </section>`;
 }
 
 function tokenList(rows, context, zone) {
-  return rows.length ? rows.map(row => `<div class="admin-row"><strong>${h(row.label)}</strong>
+  return rows.map(row => `<div class="admin-row"><strong>${h(row.label)}</strong>
     <span class="muted">${row.all_clients ? 'All clients' : h(row.client_ids.map(id => context.clients.find(client => client.id === id)?.name ?? 'Client').join(', '))} · ${row.revoked_at ? 'Revoked' : row.expires_at ? `Expires ${h(formatDate(row.expires_at, zone))}` : 'Until revoked'}</span>
-    ${!row.revoked_at ? `<div>${btn('Revoke credential', { action: 'revoke-job', kind: 'danger', data: `data-id="${h(row.id)}"` })}</div>` : ''}</div>`).join('') : emptyState('No Claude job credentials.');
+    ${!row.revoked_at ? `<div>${btn('Revoke credential', { action: 'revoke-job', kind: 'danger', data: `data-id="${h(row.id)}"` })}</div>` : ''}</div>`).join('');
 }
 
 export function jobTokenForm(context) {
@@ -534,8 +548,8 @@ export function adminPage(tab, data, context, query, zone, preview, workspaceSet
   else if (['operations', 'email', 'deleted'].includes(tab)) content = workspaceSettings;
   else if (tab === 'import') content = `<div class="stack"><section class="panel stack"><div><h2>Seed existing records</h2><p class="muted">Preview a version 1 JSON export, review its counts, then apply it.</p></div>
     ${subjectForm('preview-import', '', `<label class="field"><span>JSON export</span><input type="file" name="file" accept=".json,application/json" required></label><div>${btn('Preview import', { kind: 'primary', type: 'submit', glyph: 'upload' })}</div>`)}</section>${importPreview(preview)}</div>`;
-  else if (tab === 'mcp') content = `<div class="stack">${claudePanel(data,zone,true)}<section class="panel stack"><div class="section-head">${sectionLabel('Claude job credentials', 'lock')}${btn('Create credential', { action: 'new-job', kind: 'primary', glyph: 'plus' })}</div>
-    <p class="muted">For scheduled jobs limited to specific clients. Use the connector above for full workspace access.</p></section><div class="panel flush">${tokenList(data.items, context, zone)}</div></div>`;
+  else if (tab === 'mcp') content = `<div class="stack">${claudePanel(data,zone,true)}<section class="panel stack"><div class="section-head">${claudeLabel('Claude job credentials')}${btn('Create credential', { action: 'new-job', kind: 'primary', glyph: 'plus' })}</div>
+    <p class="muted">For scheduled jobs limited to specific clients. Use the connector above for full workspace access.</p>${data.items.length ? `<div class="job-list">${tokenList(data.items, context, zone)}</div>` : '<p class="connection-empty muted">No credentials yet.</p>'}</section></div>`;
   else content = `<div class="stack"><div class="section-head">${sectionLabel('Team accounts', 'team')}${btn('Invite people', { action: 'invite-account', glyph: 'plus', kind: 'primary', data: `data-email-ready="${data.email_ready ? 1 : 0}"` })}</div>${accountList(data.items, data.email_ready, data.last_emails, zone)}</div>`;
   return `${heading('Settings', 'Manage your team, workspace access and email delivery.', '', { art: 'workspace-controls' })}${nav}${content}`;
 }

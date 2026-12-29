@@ -81,6 +81,10 @@ const assets = new Map(Object.entries({
   '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
   '/favicon.ico': ['assets/brand/favicon.ico', 'image/x-icon'],
   '/assets/brand/network-mark.svg': ['assets/brand/network-mark.svg', 'image/svg+xml'],
+  '/assets/apps/claude.svg': ['assets/apps/claude.svg', 'image/svg+xml'],
+  '/assets/apps/claude-name.svg': ['assets/apps/claude-name.svg', 'image/svg+xml'],
+  '/assets/apps/claude-code-name.svg': ['assets/apps/claude-code-name.svg', 'image/svg+xml'],
+  '/assets/apps/chatgpt.svg': ['assets/apps/chatgpt.svg', 'image/svg+xml'],
   '/assets/accents/network-orbits.svg': ['assets/accents/network-orbits.svg', 'image/svg+xml'],
   '/assets/type/plus-jakarta-sans-latin.woff2': ['assets/type/plus-jakarta-sans-latin.woff2', 'font/woff2'],
 }));
