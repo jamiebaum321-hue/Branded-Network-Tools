@@ -228,8 +228,8 @@ function fileList(files, download = true) {
     return `<li${download ? ` data-menu="file" data-id="${h(f.id)}" data-name="${h(f.name)}"` : ''}><span class="file-type ${tone}" aria-hidden="true">${h(ext)}</span><span class="file-meta">${download ? `<a href="${url}" target="_blank" rel="noopener">${h(f.name)}</a>` : `<strong>${h(f.name)}</strong>`}<small><span class="file-purpose-inline">${h(purpose)}${meta?' · ':''}</span>${meta}</small></span><span class="file-purpose">${h(purpose)}</span>${download ? `<a class="file-download" href="${url}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true" title="Download">${icon('download')}</a><button type="button" class="file-more" data-action="file-menu" aria-label="Rename or delete ${h(f.name)}" title="Rename or delete">${icon('more')}</button>` : ''}</li>`;
   }).join('')}</ul>`;
 }
-// Recently deleted files for a client, loaded when opened (file-actions.mjs).
-const deletedFiles=(clientId)=>clientId?`<details class="deleted-files" data-deleted-files data-client="${h(clientId)}"><summary>Recently deleted</summary><div class="deleted-list"><p class="quiet">Loading…</p></div></details>`:'';
+// Recently deleted files for a client, loaded when opened (file-actions.mjs). Admins use Settings > Recently deleted instead.
+const deletedFiles=(clientId,user)=>clientId&&user?.role!=='admin'?`<details class="deleted-files" data-deleted-files data-client="${h(clientId)}"><summary>Recently deleted</summary><div class="deleted-list"><p class="quiet">Loading…</p></div></details>`:'';
 const fileCount=(files)=>`<span class="file-count">${files.length} ${files.length===1?'file':'files'}</span>`;
 // One file box: header with count, then the list and the uploader side by side when there is room.
 const filesBox=(title, files, list, upload, note='', extra='')=>
@@ -319,7 +319,7 @@ export function overview(data, owners, user, zone) {
       )
     : '';
   return `<div class="sca-layout"><div class="sca-main">${summary}${engagement}${terms}${accounting}</div>
-    <div class="sca-side">${filesBox('Agreement and files', data.files, fileList(data.files)+deletedFiles(e.client_id), uploadForm(e.id))}${team}</div></div>`;
+    <div class="sca-side">${filesBox('Agreement and files', data.files, fileList(data.files)+deletedFiles(e.client_id,user), uploadForm(e.id))}${team}</div></div>`;
 }
 export function workView(data, owners, zone, formOnly=false) {
   const e = data.deal;
@@ -395,12 +395,12 @@ function profileValue(key, v) {
       .join('');
   return typeof v === 'string' && /^https?:\/\//i.test(v) ? outboundLink(v) : h(v);
 }
-export function profileView(data) {
+export function profileView(data,user) {
   const e=data.deal,submission=data.latest;
   const files=[...new Map([...(submission?.files || []),...data.files].map(f=>[f.id,f])).values()];
   const latest=submission?link('/clients/'+e.client_id+'/submissions/'+submission.id,'View submission '+submission.version,'history'):'';
   return `<div class="intake-summary"><h2>Client intake</h2>${latest}</div>
-    ${filesBox('Uploaded files', files, fileList(files)+deletedFiles(e.client_id), uploadForm(e.id,false,'asset'), '', 'intake-files')}
+    ${filesBox('Uploaded files', files, fileList(files)+deletedFiles(e.client_id,user), uploadForm(e.id,false,'asset'), '', 'intake-files')}
     ${!submission?'':`<div class="intake-groups">${Object.entries(profileGroups).map(([name,keys])=>{
       const values=keys.filter(k=>submission.answers[k]!==undefined && submission.answers[k]!=='' && (!Array.isArray(submission.answers[k])||submission.answers[k].length));
       return `<section class="panel"><h3>${h(name)}</h3>${values.length?fields(values.map(k=>[fieldDefs[k]?.label||k,profileValue(k,submission.answers[k])])):'<p class="quiet">Not supplied.</p>'}</section>`;
@@ -787,7 +787,7 @@ async function uploadFiles(f,values,external) {
         `<div class="delete-warning"><strong>Delete ${clients.size===1?h(names[0]):clients.size+' clients'}?</strong>
         ${clients.size>1?`<ul class="bulk-delete-list">${names.map(name=>`<li>${h(name)}</li>`).join('')}</ul>`:''}
         <p>This removes ${clients.size===1?'the client':'each client'} from the Client Portal, the pipeline and every project board, and turns off their intake link. Use it for clients created by mistake.</p>
-        <p>Their records are kept, so an admin can restore ${clients.size===1?'it':'them'} from Recently deleted on the Client Portal.</p></div>`
+        <p>Their records are kept, so an admin can restore ${clients.size===1?'it':'them'} from Settings, under Recently deleted.</p></div>`
         +hidden('clients',[...clients.keys()].join(','))
         +field('Type DELETE to confirm','confirm','',{required:true,max:10,autocomplete:'off',placeholder:'DELETE'})
         +`<div class="actions">${btn(clients.size===1?'Delete client':'Delete '+clients.size+' clients',{kind:'danger',type:'submit'})}${btn('Cancel',{action:'close-dialog'})}</div>`));
