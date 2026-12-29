@@ -139,7 +139,7 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
       `<a href="${clientUrl(c.id,'account')}&amp;engagement=${h(e.id)}" ${selected===e.id?'aria-current="page"':''}><strong>${h(e.title)}</strong><small>${h(stageName(e.stage))} · ${h(formatDate(e.created_at,zone))}</small></a>`).join('')}</nav>`:'';
     const views={
       map:()=>mapView(data,query,getUser()?.role==='admin'||data.client.owner_id===getUser()?.id),people:()=>peopleView(data),notes:()=>notesView(feed,c.id,zone,detail,owners),
-      intake:()=>`${complete?'':intakeActions}${detail?profileView({...detail,files}):''}${complete?intakeActions:''}`,
+      intake:()=>`${complete?'':intakeActions}${detail?profileView({...detail,files},getUser()):''}${complete?intakeActions:''}`,
       reports:()=>reportsView(weekly,c.id,zone),
       emails:()=>emailsView(emails,zone,getUser()?.role==='admin'),
       account:()=>`${engagements}${detail?`<div class="actions">${action('Edit SCA and billing','ws-edit','','edit')}

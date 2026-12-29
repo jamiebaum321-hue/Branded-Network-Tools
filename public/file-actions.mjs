@@ -1,12 +1,14 @@
 // Client Portal files: ⋯ (or right-click) menu with Rename and Delete, and Recently deleted with Restore.
+// Admins restore in Settings > Recently deleted; the list under the files is for everyone else, who can't open Settings.
 // Delete only hides a file. Agreement and submitted intake files ask for DELETE to be typed first.
 import { btn, field, formatDate, h, pathId } from './ui.mjs';
 import { closeMenu, openMenu } from './map-actions.mjs';
 
 const form = (name, id, body) => `<form class="stack" data-form="${name}" data-id="${h(id)}">${body}</form>`;
 
-export function fileActions({ api, render, showDialog, notify, getZone }) {
+export function fileActions({ api, render, showDialog, notify, getUser, getZone }) {
   const close = () => document.querySelector('#dialog').close();
+  const admin = () => getUser()?.role === 'admin';
   const items = el => [
     { label: 'Rename', action: 'file-rename', glyph: 'edit', data: { id: el.dataset.id, name: el.dataset.name } },
     { label: 'Delete', action: 'file-delete', glyph: 'trash', danger: true, data: { id: el.dataset.id, name: el.dataset.name } },
@@ -59,7 +61,7 @@ export function fileActions({ api, render, showDialog, notify, getZone }) {
         ? `<p class="delete-alert"><strong>An accounting email for this deal is still waiting to send.</strong> It will attach the other agreement on file instead of this one.</p>` : '';
       showDialog('Delete file', form('file-delete', f.id, `<input type="hidden" name="name" value="${h(f.name)}">`
         + `<div class="delete-warning"><strong>Delete ${h(f.name)}?</strong>${why}${queued}
-          <p>You can restore it from Recently deleted under the file list.</p></div>`
+          <p>You can restore it from ${admin() ? 'Settings, under Recently deleted' : 'Recently deleted under the file list'}.</p></div>`
         + (f.protected ? field('Type DELETE to confirm', 'confirm', '', { required: true, max: 10, autocomplete: 'off', placeholder: 'DELETE' }) : '')
         + `<div class="actions">${btn('Delete file', { kind: 'danger', type: 'submit' })}${btn('Cancel', { action: 'close-dialog' })}</div>`), { glyph: 'trash' });
     },
@@ -79,7 +81,7 @@ export function fileActions({ api, render, showDialog, notify, getZone }) {
       if (confirm !== undefined && confirm !== 'DELETE') throw new Error('Type DELETE in capital letters to confirm.');
       await api('/api/files/' + pathId(f.dataset.id), 'DELETE', confirm === undefined ? {} : { confirm });
       close(); await render();
-      notify(values.get('name') + ' deleted. Restore it from Recently deleted.');
+      notify(values.get('name') + ` deleted. Restore it from ${admin() ? 'Settings, under ' : ''}Recently deleted.`);
     },
   };
   return { actions, forms };

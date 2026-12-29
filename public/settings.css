@@ -69,3 +69,22 @@ details.mail-more[open] > summary { margin-bottom: 6px; }
 .client-mail > :is(strong, small) { white-space: normal; }
 .mail-row > .mail-cancel { grid-column: 1 / -1; justify-self: start; margin-top: 4px; padding: 4px 10px; min-height: 0; font-size: 12.5px; }
 .mail-row > .mail-cancel svg { width: 14px; height: 14px; }
+
+/* Settings > Recently deleted (public/deleted-items.mjs). The table reuses the Audit log's look. */
+.deleted-items .deleted-count { margin: 0 0 0 auto; color: var(--muted); font-size: 13px; line-height: 40px; }
+.audit-table.deleted-table td:last-child { width: 210px; }
+.deleted-blocked { color: #6b7a8a; font-size: 12.5px; }
+.deleted-table .audit-name { overflow-wrap: anywhere; }
+/* Narrow screens: each item becomes a small card, so Restore never sits off-screen. */
+@media (max-width: 900px) {
+  .audit-table.deleted-table { min-width: 0; }
+  .deleted-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .deleted-table, .deleted-table tbody { display: block; }
+  .deleted-table tr { display: grid; gap: 7px; padding: 14px 16px; border-bottom: 1px solid #eef1f4; }
+  .deleted-table tr:last-child { border-bottom: 0; }
+  .deleted-table td, .audit-table.deleted-table td:last-child { display: block; width: auto; padding: 0; border: 0; text-align: left; }
+  .deleted-table td[data-label="Deleted by"]::before, .deleted-table td[data-label="Deleted on"]::before { content: attr(data-label) ' '; color: #6b7a8a; font-size: 12.5px; }
+  .deleted-table td[data-label="Deleted on"] .audit-sub { display: inline; margin-left: 4px; }
+}
+/* Seven Settings tabs don't fit one phone row, so they wrap onto two. */
+@media (max-width: 760px) { .subnav.admin-tabs { flex-wrap: wrap; } .subnav.admin-tabs a { flex: 1 0 22%; } }

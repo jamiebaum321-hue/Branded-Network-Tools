@@ -10,6 +10,7 @@ import { mapActions } from './map-actions.mjs';
 import { clientActions } from './client-actions.mjs';
 import { fileActions } from './file-actions.mjs';
 import { auditPanel } from './audit-panel.mjs';
+import { deletedItems, deletedPage, deletedRows } from './deleted-items.mjs';
 import { outsideClose } from './outside-close.mjs';
 import { btn, emptyState, h, heading, icon, link, pathId, shell, stages } from './ui.mjs';
 import { brandedEmail, brandedText } from './email-brand.mjs';
@@ -287,17 +288,17 @@ async function render({ focus = false } = {}) {
       html = await solutions.client(data,ctx,query,zone);
     } else if (path === '/admin') {
       if (user.role !== 'admin') throw new RequestError(403, { error: 'Ask an admin for access.' });
-      const tab = ['audit','import','mcp','operations','email'].includes(query.get('tab')) ? query.get('tab') : 'accounts';
+      const tab = ['audit','deleted','import','mcp','operations','email'].includes(query.get('tab')) ? query.get('tab') : 'accounts';
       const ctxPromise = getContext();
       let data;
       if (tab === 'audit') {
         const [page, accounts] = await Promise.all([api(queryPath('/api/admin/audit', query)), api('/api/admin/accounts')]);
         data = { ...page, users: accounts.items };
-      } else data = tab === 'import' ? {} : await api(tab === 'mcp' ? '/api/admin/job-tokens' : ['operations','email'].includes(tab) ? '/api/admin/operations' : '/api/admin/accounts');
+      } else data = tab === 'import' ? {} : await api(tab === 'deleted' ? queryPath('/api/admin/recently-deleted', query) : tab === 'mcp' ? '/api/admin/job-tokens' : ['operations','email'].includes(tab) ? '/api/admin/operations' : '/api/admin/accounts');
       const ctx = await ctxPromise;
       if (current !== revision) return;
       context = ctx;
-      html = adminPage(tab, data, ctx, query, zone, imported, tab==='operations'?operations(data):tab==='email'?emailDelivery(data):'');
+      html = adminPage(tab, data, ctx, query, zone, imported, tab==='operations'?operations(data):tab==='email'?emailDelivery(data):tab==='deleted'?deletedPage(data,query,zone):'');
     } else throw new RequestError(404, { error: 'This page doesn’t exist.' });
     if (current !== revision) return;
     show(html, focus, hash, path.startsWith('/inquire/') && history.state?.inquirySent ? 'received' : undefined);
@@ -543,6 +544,12 @@ async function moreRows(button, type) {
     target = document.querySelector('#client-list');
     html = clientRows(result.items, zone);
     cursor = result.next_offset;
+  } else if (type === 'deleted') {
+    q.set('offset', next);
+    result = await api(queryPath('/api/admin/recently-deleted', q));
+    target = document.querySelector('#deleted-list');
+    html = deletedRows(result.items, zone);
+    cursor = result.next;
   } else if (type === 'submissions') {
     result = await api(`/api/clients/${pathId(button.dataset.id)}/submissions?before=${pathId(next)}`);
     target = document.querySelector('#submission-list');
@@ -686,6 +693,7 @@ const actions = {
   'more-clients': button => moreRows(button, 'clients'),
   'more-submissions': button => moreRows(button, 'submissions'),
   'more-activity': button => moreRows(button, 'activity'),
+  'more-deleted': button => moreRows(button, 'deleted'),
   'more-audit': button => moreRows(button, 'audit'),
 };
 
@@ -798,13 +806,14 @@ const workspace=workspaceController({api,navigate,render,showDialog,notify,clipb
   onIntakeUpload:(key,file)=>{if(wizard?.key!==key)return;if(!wizard.info.files.some((f)=>f.id===file.id))wizard.info.files.push(file);return wizard.info.files;}});
 const solutions=solutionController({api,navigate,render,showDialog,notify,getUser:()=>user,getZone:()=>zone,setUser:(value)=>{user=value;}});
 const map=mapActions({api,render,showDialog,notify});
-const clientMenu=clientActions({api,navigate,render,showDialog,notify,getUser:()=>user,getContext,getZone:()=>zone});
-const fileMenu=fileActions({api,render,showDialog,notify,getZone:()=>zone});
+const clientMenu=clientActions({api,navigate,render,showDialog,notify,getUser:()=>user,getContext});
+const fileMenu=fileActions({api,render,showDialog,notify,getUser:()=>user,getZone:()=>zone});
 const auditDrawer=auditPanel({api,render,notify,clipboard,getZone:()=>zone,
   loadMore:()=>{const more=document.querySelector('[data-action="more-audit"]');return more?moreRows(more,'audit'):null;}});
+const deleted=deletedItems({api,render,notify});
 const intros=introController({api,render,showDialog,notify,getZone:()=>zone});
 Object.assign(forms,workspace.forms,solutions.forms,map.forms,clientMenu.forms,fileMenu.forms,intros.forms);
-Object.assign(actions,workspace.actions,solutions.actions,map.actions,clientMenu.actions,fileMenu.actions,intros.actions,auditDrawer.actions);
+Object.assign(actions,workspace.actions,solutions.actions,map.actions,clientMenu.actions,fileMenu.actions,intros.actions,auditDrawer.actions,deleted.actions);
 outsideClose();
 commandMenu({api,navigate,getUser:()=>user});
 window.addEventListener('popstate', () => { if (dialog.open) dialog.close(); void render({ focus: true }); });
