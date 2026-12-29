@@ -181,7 +181,7 @@ export function registerProjectLibrary(route,s,config) {
       AND m.period IN ('',?,?) ORDER BY c.name,t.position`,board.id,JSON.stringify(board.rows.map(c=>c.id)),result.week,result.month);
     if(['introductions','follow-ups'].includes(board.id)) {
       const names=new Map(s.all('SELECT id,name FROM users').map(u=>[u.id,u.name]));
-      result.targets=projectConnections(s,board.rows).map(n=>({...n,owner:names.get(n.owner_id)||''}));
+      result.targets=projectConnections(s,board.rows,todayKey(config.timeZone)).map(n=>({...n,owner:names.get(n.owner_id)||''}));
     }
     if(board.id==='weekly-report') {
       const end=new Date(Date.parse(result.week+'T12:00:00Z')+6*86400000).toISOString().slice(0,10);

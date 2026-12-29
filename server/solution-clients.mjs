@@ -1,7 +1,7 @@
 import { changesBetween } from './audit-changes.mjs';
 import { AppError, actorName, audit, canAccessClient, clientFor, decode, digest, id, iso, requireHuman } from './store.mjs';
 import { bool, choice, email, int, object, str, time, validate } from './validation.mjs';
-import { day } from './engagements.mjs';
+import { day, todayKey } from './engagements.mjs';
 import { departments, groups, healthStates, introKinds, introOrigins, relationshipStages } from '../public/solution-model.mjs';
 
 const clean = (value = '') => value.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ');
@@ -197,11 +197,29 @@ export function clientWorkspace(s, a, client) {
   return {client:customer,notes:inputs.notes,connections:relationshipMap(inputs),people:directory(s,client,inputs.intakes)};
 }
 
-export function projectConnections(s,clients) {
+const sentKinds = ['sent', 'followup', 'no_reply'];
+const responseKinds = ['reply', 'handoff', 'scheduled', 'meeting', 'outcome'];
+const decisionKinds = [...sentKinds, ...responseKinds, 'missed', 'bcc'];
+
+// One status per introduction, most urgent first:
+// closed > moved to BCC > needs follow-up (the follow-up date passed with no activity since) >
+// not started (nothing sent yet) > waiting (sent, no response) > replied.
+export function trackerStatus(n, { today }) {
+  if (n.stage === 'closed') return 'closed';
+  if (n.bcc) return 'bcc';
+  const latest = n.events[0];
+  if (n.due && n.due < today && (!latest || latest.occurred_at.slice(0, 10) < n.due)) return 'followup';
+  const decision = n.events.find(e => decisionKinds.includes(e.kind));
+  if (!decision) return 'notstarted';
+  return responseKinds.includes(decision.kind) ? 'replied' : 'waiting';
+}
+
+// The project boards use the same follow-up rule as Overview, so both pages show the same count.
+export function projectConnections(s,clients,today) {
   const inputs=mapInputs(s,clients.map(c=>c.id));
   return clients.flatMap(c=>relationshipMap(inputs.get(c.id)).map(n=>({
     client_id:c.id,client:c.name,key:n.key,company:n.company,person:n.contact_name||n.person,category:n.category,stage:n.stage,
-    owner_id:n.owner_id,unanswered:n.unanswered,needs_followup:n.needs_followup,due:n.due,next_action:n.next_action,
+    owner_id:n.owner_id,unanswered:n.unanswered,needs_followup:trackerStatus(n,{today})==='followup',due:n.due,next_action:n.next_action,
     last_event:n.events[0]?.kind||'',last_at:n.events[0]?.occurred_at||'',sent:n.events.filter(e=>e.kind==='sent').map(e=>({at:e.occurred_at,author:e.author,copied:Boolean(e.solutions_copied)}))
   })));
 }
@@ -263,7 +281,7 @@ export const introEventSchema=object({
   next_action:text(400),due:text(10),solutions_copied:bool,source_key:str(420)
 },['client_id','key','kind','occurred_at','source_key']);
 
-export function recordIntroduction(s,a,input) {
+export function recordIntroduction(s,a,input,config={}) {
   const d=validate(introEventSchema,input);
   clientFor(s,a,d.client_id);
   const occurred=time(d.occurred_at),at=iso();
@@ -297,9 +315,11 @@ export function recordIntroduction(s,a,input) {
     const latest=!lastState || occurred>=lastState.occurred_at;
     const newestAction=node.events.find(e=>e.next_action || e.due);
     const applyAction=!newestAction || occurred>=newestAction.occurred_at;
+    // Activity on or after the follow-up date means that follow-up happened: clear the date unless a new one was given.
+    const followedUp=Boolean(node.due) && todayKey(config.timeZone,new Date(occurred))>=node.due;
     s.run('UPDATE client_connections SET stage=?,next_action=?,due=?,version=version+1 WHERE client_id=? AND node_key=?',
       latest && node.stage!=='closed'?(stage[d.kind]||node.stage):node.stage,
-      applyAction && d.next_action?d.next_action:node.next_action||'',applyAction && d.due?d.due:node.due||'',d.client_id,d.key);
+      applyAction && d.next_action?d.next_action:node.next_action||'',applyAction && d.due?d.due:followedUp?'':node.due||'',d.client_id,d.key);
     audit(s,a,'introduction.activity','connection',d.key,d.client_id,{kind:d.kind,event:idValue,
       ...changesBetween(node,s.get('SELECT stage,next_action,due FROM client_connections WHERE client_id=? AND node_key=?',d.client_id,d.key))});
     return {id:idValue};

@@ -19,7 +19,7 @@ export function registerSolutionRoutes(route,s,config) {
     return {month,projects:projectGrid(s,actor,month)};
   });
   route('GET','/api/introductions',({actor})=>introductionTracker(s,actor,config));
-  route('POST','/api/introductions',({actor,data})=>addIntroduction(s,actor,data));
+  route('POST','/api/introductions',({actor,data})=>addIntroduction(s,actor,data,config));
   route('DELETE',root,({actor,ids,data})=>deleteClient(s,actor,ids[0],data));
   route('GET','/api/admin/deleted-clients',({actor})=>deletedClients(s,actor));
   route('POST','/api/admin/deleted-clients/([\\w-]{1,80})/restore',({actor,ids})=>restoreClient(s,actor,ids[0]));
@@ -40,6 +40,6 @@ export function registerSolutionRoutes(route,s,config) {
     ['PUT','people',savePerson],['PUT','milestones',saveStep],['DELETE','connections',removeConnection],
   ]) route(method,root+'/'+path,({actor,ids,data})=>{
     clientFor(s,actor,ids[0]);
-    return write(s,actor,{...data,client_id:ids[0]});
+    return write(s,actor,{...data,client_id:ids[0]},config);
   });
 }

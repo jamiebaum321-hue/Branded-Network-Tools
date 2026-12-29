@@ -154,6 +154,9 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
       <nav class="client-tabs" aria-label="Client sections">${Object.entries(tabs).map(([id,label])=>`<a href="${clientUrl(c.id,id)}"${id===tab?' aria-current="page"':''}>${label}</a>`).join('')}</nav>${views[tab]()}</section>`;
   }
 
+  const dayFromNow=n=>new Date(Date.parse(new Intl.DateTimeFormat('en-CA',{timeZone:getZone(),year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()))+n*86400000).toISOString().slice(0,10);
+  // Says what an empty follow-up date will do, because the server clears a date that has been reached.
+  const dueHint=due=>!due?'':(due<=dayFromNow(0)?'Was due ':'Now set to ')+formatDate(due+'T12:00:00Z','UTC')+(due<=dayFromNow(0)?'. Leave empty to clear it.':'. Leave empty to keep it.');
   const actions={
     ...projects.actions,
     'sol-intake-send':async b=>{
@@ -175,7 +178,7 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
         field('Title','recipient_title','',{max:150})+field('Email','recipient_email','',{type:'email',max:254})+'</fieldset>'+
         '<div data-event-field="meeting" hidden>'+field('Meeting time','meeting_at','',{type:'datetime-local'})+'</div>'+
         field('Update or outcome','notes','',{type:'textarea',max:8000})+field('Next action','next_action','',{max:400})+
-        field('Follow-up due','due','',{type:'date'})+'<label class="check"><input type="checkbox" name="reportable" checked> Include this update in the client’s weekly report</label>'+
+        field('Follow-up due','due','',{type:'date',hint:dueHint(n.due)})+'<label class="check"><input type="checkbox" name="reportable" checked> Include this update in the client’s weekly report</label>'+
         '<details class="ws-fold"><summary>Internal notes or call transcript</summary>'+field('Internal notes','internal_notes','',{type:'textarea',max:8000})+'</details>'+primary('Save activity')));
     },
     'weekly-log':b=>{
@@ -257,6 +260,10 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
       const group=f.querySelector('[data-event-field="'+key+'"]');group.hidden=!show;
       for(const input of group.querySelectorAll('input')) input.disabled=!show;
     }
+    // A follow-up suggests the next date two days out, as a new introduction does. A date someone typed is left alone.
+    const due=f.elements.due;
+    if(kind==='followup' && !due.value) due.value=due.dataset.suggested=dayFromNow(2);
+    else if(kind!=='followup' && due.dataset.suggested && due.value===due.dataset.suggested) due.value='';
     // A BCC check-in reminder is internal, so keep it out of the client's weekly report by default.
     f.querySelector('[name="reportable"]').checked=kind!=='bcc';
   });

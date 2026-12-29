@@ -2,26 +2,10 @@
 // Reads the same map data as each client's Introduction map, so nothing here is stored separately.
 import { AppError, canAccessClient, clientScope, iso } from './store.mjs';
 import { checkLine, day as validDay, todayKey } from './engagements.mjs';
-import { clientWorkspace, mapInputs, recordIntroduction, relationshipMap, saveConnection } from './solution-clients.mjs';
+import { clientWorkspace, mapInputs, recordIntroduction, relationshipMap, saveConnection, trackerStatus } from './solution-clients.mjs';
 import { object, str, validate } from './validation.mjs';
 
-const sentKinds = ['sent', 'followup', 'no_reply'];
-const responseKinds = ['reply', 'handoff', 'scheduled', 'meeting', 'outcome'];
-const decisionKinds = [...sentKinds, ...responseKinds, 'missed', 'bcc'];
 const day = 86400000;
-
-// One status per introduction, most urgent first:
-// closed > moved to BCC > needs follow-up (the follow-up date passed with no activity since) >
-// not started (nothing sent yet) > waiting (sent, no response) > replied.
-export function trackerStatus(n, { today }) {
-  if (n.stage === 'closed') return 'closed';
-  if (n.bcc) return 'bcc';
-  const latest = n.events[0];
-  if (n.due && n.due < today && (!latest || latest.occurred_at.slice(0, 10) < n.due)) return 'followup';
-  const decision = n.events.find(e => decisionKinds.includes(e.kind));
-  if (!decision) return 'notstarted';
-  return responseKinds.includes(decision.kind) ? 'replied' : 'waiting';
-}
 
 export function introductionTracker(s, a, config, now = new Date()) {
   checkLine(s, a, 'solutions');
@@ -66,7 +50,7 @@ export const addIntroductionSchema = object({
 
 // Adds a person to the client's Introduction map (or reuses the existing entry) and logs the intro email as sent,
 // so the summary and the map stay one record.
-export function addIntroduction(s, a, input) {
+export function addIntroduction(s, a, input, config = {}) {
   checkLine(s, a, 'solutions');
   const d = validate(addIntroductionSchema, input);
   if (!d.person?.trim() && !d.company?.trim()) throw new AppError(400, 'Enter a person or a company.');
@@ -81,6 +65,6 @@ export function addIntroduction(s, a, input) {
     owner_id: d.owner_id || existing?.owner_id || '', ...(d.email ? { email: d.email } : {}),
   });
   const node = find();
-  recordIntroduction(s, a, { client_id: d.client_id, key: node.key, kind: 'sent', occurred_at: iso(), source_key: d.source_key, ...(d.due ? { due: d.due } : {}) });
+  recordIntroduction(s, a, { client_id: d.client_id, key: node.key, kind: 'sent', occurred_at: iso(), source_key: d.source_key, ...(d.due ? { due: d.due } : {}) }, config);
   return { key: node.key };
 }
