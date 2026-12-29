@@ -121,7 +121,7 @@ function cardIcons(row, today) {
   const tool=(glyph,label,body,attrs)=>`<${attrs.href?'a':'button type="button"'} class="card-icon" draggable="false" aria-label="${h(label)}" title="${h(label)}" ${attrs.href?`href="${h(attrs.href)}"`:''}${attrs.extra||''}>${icon(glyph)}${body}</${attrs.href?'a':'button'}>`;
   const off=(glyph,label)=>`<span class="card-icon is-off" title="${h(label)}" aria-label="${h(label)}" role="img">${icon(glyph)}</span>`;
   return `<footer class="card-icons">
-    ${tool('edit','Record activity for '+row.company,'',{extra:` data-action="ws-log" data-id="${h(row.id)}"`})}
+    ${tool('plus','Record activity for '+row.company,'',{extra:` data-action="ws-log" data-id="${h(row.id)}"`})}
     ${tool('calendar',due?`Follow-up date ${due}${late?' (overdue)':''}. Change it`:'Set follow-up date',due?`<time class="card-due${late?' is-late':''}" datetime="${h(due)}">${h(formatDate(due+'T12:00:00Z','UTC'))}</time>`:'',{extra:` data-action="ws-followup" data-id="${h(row.id)}"`})}
     ${client?tool('network',intros+' active introduction'+(intros===1?'':'s')+' · open Introduction map',count(intros),{href:client+'?tab=map'}):off('network','No client yet, so no Introduction map')}
     ${client?tool('folder',files+' file'+(files===1?'':'s')+' · open Client intake',count(files),{href:client+'?tab=intake'}):off('folder','No files')}
@@ -137,7 +137,7 @@ function boardCard(row, extra='', today='') {
     <label class="card-pick" title="Select"><input type="checkbox" data-pick value="${h(row.id)}" aria-label="Select ${h(row.company)}"${on?' checked':''}></label>
     <span class="card-top" aria-hidden="true"><span class="bp-initials">${h(initials(row.company))}</span>${icon('diagonal')}</span>
     <button type="button" class="deal-card-open" draggable="false" data-action="ws-preview" data-id="${h(row.id)}" aria-label="Preview ${h(row.company)}" title="${h([row.title,contact,note].filter(Boolean).join(' · '))}"></button>
-    <button type="button" class="deal-card-name" draggable="false" data-action="ws-activity" data-id="${h(row.id)}" data-client="${h(row.client_id||'')}" title="Notes &amp; activity"><strong>${h(row.company)}</strong></button>${contact?`<span class="lead-contact">${h(contact)}</span>`:''}${note?`<span class="lead-note">${h(note)}</span>`:''}${cardIcons(row,today)}</article>`;
+    <strong>${h(row.company)}</strong>${contact?`<span class="lead-contact">${h(contact)}</span>`:''}${note?`<span class="lead-note">${h(note)}</span>`:''}${cardIcons(row,today)}</article>`;
 }
 // Card popup: the money, stage and SCA at a glance, with a way into the full page.
 function previewView(record, stageName, today) {
@@ -647,7 +647,7 @@ export function workspaceController({
     drawer.dataset.id=id; drawer.dataset.client=client||'';
     drawer.innerHTML=`<div class="filter-drawer-form"><div class="drawer-head"><div class="activity-who"><span class="bp-initials" aria-hidden="true">${h(initials(record.deal.company))}</span><h2 id="activity-title">${h(record.deal.company)}</h2></div>
       <div class="activity-tools"><a class="icon-button" href="${h(full)}" aria-label="Open Notes &amp; activity in full" title="Open in full">${icon('diagonal')}</a><button type="button" class="icon-button" data-action="ws-activity-close" aria-label="Close">${icon('close')}</button></div></div>
-      <div class="activity-bar"><h3>Notes &amp; activity</h3>${btn('Record activity',{action:'ws-log',glyph:'edit',kind:'quiet',data:`data-id="${h(id)}"`})}</div>
+      <div class="activity-bar"><h3>Notes &amp; activity</h3>${btn('Record activity',{action:'ws-log',glyph:'plus',kind:'quiet',data:`data-id="${h(id)}"`})}</div>
       <div class="drawer-body">${clientFeed(feed,client,getZone())}${feed.next?`<a class="text-link" href="${h(full)}">${icon('down')}Older activity</a>`:''}</div></div>`;
     // The preview popup closes first, so forms opened from the panel stack above it.
     if(!refresh) document.getElementById('dialog')?.close();

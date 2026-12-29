@@ -1,6 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { brandedEmail } from '../public/email-brand.mjs';
+import { weeklyBody } from '../server/delivery.mjs';
+
+test('a weekly update says its title and dates once, and leaves out empty sections', () => {
+  const body=weeklyBody('Juniper & Co','2026-12-14','2026-12-20',[['Introductions',['A · B']],['Press activity',[]]]);
+  assert.equal(body,'Weekly update · Juniper & Co\n\nDec 14 – Dec 20, 2026\n\nIntroductions\n• A · B');
+  assert.match(weeklyBody('Quiet Co','2026-12-14','2026-12-20',[['Introductions',[]]]),/No updates recorded for this period\.$/);
+  const subject=body.split('\n\n').slice(0,2).join(' · ');
+  const {html,text}=brandedEmail({kind:'weekly_report',subject,body},'https://branded.example'), shown=html.slice(html.indexOf('<body'));
+  for(const once of ['Weekly update','Juniper &amp; Co','Dec 14 – Dec 20, 2026']) assert.equal(shown.split(once).length,2,once);
+  assert(shown.includes('Introductions<br>• A · B'));
+  // The plain-text version has no header of its own, so it keeps both lines.
+  assert.equal(text,'BRANDED NETWORK\n\n'+body);
+});
 
 test('every workspace email uses the brand, preserves plain text and escapes client content', () => {
   const origin='https://branded.example';

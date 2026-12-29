@@ -33,7 +33,12 @@ export function brandedEmail({kind, subject, body}, origin, actionUrl = '') {
   const url=escape(actionUrl);
   const logo=escape(new URL('/assets/brand/wordmark.png',origin).href);
   const orbit=escape(new URL('/assets/brand/blueprint-orbit.png',origin).href);
-  const paragraphs=String(body).trim().split(/\r?\n[ \t]*\r?\n/).filter(Boolean).map(block=>
+  // The header already shows the section label and the subject, so neither is repeated: the label is dropped from the
+  // heading, and a weekly update's opening title and date lines are dropped from the text below it.
+  const heading=subject.startsWith(section+' · ')?subject.slice(section.length+3):subject;
+  const blocks=String(body).trim().split(/\r?\n[ \t]*\r?\n/).filter(Boolean);
+  if(kind==='weekly_report') while(blocks.length>1 && (' · '+subject+' · ').includes(' · '+blocks[0].trim()+' · ')) blocks.shift();
+  const paragraphs=blocks.map(block=>
     `<p style="margin:0 0 16px;color:#253b4c;font:15px/1.6 Arial,Helvetica,sans-serif">${block.split(/\r?\n/).map(textLine).join('<br>')}</p>`).join('');
   const button=actionUrl?`<table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="#25639d" style="background:#25639d;border-radius:5px;mso-padding-alt:12px 20px">
     <a href="${url}" style="display:inline-block;padding:12px 20px;color:#ffffff;font:bold 15px Arial,Helvetica,sans-serif;text-decoration:none">${label}</a></td></tr></table>
@@ -46,7 +51,7 @@ export function brandedEmail({kind, subject, body}, origin, actionUrl = '') {
     <tr><td bgcolor="#0b1726" style="background:#0b1726;padding:21px 26px;border-radius:6px 6px 0 0"><img src="${logo}" alt="BRANDED" width="143" height="41" style="display:block;border:0;color:#ffffff;font:bold 23px Arial,sans-serif"></td></tr>
     <tr><td bgcolor="#10253d" style="background:#10253d;border-bottom:3px solid #6aa4db"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
     <td style="padding:23px 18px 26px 26px"><p style="margin:0 0 9px;color:#a5d9ff;letter-spacing:1.7px;font:bold 11px/1.5 'Courier New',monospace;text-transform:uppercase">${section}</p>
-    <h1 class="email-title" style="margin:0;color:#ffffff;font:bold 30px/1.18 'Arial Narrow',Arial,Helvetica,sans-serif;letter-spacing:-0.7px;text-transform:uppercase">${escape(subject)}</h1></td>
+    <h1 class="email-title" style="margin:0;color:#ffffff;font:bold 30px/1.18 'Arial Narrow',Arial,Helvetica,sans-serif;letter-spacing:-0.7px;text-transform:uppercase">${escape(heading)}</h1></td>
     <td class="email-orbit" width="150" align="right" aria-hidden="true"><img src="${orbit}" width="150" height="110" alt="" style="display:block;border:0"></td></tr></table></td></tr>
     <tr><td bgcolor="#ffffff" style="background:#ffffff;padding:27px 26px 19px;word-wrap:break-word">${paragraphs}${button}</td></tr>
     <tr><td bgcolor="#edf2f5" style="background:#edf2f5;padding:14px 26px;border-top:1px solid #d8e0e6;color:#495c70;font:11px/1.5 'Courier New',monospace;letter-spacing:1px">BRANDED NETWORK</td></tr></table>
