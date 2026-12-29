@@ -180,18 +180,24 @@ function bulkDrawer(data, admin) {
       <div class="drawer-foot">${btn('Cancel',{action:'ws-bulk-close',kind:'quiet'})}${btn('Apply changes',{type:'submit',kind:'primary'})}</div>
     </form></dialog>`;
 }
-// Collapsed stage columns are remembered in this browser, by stage id.
-const foldKey='branded-folded-stages';
-function foldedStages() {
-  try { const list=JSON.parse(localStorage.getItem(foldKey)||'[]'); return new Set(Array.isArray(list)?list.map(String):[]); }
+// Stage columns opened or closed by hand are remembered in this browser, by stage id. A stage with no deals is
+// closed by itself, unless it was opened by hand, and opens again when a card arrives.
+const foldKey='branded-folded-stages', openKey='branded-open-stages';
+function savedStages(key) {
+  try { const list=JSON.parse(localStorage.getItem(key)||'[]'); return new Set(Array.isArray(list)?list.map(String):[]); }
   catch { return new Set(); }
+}
+// Counts every deal, not the filtered ones, so searching never moves the columns. An empty board stays open.
+export function slimStages(stages, deals, folded=new Set(), opened=new Set()) {
+  const used=new Set(deals.map(row=>row.signed_at?'signed':row.stage));
+  return new Set(stages.map(stage=>stage.id).filter(id=>folded.has(id) || (used.size && !used.has(id) && !opened.has(id))));
 }
 function boardView(data, query, admin) {
   const owner=query.get('owner') || '', search=query.get('q') || '';
   // Advanced filters and sort come from the address; search hides cards in place so typing never reloads the board.
   const filtered=applySort(applyFilters(data.deals,query),query), visible=filtered.filter(row=>matchesSearch(row,search));
   for(const id of [...picked]) if(!data.deals.some(row=>row.id===id)) picked.delete(id);
-  const totals=salesSummary(data.deals,data.today), compact=localStorage.getItem('branded-card-density')==='compact', folded=foldedStages();
+  const totals=salesSummary(data.deals,data.today), compact=localStorage.getItem('branded-card-density')==='compact', slims=slimStages(data.stages,data.deals,savedStages(foldKey),savedStages(openKey));
   const definitions={won:'Total contract value of signed engagements',lost:'Total contract value of closed-lost opportunities',
     mrr:'Monthly recurring revenue from active signed retainers',arr:'Annual recurring revenue equals monthly recurring revenue multiplied by 12'};
   const liveStages=new Set(data.stages.filter(stage=>!['signed','dead'].includes(stage.id)).map(stage=>stage.id));
@@ -203,15 +209,15 @@ function boardView(data, query, admin) {
     ${statCards([...Object.entries({won:'Won',lost:'Lost',arr:'ARR',mrr:'MRR'}).map(([key,label])=>({label,value:usd(totals[key]),help:definitions[key],note:notes[key],zero:!totals[key],lost:key==='lost'})),
       {label:'Pipeline',value:usd(extra.open.value),help:'Total contract value of open engagements (not yet won or lost)',note:deals(extra.open.count,'open'),zero:!extra.open.value}],'Sales totals')}
     <div class="board-heading"><div><h2>Engagement board</h2><small data-open-count>${open} open engagement${open===1?'':'s'}</small></div></div>
-    <div class="sales-toolbar"><form class="compact-filter" data-form="board-search" role="search">${field('Search pipeline','q',search,{type:'search',placeholder:'Company or contact',glyph:'search'})}${select('Owner','owner',data.owners,owner,'All owners')}${toolButtons(query,data)}</form>
+    <div class="sales-toolbar"><form class="filter-bar" data-form="board-search" role="search">${field('Search pipeline','q',search,{type:'search',placeholder:'Company or contact',glyph:'search'})}${select('Owner','owner',data.owners,owner,'All owners')}${toolButtons(query,data)}</form>
     <div class="actions"><button type="button" class="density-switch" role="switch" aria-checked="${compact}" aria-label="Compact cards" data-action="ws-density"><i aria-hidden="true"></i>Compact cards</button>${admin?action('Edit stages','ws-columns','','settings'):''}</div></div>
     ${filterChips(query,data,base('solutions'))}${filterDrawer(query,data)}${sortMenu(query)}
     ${bulkBar(admin)}${bulkDrawer(data,admin)}
     <div class="board-scrollbar" hidden tabindex="0" role="region" aria-label="Scroll pipeline stages horizontally"><div></div></div>
     <div class="deal-board sales-board${compact?' compact-cards':''}${picked.size?' is-picking':''}" aria-label="Solutions sales stages">${data.stages.map(({id,name})=>{
-      const rows=filtered.filter(row=>(row.signed_at?'signed':row.stage)===id), shown=rows.filter(row=>matchesSearch(row,search)).length, slim=folded.has(id);
+      const rows=filtered.filter(row=>(row.signed_at?'signed':row.stage)===id), shown=rows.filter(row=>matchesSearch(row,search)).length, slim=slims.has(id), none=!data.deals.some(row=>(row.signed_at?'signed':row.stage)===id);
       return `<section class="deal-column ${stageClass(id)}${slim?' is-folded':''}" data-ws-stage="${h(id)}"><header><h2>${h(name)}</h2><span>${shown}</span>
-        <button type="button" class="column-fold" data-action="ws-fold" data-id="${h(id)}" aria-expanded="${!slim}" aria-label="${slim?'Expand':'Collapse'} ${h(name)}" title="${slim?'Expand':'Collapse'} stage">${icon('chevron')}</button></header>
+        <button type="button" class="column-fold" data-action="ws-fold" data-id="${h(id)}"${none?' data-none':''} aria-expanded="${!slim}" aria-label="${slim?'Expand':'Collapse'} ${h(name)}" title="${slim?'Expand':'Collapse'} stage">${icon('chevron')}</button></header>
         ${rows.map(r=>boardCard(r,` data-search="${h(searchText(r))}" data-open="${!r.signed_at && liveStages.has(r.stage)?1:0}"${matchesSearch(r,search)?'':' hidden'}`,data.today)).join('')}<p class="quiet empty-stage"${shown?' hidden':''}>No engagements</p></section>`;
     }).join('')}</div></section>`;
 }
@@ -844,9 +850,11 @@ async function uploadFiles(f,values,external) {
         +`<div class="actions">${btn(clients.size===1?'Delete client':'Delete '+clients.size+' clients',{kind:'danger',type:'submit'})}${btn('Cancel',{action:'close-dialog'})}</div>`));
     },
     'ws-fold': async b=>{
-      const folded=foldedStages(), key=b.dataset.id, keyboard=b.matches(':focus-visible');
-      if(folded.has(key)) folded.delete(key); else folded.add(key);
+      const folded=savedStages(foldKey), opened=savedStages(openKey), key=b.dataset.id, keyboard=b.matches(':focus-visible');
+      if(b.getAttribute('aria-expanded')==='false') { folded.delete(key); if('none' in b.dataset) opened.add(key); }
+      else { opened.delete(key); if(!('none' in b.dataset)) folded.add(key); }
       localStorage.setItem(foldKey,JSON.stringify([...folded]));
+      localStorage.setItem(openKey,JSON.stringify([...opened]));
       await render();
       if(keyboard) document.querySelector(`[data-ws-stage="${CSS.escape(key)}"] .column-fold`)?.focus();
     },

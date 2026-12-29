@@ -101,11 +101,7 @@ body { background: var(--soft); color: var(--ink); font-size: 15px; line-height:
 .button.primary { border-color: var(--primary); background: var(--primary); color: white; box-shadow: none; }
 .button.primary:not(:disabled):is(:hover,:focus-visible):not(:active) { background: #1d5387; border-color: #1d5387; box-shadow: var(--shadow-action-hover); }
 .sales-toolbar { margin: 20px 0; padding: 0; border: 0; background: none; align-items: center; }
-.compact-filter, .sales-toolbar .actions { gap: 10px; align-items: center; }
-.compact-filter .field > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.compact-filter input, .compact-filter .field select, .compact-filter .button { min-height: 40px; font-size: 13px; border-radius: 5px; }
-.compact-filter input { width: 240px; }
-.compact-filter .field select { width: 135px; }
+.sales-toolbar .actions { gap: 10px; align-items: center; }
 .density-switch { min-height: 40px; font-size: 12px; font-weight: 400; color: var(--muted); }
 .density-switch i { width: 29px; height: 17px; background: #b3beca; border-color: #b3beca; }
 .density-switch i::after { width: 11px; height: 11px; top: 2px; left: 2px; }
@@ -222,7 +218,7 @@ dialog::backdrop { background: #10253d65; }
   .bluehero { min-height: 172px; padding: 22px 25px; }
   .bluehero h1 { font-size: 50px; }
   .orbitart { right: -65px; transform: translateY(-50%) scale(.8); }
-  .sales-toolbar .actions, .sales-toolbar .compact-filter { width: auto; }
+  .sales-toolbar .actions { width: auto; }
   .deal-board.sales-board { grid-auto-columns: max(200px,calc((100% - 24px)/3)); }
 }
 @media (max-width: 600px) {
@@ -239,9 +235,6 @@ dialog::backdrop { background: #10253d65; }
   .board-heading h2 { font-size: 21px; }
   .board-heading > div:first-child { gap: 8px; }
   .sales-toolbar { margin: 12px 0; gap: 8px; }
-  .compact-filter { gap: 6px; width: 100%; }
-  .compact-filter input { width: min(215px,calc(100vw - 66px)); }
-  .compact-filter .field select { width: 109px; }
   .deal-board.sales-board { grid-auto-columns: minmax(190px,78%); }
   .sales-board .deal-column { min-height: 290px; }
   .auth-art .orbitart { transform: translate(-50%,-50%) scale(.72); }

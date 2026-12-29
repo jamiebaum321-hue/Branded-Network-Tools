@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { activeFilters, applyFilters, applySort, matchesSearch } from '../public/board-filters.mjs';
+import { slimStages } from '../public/workspace.mjs';
 
 const rows = [
   { id: 'a', company: 'Kite Kitchen', owner_id: 'u1', stage: 'outreach', details: { source: 'Referral', direction: 'inbound', deal_value: 500000, due: '2026-12-20' } },
@@ -35,4 +36,14 @@ test('search matches company and contact; chips describe each filter and how to 
     { stages: [{ id: 'signed', name: 'Signed / Won' }], owners: [] });
   assert.deepEqual(chips.map((c) => c.label + ': ' + c.text), ['Stage: Signed / Won', 'Follow-up date: until Dec 31, 2026', 'Total contract value: at least $10,000']);
   assert.equal(String(chips[0].remove), 'deal_value_min=10000&due_to=2026-12-31&sort=company');
+});
+
+test('a stage with no deals closes by itself, but hand choices win', () => {
+  const stages = ['outreach', 'agreement_sent', 'signed', 'dead'].map((id) => ({ id }));
+  const slim = (deals, folded, opened) => [...slimStages(stages, deals, new Set(folded), new Set(opened))].join(',');
+  assert.equal(slim(rows), 'dead');
+  assert.equal(slim(rows, [], ['dead']), '');
+  assert.equal(slim(rows, ['outreach']), 'outreach,dead');
+  assert.equal(slim([rows[2]]), 'outreach,agreement_sent,dead');
+  assert.equal(slim([]), '');
 });

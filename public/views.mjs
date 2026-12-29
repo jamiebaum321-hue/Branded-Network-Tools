@@ -262,7 +262,7 @@ export function clientRows(rows, zone, user) {
 
 export function clientsPage(data, query, user, zone) {
   return `${pageHead('Client Portal', 'Client profiles, introduction maps and contacts.', btn('New engagement',{action:'ws-new'})+(user.role === 'admin' ? btn('Add client', { action: 'add-client', glyph: 'plus', kind: 'primary' }) : ''), { extra: 'portal-head' })}
-    <form class="client-search list-toolbar" data-form="list-search" data-live-search role="search">${field('Search clients', 'q', query.get('q'), { type: 'search', placeholder: 'Client name', max: 180, glyph: 'search' })}
+    <form class="filter-bar" data-form="list-search" data-live-search role="search">${field('Search clients', 'q', query.get('q'), { type: 'search', placeholder: 'Client name', max: 180, glyph: 'search' })}
     ${select('Owner', 'owner', data.owners || [], query.get('owner'), 'All owners')}${clientTools.toolButtons(query, data)}</form>
     ${clientTools.filterChips(query, data, '/clients')}${clientTools.filterDrawer(query, data)}${clientTools.sortMenu(query)}
     <section aria-label="Client directory"><div class="client-grid" id="client-list">${data.items.length ? clientRows(data.items, zone, user) : `<div class="panel">${emptyState('No matching clients.')}</div>`}</div>${pageMore('more-clients', data.next_offset)}</section>`;
@@ -529,11 +529,11 @@ export function adminPage(tab, data, context, query, zone, preview, workspaceSet
     const modules = [...new Set(actions.map(a => a.split('.')[0]))].map(id => ({ id, name: pretty(id) }));
     const verbs = [...new Set(actions.map(a => a.split('.').slice(1).join('.')).filter(Boolean))].sort().map(id => ({ id, name: pretty(id.replaceAll('.', ' ')) }));
     // data-live-search: every filter applies as soon as it changes (board-filters.mjs).
-    content = `${settingsHead('Audit log', 'Who changed what, and when. Open a row for the full details.')}<form class="audit-filters" data-form="list-search" data-live-search role="search">
+    content = `${settingsHead('Audit log', 'Who changed what, and when. Open a row for the full details.')}<form class="filter-bar" data-form="list-search" data-live-search role="search">
     ${field('Search', 'q', query.get('q'), { type: 'search', placeholder: 'Search by name or ID', max: 120, glyph: 'search' })}
     ${select('User', 'user_id', names(data.users), query.get('user_id'), 'All users')}${select('Module', 'module', modules, query.get('module'), 'All modules')}
     ${comboField('Action', 'verb', verbs, query.get('verb'), 'All actions')}${field('From', 'from', query.get('from'), { type: 'date' })}${field('To', 'to', query.get('to'), { type: 'date' })}
-    <div class="actions">${[...query.keys()].some(k => !['tab', 'sort', 'dir'].includes(k)) ? `<a class="button quiet" href="${h(auditClear(query))}">Clear</a>` : ''}${auditTools.toolButtons(query, data, { filters: false })}</div></form>${auditTools.sortMenu(query)}
+    ${auditTools.toolButtons(query, data, { filters: false })}${[...query.keys()].some(k => !['tab', 'sort', 'dir'].includes(k)) ? `<a class="button quiet" href="${h(auditClear(query))}">Clear</a>` : ''}</form>${auditTools.sortMenu(query)}
     <section class="panel flush audit-panel">${data.items.length ? `<div class="audit-scroll"><table class="audit-table"><thead><tr><th scope="col">Name</th><th scope="col">Module</th><th scope="col">Action</th>
       <th scope="col">Done by</th><th scope="col">Date &amp; time</th><th scope="col"><span class="visually-hidden">Details</span></th></tr></thead><tbody id="audit-list">${auditRows(data.items, zone)}</tbody></table></div>`
       : emptyState(auditEmpty(query, verbs, modules))}${pageMore('more-audit', data.next)}</section>`;

@@ -20,7 +20,7 @@ export function deletedPage(data, query, zone) {
   const none = filtered
     ? `<div class="empty"><strong>No matching deleted items.</strong><p><a class="button" href="/admin?tab=deleted">Clear filters</a></p></div>`
     : emptyState('Nothing has been deleted.', 'Deleted clients, projects, files and map connections will show here.');
-  return `<div class="settings-head"><div><h2>Recently deleted</h2><p>Deleted items are kept until you restore them.</p></div></div><div class="deleted-items"><form class="client-search list-toolbar" data-form="list-search" data-live-search role="search">
+  return `<div class="settings-head"><div><h2>Recently deleted</h2><p>Deleted items are kept until you restore them.</p></div></div><div class="deleted-items"><form class="filter-bar" data-form="list-search" data-live-search role="search">
       ${field('Search', 'q', query.get('q'), { type: 'search', placeholder: 'Name or client', max: 120, glyph: 'search' })}
       ${select('Type', 'type', Object.entries(kinds).map(([id, name]) => ({ id, name })), query.get('type'), 'All types')}
       <p class="deleted-count" role="status">${data.total} ${data.total === 1 ? 'item' : 'items'}</p></form>
