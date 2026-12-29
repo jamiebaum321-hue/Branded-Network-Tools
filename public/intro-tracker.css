@@ -15,6 +15,10 @@
 .ov-stats small .ov-late { color: var(--c-red); font: inherit; }
 .ov-stats b.ov-quiet { color: var(--c-quiet); }
 
+/* "All caught up" beside a zero, and the open deals' value split by stage */
+.ov-stats .ov-ok { color: var(--c-green); font: inherit; font-weight: 500; white-space: nowrap; }
+.ov-ok .icon { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; stroke-width: 2.4; }
+
 /* One card per section, no boxes inside */
 .ov-card { background: var(--c-card); border: 1px solid var(--c-line); border-radius: var(--c-radius); overflow: hidden; scroll-margin-top: 16px; }
 .ov-card > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 8px 16px; }
@@ -30,7 +34,6 @@
 /* Today, Coming up, Recent replies: the title's link stretches over the whole row. Text wraps instead of being cut. */
 .ov-card ul { list-style: none; margin: 0; padding: 0; }
 .ov-item { display: grid; position: relative; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 84px 14px; align-items: center; gap: 12px; min-height: 48px; padding: 6px 16px; border-top: 1px solid var(--c-line); color: var(--c-ink); font-size: 13px; text-decoration: none; }
-.ov-next .ov-item { grid-template-columns: 48px minmax(0, 1fr) 14px; }
 .ov-item b { display: block; font-weight: 500; }
 .ov-item small { display: block; font-size: 12px; color: var(--c-second); }
 .ov-what { color: inherit; text-decoration: none; }
@@ -48,6 +51,27 @@
 .ov-more > summary { display: flex; align-items: center; min-height: 40px; padding: 0 16px; border: 0; border-top: 1px solid var(--c-line); border-radius: 0; background: none; color: var(--primary); font-size: 13px; font-weight: 500; cursor: pointer; list-style: none; }
 .ov-more > summary::-webkit-details-marker { display: none; }
 .ov-more[open] > summary { display: none; }
+
+/* Initials: a square tile for the client, a circle for a teammate who owns it, dashed when nobody does */
+.ov-client, .ov-owner > span:first-child { display: grid; place-items: center; background: var(--c-tint); color: #1d5387; font-size: 11px; font-weight: 600; line-height: 1; }
+.ov-client { width: 28px; height: 28px; border-radius: 6px; }
+.ov-client .icon { color: inherit; }
+.ov-owner { position: relative; width: 24px; }
+.ov-owner > span:first-child { width: 24px; height: 24px; border-radius: 50%; background: var(--c-fill); color: var(--c-second); font-size: 10px; }
+.ov-owner.is-open > span:first-child { border: 1px dashed #a9b6c2; background: none; }
+.ov-marked .ov-item { grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr) 24px 84px 14px; }
+.ov-next .ov-item { grid-template-columns: 48px 28px minmax(0, 1fr) 24px 14px; }
+/* An empty list: title, one sentence and its button on one line */
+.ov-slim { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 52px; padding: 8px 8px 8px 16px; }
+.ov-slim p { flex: 1 1 auto; margin: 0; font-size: 13px; color: var(--c-second); }
+.ov-slim .button { min-height: 36px; }
+.ov-slim .text-link { margin: 0 8px; }
+/* "Add next step": which deal or introduction */
+.ov-pick { margin-top: 12px; border: 1px solid var(--c-line); border-radius: var(--c-radius); overflow: hidden; }
+.ov-pick ul { list-style: none; margin: 0; padding: 0; }
+.ov-pick .ov-items:first-child > :first-child { border-top: 0; }
+.ov-pick .ov-item { grid-template-columns: 28px minmax(0, 1fr) auto 14px; min-height: 52px; }
+.ov-pick .ov-what { padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
 
 /* Introductions table */
 .intro-line { display: grid; grid-template-columns: minmax(0, 1fr) 108px; align-items: center; border-top: 1px solid var(--c-line); }
@@ -107,6 +131,7 @@
 .ov-stages b { font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
 .ov-stages .ov-quiet :is(small, b) { color: var(--c-quiet); }
 .ov-bar rect { fill: var(--stage); }
+.ov-bar-slim { width: 100%; height: 4px; margin: 6px 0 2px; }
 
 @media (hover: hover) {
   .ov-stats a:hover, .ov-item:hover, .ov-progress a:hover, .intro-line:not(.intro-line-head):hover, .intro-tile:not([aria-current]):hover { background: var(--c-page); }
@@ -135,7 +160,16 @@
   .ov-item > .icon, .ov-todo:empty { display: none; }
   .ov-add { min-height: 44px; margin-block: -8px; }
   .ov-todo { grid-column: 1 / -1; grid-row: 2; color: var(--c-second); }
-  .ov-next .ov-item { grid-template-columns: 48px minmax(0, 1fr); }
+  .ov-marked .ov-item { grid-template-columns: 28px minmax(0, 1fr) auto; }
+  .ov-marked .ov-todo { grid-column: 2; }
+  .ov-marked .ov-owner { grid-column: 3; grid-row: 2; justify-self: end; }
+  .ov-next .ov-item { grid-template-columns: 44px 28px minmax(0, 1fr) 24px; }
+  .ov-slim { gap: 4px 12px; padding: 8px 16px 12px; }
+  .ov-slim p { flex-basis: 100%; order: 1; }
+  .ov-slim h2 { flex: 1; }
+  .ov-slim .button { min-height: 44px; }
+  .ov-slim .text-link { order: 2; margin: 0 0 -8px; }
+  .ov-pick .ov-item { grid-template-columns: 28px minmax(0, 1fr) auto; }
   .intro-line-head { display: none; }
   .intro-line { grid-template-columns: minmax(0, 1fr) 80px; }
   .intro-line > .map-button { width: auto; height: 44px; padding: 0 8px; }
