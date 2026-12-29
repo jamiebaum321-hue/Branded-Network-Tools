@@ -34,3 +34,11 @@ test('only unfinished work shows a due date', () => {
   assert.match(page, /Taylor Reed/);
   assert.match(workView(record({}, { work }), owners, 'UTC', false, { id: 'u1' }), / · You/);
 });
+
+test('the Activity tab shows an Add activity button, and the form only in the popup', () => {
+  const page = workView(record({}), owners, 'UTC');
+  assert.match(page, /data-action="ws-log"[^>]*>.*?Add activity</);
+  assert.match(page, /No activity yet\./);
+  assert.doesNotMatch(page, /<form/);
+  assert.match(workView(record({}), owners, 'UTC', true), /data-form="ws-work"[\s\S]*type="submit"[^>]*>Add activity</);
+});

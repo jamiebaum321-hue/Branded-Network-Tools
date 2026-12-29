@@ -415,7 +415,7 @@ const forms = {
       if (value.kind === 'sent' && value.draft_id) input.draft_id = value.draft_id;
     }
     const result = await api(`/api/cards/${pathId(form.dataset.id)}/activity`, 'POST', input);
-    notify('Activity recorded.');
+    notify('Activity added.');
     navigate(`${location.pathname}#activity-${pathId(result.activity.id)}`);
   },
   async 'link-mail'(form, data) {
