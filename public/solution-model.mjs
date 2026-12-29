@@ -16,6 +16,8 @@ export const introKinds = {
   handoff:'Referred to another contact', scheduled:'Call scheduled', missed:'Call missed', meeting:'Call held',
   followup:'Follow-up sent', bcc:'Branded moved to BCC', note:'Note or transcript', outcome:'Outcome recorded'
 };
+// Asked, never assumed, wherever an introduction is logged: introductions are most of the client's weekly update.
+export const reportChoices = [{id:'yes',name:'Yes, show it'},{id:'no',name:'No, keep it internal'}];
 export const introOrigins = {intake:'Client intake',network:'Branded network',hubspot:'HubSpot',client:'Client recommendation',other:'Other'};
 export const feeTypes = { referral:'Referral',assist:'Assist',success:'Success',other:'Other' };
 export const rateUnits = { percent:'Percent',order:'USD per order',fixed:'Fixed USD',discretionary:'Discretionary',external:'Separate agreement' };

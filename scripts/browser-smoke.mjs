@@ -268,6 +268,9 @@ await intakeUpload.locator('select').selectOption('logo');
   await dialog.getByLabel('Next action').fill('Ask Morgan for an introduction.');
   await dialog.getByRole('link',{name:'Intake 1'}).waitFor(); await button(dialog,'Save connection').click(); await node('Harbor Kitchens').getByText(/Strong/).waitFor();
   await node('Harbor Kitchens').click();await button(dialog,'Log activity').click();
+  // Nothing is chosen for you: what happened and whether the client sees it are both asked.
+  assert.equal(await dialog.getByLabel('What happened?').inputValue(),'');assert.equal(await dialog.getByLabel('Show in the client’s weekly update?').inputValue(),'');
+  await dialog.getByLabel('What happened?').selectOption('sent');await dialog.getByLabel('Show in the client’s weekly update?').selectOption('yes');
   await dialog.getByLabel('Shared Solutions mailbox was copied').check();
   await dialog.getByLabel('Update or outcome').fill('Introduced the operating team');
   await button(dialog,'Save activity').click();await node('Harbor Kitchens').getByText('Awaiting reply').waitFor();
@@ -358,7 +361,7 @@ const [exported]=await Promise.all([page.waitForEvent('download'),page.getByRole
   await page.getByRole('link',{name:/^\d+ Awaiting reply$/}).click();
   const targetRow=page.locator('.tracking-table tr').filter({hasText:'Harbor Kitchens'});await targetRow.waitFor();
   await button(targetRow,'Log activity').click();await dialog.getByLabel('What happened?').selectOption('handoff');
-  await dialog.getByLabel('Name',{exact:true}).fill('Sample CMO');await dialog.getByLabel('Next action').fill('Send product brief');await button(dialog,'Save activity').click();
+  await dialog.getByLabel('Name',{exact:true}).fill('Sample CMO');await dialog.getByLabel('Next action').fill('Send product brief');await dialog.getByLabel('Show in the client’s weekly update?').selectOption('no');await button(dialog,'Save activity').click();
   await page.getByRole('link',{name:/^\d+ All targets$/}).click();await targetRow.getByText('Send product brief').waitFor();
   await page.locator('main').getByRole('link',{name:'Project management',exact:true}).click();
   await page.locator('.project-tile').filter({hasText:'Weekly report'}).click();

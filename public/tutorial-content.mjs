@@ -10,6 +10,11 @@ const pausedWorkspace = name => guide(name, [
 ]);
 
 export const guides = {
+  overview: guide('Overview', [
+    ['.ov-due', 'Start with Due today', 'Everything overdue or due today, across introductions, deals and milestones. Use the button on a row to open it.'],
+    ['.intro-tiles', 'See where introductions stand', 'Select a status to list only those people, such as Needs follow-up.'],
+    [['.intro-row', '.ov-intros'], 'Record what happened', 'Select a person to see their history, then choose Log update for an email, a reply or a call.'],
+  ]),
   pipelines: guide('Pipelines', [
     ['[data-action="ws-new"]', 'Add an engagement', 'Choose New engagement, then select an existing client or create a client profile.'],
     ['.sales-board', 'Move a deal forward', 'Move from Initial Contact to Engagement and Proposal Sent. Drag to Signed / Won, confirm the amount, or move a lost opportunity to Lost.'],
@@ -198,6 +203,7 @@ export function guideFor(path, query, signedIn) {
     if (!page) return 'workspace';
     return detail ? (tab === 'activity' ? 'deal-activity' : 'deal-overview') : 'pipelines';
   }
+  if (area === 'introductions') return 'overview';
   if (area === 'projects') return query.has('client') ? 'project-client' : query.has('board') ? 'project-board' : 'projects';
   if (area === 'clients') {
     if (!page) return 'clients';

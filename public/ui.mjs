@@ -98,9 +98,9 @@ export function field(label, key, value = '', { type = 'text', required = false,
     ${glyph ? `<span class="field-control">${icon(glyph)}${input}</span>` : input}${hint ? `<small>${h(hint)}</small>` : ''}</label>`;
 }
 
-export function select(label, key, rows, selected = '', emptyLabel) {
+export function select(label, key, rows, selected = '', emptyLabel, required = false) {
   const choices = [...(emptyLabel ? [{ id: '', name: emptyLabel }] : []), ...rows];
-  return `<label class="field"><span>${h(label)}</span><select aria-label="${h(label)}" name="${h(key)}">${choices.map(row =>
+  return `<label class="field"><span>${h(label)}${required ? '<span class="required" aria-hidden="true"> *</span>' : ''}</span><select aria-label="${h(label)}" name="${h(key)}"${required ? ' required' : ''}>${choices.map(row =>
     `<option value="${h(row.id)}"${String(row.id) === String(selected ?? '') ? ' selected' : ''}>${h(row.name)}</option>`).join('')}</select></label>`;
 }
 

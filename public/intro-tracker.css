@@ -88,6 +88,7 @@ a.intro-row:hover { background: #f1f5f8; }
 .intro-timeline li::before { content: ''; position: absolute; left: -23px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: #b9c9d8; border: 2px solid var(--surface); }
 .intro-timeline li.latest::before { background: var(--primary); }
 .intro-timeline p { margin: 2px 0; color: #2b3b4a; overflow-wrap: anywhere; }
+.intro-timeline .button { min-height: 32px; padding-inline: 0; }
 .intro-timeline small { display: block; color: var(--muted); font-size: 12.5px; }
 .intro-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .intro-actions .button { display: inline-flex; align-items: center; gap: 7px; }
@@ -133,7 +134,7 @@ a.intro-row:hover { background: #f1f5f8; }
 .ov-soon .ov-bars svg { height: 48px; }
 .ov-next { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .ov-next li { display: flex; align-items: center; gap: 10px; font-size: 13.5px; }
-.ov-next b { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-next .text-link { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ov-date { flex: none; width: 52px; text-align: center; padding: 3px 0; border-radius: 6px; background: #fbe3a7aa; color: #7f5506; font-size: 12px; font-weight: 500; }
 /* Introductions: open count and status mix on the right of the title. */
 .ov-mix { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-size: 13px; color: var(--muted); }

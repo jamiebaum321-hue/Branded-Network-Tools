@@ -21,9 +21,9 @@ const board = { stages, deals: [
   deal('Signed Mid Stage', 'first_engagement', '2026-12-15', '2026-12-02T00:00:00Z'),
   deal('Client Only', 'active', '2026-12-15'),
 ] };
-const projects = [{ name: 'Northline', owner: 'Taylor Reed', steps: {
+const projects = [{ id: 'c1', name: 'Northline', owner: 'Taylor Reed', steps: {
   kickoff: { status: 'working', due: '2026-12-16' }, intake: { status: 'done', due: '2026-12-01' }, follow_1: { status: 'waiting', due: '2026-12-21' } } }];
-const library = [{ name: 'Onboarding', done: 3, total: 12 }];
+const library = [{ id: 'onboarding', name: 'Onboarding', done: 3, total: 12, stage_ids: ['kickoff', 'intake'] }, { id: 'follow-ups', name: 'Client follow-ups', done: 0, total: 6, stage_ids: ['follow_1'] }];
 const html = introductionsPage(data, new URLSearchParams(), { id: 'u1', name: 'Taylor Reed' }, 'UTC', { board, projects, library });
 const dueSection = html.slice(html.indexOf('ov-due'), html.indexOf('ov-intros'));
 const text = s => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -40,6 +40,9 @@ test('Coming up names items due in the next two weeks only, beside Due today', (
   assert.match(next, /Dec 20 Soon Sam/);
   assert.match(next, /Dec 21 Northline/);
   assert.doesNotMatch(next, /Far Fay/);
+  // Each name opens its person or its client's row on the right board.
+  assert.match(dueSection, /href="\/introductions\?open=c1%7ESoon\+Sam"[^>]*>Soon Sam/);
+  assert.match(dueSection, /href="\/projects\?board=follow-ups&amp;client=c1"[^>]*>Northline/);
   assert.match(dueSection, /aria-label="6 items due in the next two weeks"/);
 });
 

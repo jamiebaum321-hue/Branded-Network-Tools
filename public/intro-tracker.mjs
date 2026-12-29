@@ -1,8 +1,8 @@
 // Overview page (/introductions): what is due today, then the introductions tracker (status filters,
 // people grouped by company or client, a side panel with one person's timeline), then a small "at a glance" row.
-import { btn, emptyState, field, formatDate, h, icon, select } from './ui.mjs';
+import { btn, emptyState, field, formatDate, h, icon, link, select } from './ui.mjs';
 import { mapButton } from './map-button.mjs';
-import { introKinds } from './solution-model.mjs';
+import { introKinds, reportChoices } from './solution-model.mjs';
 import { listTools } from './board-filters.mjs';
 
 export const statuses = { followup:'Needs follow-up', bcc:'Moved to BCC', waiting:'Waiting', replied:'Replied', notstarted:'Not started', closed:'Closed' };
@@ -93,7 +93,8 @@ function panel(i, data, query, user, zone) {
     ${i.next_action ? `<p class="intro-action">${icon('flag')}${h(i.next_action)}</p>` : ''}
     <h3>Updates</h3>
     ${i.events.length ? `<ol class="intro-timeline">${i.events.map((e, n) => `<li${n === 0 ? ' class="latest"' : ''}><b>${h(introKinds[e.kind] || e.kind)}</b>
-      ${e.notes ? `<p>${h(e.notes)}</p>` : ''}<small>${h(formatDate(e.at, zone, { year: undefined }))} · ${h(e.author)}</small></li>`).join('')}</ol>` : '<p class="muted">No updates logged yet.</p>'}
+      ${e.notes ? `<p>${h(e.notes)}</p>` : ''}<small>${h(formatDate(e.at, zone, { year: undefined }))} · ${h(e.author)}${e.reportable === false ? ' · Internal' : ''}</small>
+      ${e.id ? btn('Edit', { action: 'intro-edit', kind: 'quiet', data: `data-client="${h(i.client_id)}" data-key="${h(i.key)}" data-event="${h(e.id)}" aria-label="Edit ${h(introKinds[e.kind] || e.kind)}"` }) : ''}</li>`).join('')}</ol>` : '<p class="muted">No updates logged yet.</p>'}
     <div class="intro-actions"><a class="button primary" href="${h(mail)}">${icon('mail')}Draft follow-up email</a>
       ${btn('Log update', { action: 'intro-log', data: `data-client="${h(i.client_id)}" data-key="${h(i.key)}"` })}</div>
     <a class="text-link" href="/clients/${h(i.client_id)}">Open ${h(i.client)} profile ${icon('arrow')}</a></aside>`;
@@ -104,17 +105,20 @@ const shortDate = date => formatDate(date + 'T12:00:00Z', 'UTC', { year: undefin
 const stepName = key => key.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
 
 // Everything with a follow-up date: open introductions, open deals and unfinished project milestones.
-function dueItems(data, board, projects) {
+// `href` is where the item is handled; the Due today button and the Coming up name both go there.
+function dueItems(data, board, projects, library) {
   const items = [];
   for (const i of data.intros) if (i.status !== 'closed' && i.due) items.push({ due: i.due, kind: 'Introduction', title: i.person || i.company,
     sub: [i.company, 'for ' + i.client].filter(Boolean).join(' · '), todo: i.next_action, owner: i.owner,
-    link: `<a class="button" href="${h(href(new URLSearchParams(), { open: openKey(i) }))}">Open</a>` });
+    href: href(new URLSearchParams(), { open: openKey(i) }), open: 'Open' });
   // Same rule as the Pipelines page's open-deal count: not signed, and in a live stage (not Won or Lost).
   const live = new Set((board?.stages || []).filter(st => !['signed', 'dead'].includes(st.id)).map(st => st.id));
   for (const d of board?.deals || []) if (!d.signed_at && live.has(d.stage) && d.details?.due) items.push({ due: d.details.due, kind: 'Deal', title: d.company,
-    sub: d.title, todo: d.details.next_action, owner: d.owner, link: `<a class="button" href="/work/solutions/${h(encodeURIComponent(d.id))}">Open deal</a>` });
+    sub: d.title, todo: d.details.next_action, owner: d.owner, href: '/work/solutions/' + encodeURIComponent(d.id), open: 'Open deal' });
+  const boardOf = key => (library || []).find(b => b.stage_ids?.includes(key))?.id;
   for (const p of projects || []) for (const [key, step] of Object.entries(p.steps || {})) if (step.due && step.status !== 'done')
-    items.push({ due: step.due, kind: 'Milestone', title: p.name, sub: stepName(key), todo: step.notes, owner: p.owner, link: '<a class="button" href="/projects">Open projects</a>' });
+    items.push({ due: step.due, kind: 'Milestone', title: p.name, sub: stepName(key), todo: step.notes, owner: p.owner,
+      href: boardOf(key) ? '/projects?' + new URLSearchParams({ board: boardOf(key), client: p.id }) : '/projects', open: 'Open project' });
   return items.sort((a, b) => a.due.localeCompare(b.due));
 }
 
@@ -125,7 +129,7 @@ function looksDone(library) {
   if (!total) return null;
   const target = boards.length === 1 ? '/projects?board=' + encodeURIComponent(boards[0].id) : '/projects';
   return { kind: 'Milestones', title: total + (total === 1 ? ' milestone looks done' : ' milestones look done'), sub: boards.map(p => p.name).join(' · '),
-    todo: total === 1 ? 'Confirm it' : 'Confirm them', owner: ' ', link: `<a class="button" href="${h(target)}">Review</a>` };
+    todo: total === 1 ? 'Confirm it' : 'Confirm them', owner: ' ', href: target, open: 'Review' };
 }
 
 // The next two weeks, day by day. The Today bar includes late items, so it matches the Due today count.
@@ -143,13 +147,13 @@ function dueToday(items, today, library) {
   const hint = looksDone(library);
   const now = [...(hint ? [hint] : []), ...items.filter(i => i.due <= today)], soon = items.filter(i => i.due > today && i.due < addDays(today, 14)).slice(0, 3);
   const when = i => i.due < today ? `<span class="ov-late">Overdue since ${h(shortDate(i.due))}</span>` : '';
-  const next = soon.length ? `<h3>Coming up</h3><ul class="ov-next">${soon.map(i => `<li><span class="ov-date">${h(shortDate(i.due))}</span><b>${h(i.title)}</b></li>`).join('')}</ul>` : '';
+  const next = soon.length ? `<h3>Coming up</h3><ul class="ov-next">${soon.map(i => `<li><span class="ov-date">${h(shortDate(i.due))}</span>${link(i.href, i.title)}</li>`).join('')}</ul>` : '';
   return `<section class="ov-section ov-due" aria-labelledby="ov-due-title"><div class="ov-head"><div class="ov-title"><h2 id="ov-due-title">Due today <span class="ov-count">${now.length}</span></h2>
     <p>Overdue and due today, across introductions, deals and milestones</p></div></div>
     <div class="ov-due-body"><div class="ov-due-main">
     ${now.length ? `<div class="ov-due-head" aria-hidden="true"><span>Type</span><span>Item</span><span>Next step</span><span>Owner</span><span></span></div>
       <ul>${now.map(i => `<li><span class="ov-kind kind-${i.kind.toLowerCase()}">${i.kind === 'Milestones' ? 'Milestone' : i.kind}</span><span class="ov-what"><b>${h(i.title)}</b><small>${h(i.sub || '')}</small></span>
-      <span class="ov-todo">${h(i.todo || '')}${when(i)}</span><span class="ov-owner">${h(i.owner || 'Unassigned')}</span>${i.link}</li>`).join('')}</ul>`
+      <span class="ov-todo">${h(i.todo || '')}${when(i)}</span><span class="ov-owner">${h(i.owner || 'Unassigned')}</span><a class="button" href="${h(i.href)}">${h(i.open)}</a></li>`).join('')}</ul>`
       : '<p class="ov-clear">Nothing is due today.</p>'}</div>
     <aside class="ov-soon" aria-label="Coming up"><h3>Next two weeks</h3>${twoWeeks(items, today)}${next}</aside></div></section>`;
 }
@@ -209,7 +213,7 @@ export function introductionsPage(data, query, user, zone, { board = null, proje
     <small>${items.length} ${items.length === 1 ? 'intro' : 'intros'}</small></header>
     ${items.map(i => row(i, data, query, zone, opened === i)).join('')}</section>`).join('');
   latest = data;
-  const items = dueItems(data, board, projects);
+  const items = dueItems(data, board, projects, library);
   return `<div class="intro-page"><header class="intro-title"><div><span>Solutions</span><h1>Overview</h1></div>
     ${btn('Add introduction', { action: 'intro-add', kind: 'primary', glyph: 'plus' })}</header>
     <div class="ov-sheet">${dueToday(items, data.today, library)}
@@ -223,7 +227,7 @@ export function introductionsPage(data, query, user, zone, { board = null, proje
 const teamOptions = (client, selected = '') => (client?.team || []).map(u =>
   `<option value="${h(u.id)}"${u.id === selected ? ' selected' : ''}>${h(u.name)}</option>`).join('');
 
-// "Add introduction": creates the person on the chosen client's Introduction map and logs the intro email as sent.
+// "Add introduction": creates the person on the chosen client's Introduction map and, when the email already went out, logs it.
 export function introController({ api, render, showDialog, notify, getZone }) {
   const connection = async (client, key) => {
     const node = (await api('/api/clients/' + encodeURIComponent(client) + '/workspace')).connections.find(n => n.key === key);
@@ -243,14 +247,17 @@ export function introController({ api, render, showDialog, notify, getZone }) {
       if (!data.clients.length) throw new Error('Add a client first.');
       const today = new Intl.DateTimeFormat('en-CA', { timeZone: getZone(), year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
       const due = new Date(Date.parse(today + 'T12:00:00Z') + 2 * day).toISOString().slice(0, 10);
-      const first = data.clients[0];
       showDialog('Add introduction', `<form class="stack" data-form="intro-add"><input type="hidden" name="source_key" value="${crypto.randomUUID()}">
         ${field('Person', 'person', '', { required: true, max: 150 })}${field('Company', 'company', '', { max: 180 })}
         ${field('Email (optional)', 'email', '', { type: 'email', max: 254 })}
-        ${select('Introduced to', 'client_id', data.clients.map(c => ({ id: c.id, name: c.name })), first.id)}
-        <label class="field"><span>Owner</span><select name="owner_id" aria-label="Owner"><option value="">Unassigned</option>${teamOptions(first)}</select></label>
+        ${select('Introduced to', 'client_id', data.clients.map(c => ({ id: c.id, name: c.name })), '', 'Choose a client', true)}
+        <label class="field"><span>Owner</span><select name="owner_id" aria-label="Owner"><option value="">Unassigned</option></select></label>
+        ${select('Has the introduction email been sent?', 'sent', [{ id: 'yes', name: 'Yes, already sent' }, { id: 'no', name: 'Not yet' }], '', 'Choose one', true)}
+        <div class="stack" data-when-sent hidden>${field('Date sent', 'sent_on', today, { type: 'date', required: true })}
+        ${select('Show in the client’s weekly update?', 'reportable', reportChoices, '', 'Choose one', true)}</div>
         ${field('Follow-up date', 'due', due, { type: 'date', required: true })}
         ${btn('Add introduction', { type: 'submit', kind: 'primary' })}</form>`);
+      sentFields(document.querySelector('#dialog [data-form="intro-add"]'));
     },
   };
   const forms = {
@@ -268,12 +275,22 @@ export function introController({ api, render, showDialog, notify, getZone }) {
       notify(due ? 'Follow-up date saved.' : 'Follow-up date cleared.');
     },
     'intro-add': async (f, v) => {
-      await api('/api/introductions', 'POST', Object.fromEntries(v));
+      const d = Object.fromEntries(v);
+      d.sent = d.sent === 'yes';
+      if (d.sent) d.reportable = d.reportable === 'yes';
+      await api('/api/introductions', 'POST', d);
       document.querySelector('#dialog').close();
       await render();
       notify('Introduction added.');
     },
   };
+  // The sent date and the weekly update question only apply once the email went out. A disabled field is neither required nor sent.
+  const sentFields = form => {
+    const group = form.querySelector('[data-when-sent]'), on = form.elements.sent.value === 'yes';
+    group.hidden = !on;
+    for (const input of group.querySelectorAll('input,select')) input.disabled = !on;
+  };
+  document.addEventListener('change', e => { if (e.target.matches('[data-form="intro-add"] [name="sent"]')) sentFields(e.target.form); });
   // Only the chosen client's team can own its introductions, so the owner list follows the client.
   document.addEventListener('change', e => {
     if (!e.target.matches('[data-form="intro-add"] [name="client_id"]')) return;

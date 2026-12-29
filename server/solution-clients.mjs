@@ -227,9 +227,10 @@ export function projectConnections(s,clients,today) {
 export const connectionSchema = object({
   client_id:str(80), key:text(64), version:revision, company:text(180), person:text(150), category,
   health:choice(...Object.keys(healthStates)), stage:choice(...Object.keys(relationshipStages)), next_action:text(400),
-  due:text(10), owner_id:text(80), notes:text(4000), contact_name:text(150), title:text(150), email:text(254), origin:choice('',...Object.keys(introOrigins)),
+  due:text(10), owner_id:text(80), notes:text(4000), contact_name:text(150), title:text(150), email:text(254), origin:choice('',...Object.keys(introOrigins)), reportable:bool,
 }, ['client_id','version','company','person','category','health','stage']);
 
+// Saving a connection is internal. `reportable` puts this save under "Connection updates" in the client's weekly update.
 export function saveConnection(s,a,input) {
   const d=validate(connectionSchema,input);
   clientFor(s,a,d.client_id);
@@ -249,7 +250,7 @@ export function saveConnection(s,a,input) {
       category=excluded.category,health=excluded.health,stage=excluded.stage,next_action=excluded.next_action,due=excluded.due,removed_at=NULL,
       owner_id=excluded.owner_id,notes=excluded.notes,version=excluded.version,title=excluded.title,email=excluded.email,origin=excluded.origin,contact_name=excluded.contact_name`,
       d.client_id,key,d.company,d.person,d.category,d.health,d.stage,d.next_action ?? old?.next_action ?? '',d.due ?? old?.due ?? '',(d.owner_id ?? old?.owner_id) || null,d.notes ?? old?.notes ?? '',next,iso(),d.title??old?.title??'',d.email??old?.email??'',d.origin??old?.origin??'',d.contact_name??old?.contact_name??'');
-    audit(s,a,'connection.saved','connection',key,d.client_id,{company:d.company,person:d.contact_name??d.person,health:d.health,stage:d.stage,next_action:d.next_action||'',due:d.due ?? old?.due ?? '',
+    audit(s,a,'connection.saved','connection',key,d.client_id,{company:d.company,person:d.contact_name??d.person,health:d.health,stage:d.stage,next_action:d.next_action||'',due:d.due ?? old?.due ?? '',...(d.reportable?{reportable:true}:{}),
       ...(old?changesBetween(old,s.get('SELECT category,health,stage,next_action,due,owner_id,notes,title,email,origin,contact_name FROM client_connections WHERE client_id=? AND node_key=?',d.client_id,key)):{})});
     return {key,version:next};
   });
@@ -281,6 +282,10 @@ export const introEventSchema=object({
   next_action:text(400),due:text(10),solutions_copied:bool,source_key:str(420)
 },['client_id','key','kind','occurred_at','source_key']);
 
+// The stage each kind of update moves an introduction to, and the newest update that counts.
+const eventStage={sent:'introduced',followup:'followup',no_reply:'followup',reply:'followup',handoff:'followup',scheduled:'followup',missed:'followup',meeting:'followup',bcc:'followup'};
+const latestState=events=>events.find(e=>Object.hasOwn(eventStage,e.kind) || e.kind==='outcome');
+
 export function recordIntroduction(s,a,input,config={}) {
   const d=validate(introEventSchema,input);
   clientFor(s,a,d.client_id);
@@ -310,8 +315,7 @@ export function recordIntroduction(s,a,input,config={}) {
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,idValue,d.client_id,d.key,d.kind,occurred,at,actorName(a),d.notes||'',d.recipient||'',d.recipient_title||'',d.recipient_email||'',
       d.next_action||'',d.due||'',Number(Boolean(d.solutions_copied)),d.source_key,d.meeting_at||'',d.internal_notes||'',Number(d.reportable!==false));
     // Backfilled history must not overwrite more recent relationship state.
-    const stage={sent:'introduced',followup:'followup',no_reply:'followup',reply:'followup',handoff:'followup',scheduled:'followup',missed:'followup',meeting:'followup',bcc:'followup'};
-    const lastState=node.events.find(e=>Object.hasOwn(stage,e.kind) || e.kind==='outcome');
+    const stage=eventStage, lastState=latestState(node.events);
     const latest=!lastState || occurred>=lastState.occurred_at;
     const newestAction=node.events.find(e=>e.next_action || e.due);
     const applyAction=!newestAction || occurred>=newestAction.occurred_at;
@@ -323,6 +327,35 @@ export function recordIntroduction(s,a,input,config={}) {
     audit(s,a,'introduction.activity','connection',d.key,d.client_id,{kind:d.kind,event:idValue,
       ...changesBetween(node,s.get('SELECT stage,next_action,due FROM client_connections WHERE client_id=? AND node_key=?',d.client_id,d.key))});
     return {id:idValue};
+  });
+}
+
+export const introEditSchema=object({
+  client_id:str(80),key:str(64),event:str(80),version:revision,kind:choice(...Object.keys(introKinds)),occurred_at:str(40),
+  notes:text(8000),internal_notes:text(8000),reportable:bool,meeting_at:text(40),recipient:text(150),recipient_title:text(150),recipient_email:text(254),solutions_copied:bool,
+},['client_id','key','event','version','kind','occurred_at','reportable']);
+
+// Corrects a saved update. The person's next action and follow-up date are their current plan, so they are changed on the person, not here.
+export function editIntroduction(s,a,input) {
+  requireHuman(a);
+  const d=validate(introEditSchema,input);
+  clientFor(s,a,d.client_id);
+  const occurred=time(d.occurred_at), meeting=d.meeting_at?time(d.meeting_at):'', address=d.recipient_email?email(d.recipient_email):'';
+  if(d.kind==='handoff' && ![d.recipient,d.recipient_title,address].some(Boolean)) throw new AppError(400,'Enter the person, role or email for the handoff.');
+  if(['note','outcome'].includes(d.kind) && !d.notes && !d.internal_notes) throw new AppError(400,'Describe the note or outcome.');
+  return s.tx(()=>{
+    const find=()=>clientWorkspace(s,a,d.client_id).connections.find(n=>n.key===d.key), node=find();
+    const old=s.get('SELECT * FROM connection_events WHERE id=? AND client_id=? AND node_key=?',d.event,d.client_id,d.key);
+    if(!node || !old) throw new AppError(404,'This update is no longer available. Refresh the page.');
+    if(node.version!==d.version) throw new AppError(409,'This introduction changed. Reopen the update to see the latest version.');
+    s.run(`UPDATE connection_events SET kind=?,occurred_at=?,notes=?,internal_notes=?,reportable=?,meeting_at=?,recipient=?,recipient_title=?,recipient_email=?,solutions_copied=? WHERE id=?`,
+      d.kind,occurred,d.notes||'',d.internal_notes||'',Number(d.reportable),meeting,d.recipient||'',d.recipient_title||'',address,Number(Boolean(d.solutions_copied)),d.event);
+    // The stage follows a corrected update only while the updates set it. A stage someone chose by hand stays.
+    const before=eventStage[latestState(node.events)?.kind], after=eventStage[latestState(find().events)?.kind];
+    s.run('UPDATE client_connections SET stage=?,version=version+1 WHERE client_id=? AND node_key=?',after && before===node.stage?after:node.stage,d.client_id,d.key);
+    audit(s,a,'introduction.activity_edited','connection',d.key,d.client_id,{event:d.event,...changesBetween(old,s.get(`SELECT kind,occurred_at,notes,internal_notes,reportable,
+      meeting_at,recipient,recipient_title,recipient_email,solutions_copied FROM connection_events WHERE id=?`,d.event))});
+    return {id:d.event};
   });
 }
 

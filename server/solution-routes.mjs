@@ -3,7 +3,7 @@ import { registerProjectLibrary } from './project-library.mjs';
 import { timeline } from './client-timeline.mjs';
 import { clientFor } from './store.mjs';
 import { checkLine, todayKey } from './engagements.mjs';
-import { clientWorkspace, recordIntroduction, removeConnection, saveClientNote, saveConnection, savePerson } from './solution-clients.mjs';
+import { clientWorkspace, editIntroduction, recordIntroduction, removeConnection, saveClientNote, saveConnection, savePerson } from './solution-clients.mjs';
 import { deleteClient, deletedClients, restoreClient } from './clients.mjs';
 import { projectGrid, saveBrief, saveStep } from './solution-projects.mjs';
 import { addIntroduction, introductionTracker } from './intro-tracker.mjs';
@@ -36,7 +36,7 @@ export function registerSolutionRoutes(route,s,config) {
   route('GET',root+'/project',({actor,ids,url})=>projectGrid(s,actor,url.searchParams.get('month') || todayKey(config.timeZone).slice(0,7),ids[0])[0]);
   route('PUT',root+'/project',({actor,ids,data})=>saveBrief(s,actor,ids[0],data));
   for (const [method,path,write] of [
-    ['POST','introductions/activity',recordIntroduction],['POST','notes',saveClientNote],['PUT','connections',saveConnection],
+    ['POST','introductions/activity',recordIntroduction],['PUT','introductions/activity',editIntroduction],['POST','notes',saveClientNote],['PUT','connections',saveConnection],
     ['PUT','people',savePerson],['PUT','milestones',saveStep],['DELETE','connections',removeConnection],
   ]) route(method,root+'/'+path,({actor,ids,data})=>{
     clientFor(s,actor,ids[0]);
