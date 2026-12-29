@@ -88,7 +88,6 @@ body { background: var(--soft); color: var(--ink); font-size: 15px; line-height:
   @keyframes orbit-turn { to { transform: rotate(360deg); } }
 }
 .bluehero + :where(div,section,nav,.panel,form) { margin-top: 16px; }
-.client-logo { width: 48px; height: 48px; object-fit: contain; padding: 4px; background: white; border-radius: 5px; }
 
 .board-heading, .board-heading > div:first-child { display: flex; align-items: center; flex-wrap: wrap; }
 .board-heading { justify-content: space-between; gap: 12px; }
@@ -165,18 +164,16 @@ body { background: var(--soft); color: var(--ink); font-size: 15px; line-height:
 .map-filter .stack, .project-menu > div, .workspace-menu, .period-nav, .map-node, .project-icons, .project-stages,
 .project-icons label, .client-picks, .engagement-list a, .ws-tabs, .subnav, .queue-row { border-radius: 6px; }
 /* Cards/boxes: rounder corners, lighter border, soft shadow */
-.panel, .project-tile, .project-grid-wrap, .intake-share, .relationship-map, .note, .client-card, .onboarding-entry,
+.panel, .project-tile, .project-grid-wrap, .relationship-map, .note, .onboarding-entry,
 .project-tile { border-color: var(--line); }
 .construction-panel, .sales-board .deal-column { border-radius: var(--radius-card); border-color: var(--line-card); box-shadow: var(--shadow-panel); }
-.project-glyph, .feed-icon, .stage-grip { color: var(--blue-fg); }
+.project-glyph, .stage-grip { color: var(--blue-fg); }
 .tile-body p, .tile-body small, .cell-note { color: var(--muted); }
 .project-menu summary, .map-node, .map-branch header { border-color: var(--line); }
 .project-menu button:hover, .client-match-list button:hover,
-:is(.step-cell,.client-tabs a,.workspace-menu a,.period-nav a):hover { background: var(--hover-wash); color: var(--blue-fg); }
+:is(.step-cell,.workspace-menu a,.period-nav a):hover { background: var(--hover-wash); color: var(--blue-fg); }
 .project-tile:hover, .deal-card:hover, .map-node:hover { border-color: #8babc6; }
-.client-card[data-accent], .client-card { --client-wash: #e3edf6; --client-rim: #d1dfe9; --client-ink: #245986; background: white; }
-.client-mark, .client-head .client-monogram, .avatar, .feed-icon { background: var(--blue-bg); color: var(--blue-fg); border-color: var(--line); box-shadow: none; }
-.client-mark { border-radius: 5px; }
+.avatar { background: var(--blue-bg); color: var(--blue-fg); border-color: var(--line); box-shadow: none; }
 .map-branch header, .project-icons label:has(input:checked), .engagement-list [aria-current] { color: var(--blue-fg); background: var(--blue-bg); border-color: #b8cddd; }
 .map-root { background: var(--hero); }
 .map-root span { color: #c7d6e3; }
@@ -187,10 +184,9 @@ body { background: var(--soft); color: var(--ink); font-size: 15px; line-height:
 .state-art .icon, .onboarding-symbol .icon { width: 42px; height: 42px; stroke-width: 1.25; }
 .onboarding-symbol { color: var(--primary); }
 .dot-solutions { background: var(--primary); }
-:is(.subnav,.ws-tabs,.client-tabs) a[aria-current=page] { color: var(--blue-fg); background: var(--iris-wash); border-color: var(--primary); }
+:is(.subnav,.ws-tabs) a[aria-current=page] { color: var(--blue-fg); background: var(--iris-wash); border-color: var(--primary); }
 .project-icons label:focus-within { outline-color: var(--focus); }
 .project-menu summary { border-color: var(--line); }
-.awaiting-intake { background: linear-gradient(110deg,#fff,#eef6fc) padding-box,linear-gradient(105deg,#397caf,#61bdce,#98a2d2,#d9ad77,#397caf) border-box; background-size: 100% 100%,240% 100%; }
 .toast { background: var(--navy); color: white; }
 dialog { border-radius: 8px; }
 dialog::backdrop { background: #10253d65; }
@@ -208,7 +204,6 @@ dialog::backdrop { background: #10253d65; }
 .tutorial-panel button:hover { background: var(--hover-wash); }
 #tutorial-steps i { background: #d7e2ec; } #tutorial-steps .done { background: var(--primary); }
 .tutorial-help button:focus-visible { outline-color: var(--focus) !important; }
-.feed-entry:first-child { border-radius: 6px 6px 0 0; } .feed-entry:last-child { border-radius: 0 0 6px 6px; }
 
 @media (max-width: 900px) {
   .bp-rail { align-items: center; gap: 14px; padding: 7px 16px; min-height: 57px; }

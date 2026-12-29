@@ -154,7 +154,8 @@ test('Notes & activity names the work status with the Update outcome wording', a
   const { clientFeed } = await import('../public/solution-ui.mjs');
   const feed = { items: [{ kind: 'work', id: 'w1', engagement_id: 'e1', at: '2026-12-18T10:00:00Z', author: 'Taylor Reed', title: 'Initial Contact → Proposal Sent', detail: 'done' }] };
   const out = clientFeed(feed, 'c1', 'UTC');
-  assert.match(out, /Status: Done/);
+  assert.match(text(out), /Done/);
+  assert.match(out, /Update outcome/);
   assert.doesNotMatch(text(out), / done Update outcome/);
 });
 

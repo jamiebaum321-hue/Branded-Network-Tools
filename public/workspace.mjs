@@ -1,13 +1,12 @@
 import { feeRow, readSca, scaEditor, scaSummary } from './sca-ui.mjs';
 import { contractValue, pipelineSummary, salesSummary } from './sales-summary.mjs';
-import { brand, btn, emptyState, field, formatDate, h, hero, hidden, icon, initials, link, outboundLink, pageHead, select, stageClass, stagePill, statCards } from './ui.mjs';
+import { brand, btn, emptyState, field, formatDate, h, hero, hidden, icon, initials, link, outboundLink, overdue, pageHead, select, stageClass, stagePill, statCards } from './ui.mjs';
 import { billingStates, kinds, labels, lines, money, stages, statuses } from './business-lines.mjs';
 import { pipelineEditor } from './pipeline-editor.mjs';
 import { applyFilters, applySort, boardFilterController, filterChips, filterDrawer, matchesSearch, searchText, sortMenu, toolButtons } from './board-filters.mjs';
 import { sections } from './intake-fields.mjs';
 import { blockedFileMessage, blockedFileName, fileLimitMiB, uploadPartBytes } from './solution-model.mjs';
-import { weekRange } from './week-range.mjs';
-import { bodySections, itemParts, shortDay } from './weekly-items.mjs';
+import { bodySections, itemParts, shortDay, shortRange } from './weekly-items.mjs';
 import { cancelButton, lastSentLine, mailStatus, mailTone, statusChip } from './email-status.mjs';
 
 const choices = (values) => Object.entries(values).map(([id, name]) => ({ id, name }));
@@ -34,10 +33,13 @@ const urlWith = (path, query, change) => {
 };
 const date = (at, zone) => (at ? h(formatDate(at, zone)) : '—');
 const followupDate = (row) => row.details.due || row.reply_followup?.due || '';
-const stamp = (row) => {
-  const due = followupDate(row);
-  return due ? `<time datetime="${h(due)}">${h(due)}</time>` : '';
+const localDay = (zone) => new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date());
+// A due date in words: "2d overdue" in red (the date shows on hover), "Today", or "Jan 3, 2027".
+const dueLabel = (due, zone) => {
+  const today = localDay(zone), late = due < today, text = formatDate(due + 'T12:00:00Z', 'UTC', { year: 'numeric' });
+  return `<time datetime="${h(due)}"${late ? ` class="is-late" title="Due ${h(text)}"` : ''}>${late ? overdue(due, today) : due === today ? 'Today' : h(text)}</time>`;
 };
+const stamp = (row, zone) => followupDate(row) && dueLabel(followupDate(row), zone);
 const currencyKeys = ['monthly', 'project_fee', 'deal_value', 'target', 'raised'];
 const workspaceKeys = {
   solutions: ['monthly', 'term', 'project_fee', 'deal_value', 'fee_percent', 'fee_terms', 'package'],
@@ -265,46 +267,47 @@ export function intakeAssets(info, token) {
   return `<div class="form-page">${filesBox('Logos and supporting files', files, `<div id="intake-files">${fileList(files, false)}</div>`, uploadForm(token, true),
     '<p class="quiet file-note">Upload existing files, including brand guidelines, decks, CRM exports and videos. Programs, scripts and web pages aren’t accepted. Choose a target, partner or team list to add entries from a CSV or Excel workbook with column headers.</p>')}</div>`;
 }
-// SCA tab card: filled fields show as label-above-value; empty ones fold into one "Not set yet" chip row.
-const factCard = (title, rows, extra = '', glyph = 'stack', fill = true) => {
+// Card on the engagement page and SCA tab: filled fields show as label-above-value; empty ones fold into one "Not set yet" line.
+const factCard = (title, rows, extra = '') => {
   const filled = rows.filter(([, v]) => v && v !== '—'), empty = rows.filter(([, v]) => !v || v === '—');
-  const share = rows.length ? Math.round((100 * filled.length) / rows.length) : 0;
-  return `<section class="panel stack fact-card"><h2><span class="fact-icon">${icon(glyph)}</span>${h(title)}<span class="fact-count"><span class="fact-bar" aria-hidden="true"><i class="w${Math.round(share / 10) * 10}"></i></span>${filled.length} of ${rows.length} set</span></h2>` +
+  return `<section class="panel stack fact-card"><h2>${h(title)}<span class="fact-count">${filled.length} of ${rows.length} set</span></h2>` +
     (filled.length ? fields(filled) : '') + extra +
-    (empty.length ? `<div class="fact-empty"><b>Not set yet</b>${empty.map(([k]) => `<span>${h(k)}</span>`).join('')}${fill ? '<button type="button" class="text-link fact-fill" data-action="ws-edit">Fill in</button>' : ''}</div>` : '') + '</section>';
+    (empty.length ? `<div class="fact-empty"><p><b>Not set yet:</b> ${empty.map(([k]) => h(k)).join(', ')}</p><button type="button" class="text-link fact-fill" data-action="ws-edit" aria-label="Fill in ${h(title)}">Fill in</button></div>` : '') + '</section>';
 };
+// Grey pill with a status dot: amber waiting, blue in progress, green done, grey not started.
 const billingTone = { pending: 'amber', set_up: 'blue', invoiced: 'blue', paid: 'green' };
 const pill = (text, tone) => `<span class="fact-pill ${tone}">${h(text)}</span>`;
 export function overview(data, owners, user, zone) {
   const e = data.deal,
     d = e.details;
-  const business = workspaceKeys[e.line].map((k) => [labels[k], detailValue(k, d[k])]);
+  // The contract value is already in the summary strip on a Solutions engagement, so its card leaves it out.
+  const business = workspaceKeys[e.line].filter((k) => e.line !== 'solutions' || k !== 'deal_value').map((k) => [labels[k], detailValue(k, d[k])]);
   if (e.line === 'capital' && d.raised != null && d.fee_percent != null)
     business.push(['Indicative fee on capital raised', h(money(Math.round((d.raised * d.fee_percent) / 100)))]);
   const billingState = d.billing_state || 'pending';
   // Owner, signed status and invoice setup live in the summary strip, so the cards below don't repeat them.
   const summary = `<div class="fact-summary">
-    <div><small>Owner</small><strong><span class="fact-avatar" aria-hidden="true">${h(initials(e.owner || ''))}</span>${h(e.owner || '—')}</strong></div>
+    <div><small>Owner</small><strong>${e.owner_id === user.id ? 'You' : h(e.owner || '—')}</strong></div>
     <div><small>Agreement</small>${e.signed_at ? pill('Signed ' + formatDate(e.signed_at, zone), 'green') : pill('Not signed', 'gray')}</div>
     <div><small>${h(labels.billing_state)}</small>${pill(billingStates[billingState] || billingState, billingTone[billingState] || 'gray')}</div>
     ${e.line === 'solutions' ? `<div><small>${h(labels.deal_value)}</small><strong${d.deal_value == null ? ' class="empty-value"' : ''}>${d.deal_value == null ? 'Not set' : h(money(d.deal_value))}</strong></div>` : ''}
-    <div><small>Team</small><strong>${data.team.length} ${data.team.length === 1 ? 'member' : 'members'}</strong></div></div>`;
+    <div><small>Team</small><strong${data.team.length ? '' : ' class="empty-value"'}>${data.team.length} ${data.team.length === 1 ? 'member' : 'members'}</strong></div></div>`;
   const engagement = factCard('Engagement', [
     ['Contact', h([d.contact, d.contact_email].filter(Boolean).join(' · ') || '—')],
     ['Next action', h(d.next_action || '—')],
-    ['Follow-up date', stamp(e) || '—'],
+    ['Follow-up date', stamp(e, zone) || '—'],
     ...(d.first_meeting_day ? [[labels.first_meeting_day, h(d.first_meeting_day)]] : []),
     ...(e.line==='solutions' && d.direction ? [['Contact direction',h(d.direction)]]:[]),
     ['Source', h(d.source || '—')],
     ['Source link', detailValue('source_url', d.source_url)],
     ['Outcome', h(d.outcome || '—')],
-  ], '', 'team');
-  const terms = factCard(e.line==='solutions'?'Strategic Collaboration Agreement':'Commercial terms', business, e.line==='solutions'?scaSummary(d):'', 'draft');
+  ]);
+  const terms = factCard(e.line==='solutions'?'Strategic Collaboration Agreement':'Commercial terms', business, e.line==='solutions'?scaSummary(d):'');
   const dispatches = data.dispatches
     .filter((x) => x.kind !== 'weekly_report')
     .map((x) => `<p class="fact-note">${icon('mail')}<span>${h(x.subject)} · ${h(x.recipient || 'Accounting recipient pending')}</span>${statusChip(x.status)}</p>`)
     .join('');
-  const accounting = factCard('Accounting handoff', billingKeys.filter((k) => k !== 'billing_state').map((k) => [labels[k], detailValue(k, d[k])]), dispatches, 'mail');
+  const accounting = factCard('Accounting handoff', billingKeys.filter((k) => k !== 'billing_state').map((k) => [labels[k], detailValue(k, d[k])]), dispatches);
   const team = user.role === 'admin'
     ? panel(
         'Engagement team',
@@ -401,34 +404,32 @@ function profileValue(key, v) {
 export function profileView(data,user) {
   const e=data.deal,submission=data.latest;
   const files=[...new Map([...(submission?.files || []),...data.files].map(f=>[f.id,f])).values()];
-  const latest=submission?link('/clients/'+e.client_id+'/submissions/'+submission.id,'View submission '+submission.version,'history'):'';
-  return `<div class="intake-summary"><h2>Client intake</h2>${latest}</div>
-    ${filesBox('Uploaded files', files, fileList(files)+deletedFiles(e.client_id,user), uploadForm(e.id,false,'asset'), '', 'intake-files')}
-    ${!submission?'':`<div class="intake-groups">${Object.entries(profileGroups).map(([name,keys])=>{
-      const values=keys.filter(k=>submission.answers[k]!==undefined && submission.answers[k]!=='' && (!Array.isArray(submission.answers[k])||submission.answers[k].length));
-      return `<section class="panel"><h3>${h(name)}</h3>${values.length?fields(values.map(k=>[fieldDefs[k]?.label||k,profileValue(k,submission.answers[k])])):'<p class="quiet">Not supplied.</p>'}</section>`;
-    }).join('')}</div>`}`;
+  const supplied=k=>submission.answers[k]!==undefined && submission.answers[k]!=='' && (!Array.isArray(submission.answers[k])||submission.answers[k].length);
+  const groups=submission?Object.entries(profileGroups).map(([name,keys])=>[name,keys.filter(supplied)]):[];
+  const missing=groups.filter(([,keys])=>!keys.length).map(([name])=>name);
+  // An answer whose question repeats the section's name shows without it.
+  const label=(name,k)=>{const text=fieldDefs[k]?.label||k;return `<dt${text.toLowerCase()===name.toLowerCase()?' class="visually-hidden"':''}>${h(text)}</dt>`;};
+  const answers=groups.filter(([,keys])=>keys.length).map(([name,keys])=>`<section><h3>${h(name)}</h3><dl>${keys.map(k=>`<div>${label(name,k)}<dd>${profileValue(k,submission.answers[k])}</dd></div>`).join('')}</dl></section>`).join('');
+  return `<div class="sca-layout"><div class="sca-main">${submission?`<div class="panel intake-answers">${answers}${missing.length?`<p class="intake-missing"><b>Not supplied:</b> ${missing.map(h).join(', ')}</p>`:''}</div>`
+    :`<div class="panel">${emptyState('No answers yet','They show here once the client submits the form.')}</div>`}</div>
+    <div class="sca-side">${filesBox('Uploaded files', files, fileList(files)+deletedFiles(e.client_id,user), uploadForm(e.id,false,'asset'), '', 'intake-files')}</div></div>`;
 }
 
 
 // Weekly update (screen only): one row per item with the date, the name in bold, then status tags.
-const weeklyIcons = { 'Introductions':'network', 'Social media activity':'reply', 'Press activity':'draft', 'Goals and deliverables':'target',
-  'Completed and outcomes':'check', 'Outstanding work':'clock', 'Introductions and next steps':'arrow', 'Connection updates':'link',
-  'Project milestones':'flag', 'Client notes':'edit', 'Intake and files':'intake', 'Pipeline changes':'board' };
 function weeklyRows(items) {
   const rows = items.map(itemParts), dated = rows.some((r) => r.date);
   return `<ul class="weekly-rows${dated ? '' : ' no-date'}">${rows.map((r) => `<li>${dated ? `<span class="weekly-date">${r.date ? `<time datetime="${h(r.date)}">${h(shortDay(r.date))}</time>` : ''}</span>` : ''}
     <span class="weekly-main multiline"><b>${h(r.title)}</b>${r.rest.map((p) => `<span>${h(p)}</span>`).join('')}</span>
-    <span class="weekly-tags">${r.tags.map((t) => `<span class="weekly-tag ${h(t.tone)}">${h(t.label)}</span>`).join('')}${r.due ? `<span class="weekly-tag due">Due ${h(shortDay(r.due))}</span>` : ''}</span></li>`).join('')}</ul>`;
+    <span class="weekly-tags">${r.tags.map((t) => `<span class="fact-pill ${h(t.tone)}">${h(t.label)}</span>`).join('')}${r.due ? `<span class="weekly-due">Due ${h(shortDay(r.due))}</span>` : ''}</span></li>`).join('')}</ul>`;
 }
 
-// The weekly update card, used for the live preview and for the sample (marked "Sample", with its own section ids).
-function weeklyArticle(report, prefix, sample = false) {
-  const full = report.sections.map((s, i) => ({ s, i })).filter(({ s }) => s.items.length), empty = report.sections.filter((s) => !s.items.length);
-  return `<article class="panel weekly-preview" aria-label="${sample ? 'Sample weekly update' : 'Weekly update preview'}"><header class="weekly-head"><div><small>Weekly update${sample ? '<span class="weekly-sample-badge">Sample</span>' : ''}</small><h3>${h(report.client)}</h3></div><p class="weekly-range">${icon('calendar')}<time datetime="${h(report.start_day)}">${h(weekRange(report.start_day, report.end_day))}</time></p></header>
-    ${full.length ? `<nav class="weekly-glance" aria-label="Sections with updates">${full.map(({ s, i }) => `<button type="button" data-action="weekly-jump" data-target="${prefix}-${i}">${h(s.title)}<b>${s.items.length}</b></button>`).join('')}</nav>` : ''}
-    ${full.map(({ s, i }) => `<section id="${prefix}-${i}"><h4><span class="weekly-icon">${icon(weeklyIcons[s.title] || 'stack')}</span>${h(s.title)}<span class="weekly-count" aria-label="${s.items.length} item${s.items.length === 1 ? '' : 's'}">${s.items.length}</span></h4>${weeklyRows(s.items)}</section>`).join('')}
-    ${empty.length ? `<div class="weekly-empty"><b>Nothing this week</b>${empty.map((s) => `<span>${h(s.title)}</span>`).join('')}</div>` : ''}</article>`;
+// The weekly update card, used for the live preview and for the sample (marked "Sample").
+const nothingThisWeek = (sections) => sections.length ? `<p class="weekly-empty"><b>Nothing this week:</b> ${sections.map((s) => h(s.title)).join(', ')}</p>` : '';
+function weeklyArticle(report, sample = false) {
+  const full = report.sections.filter((s) => s.items.length), empty = report.sections.filter((s) => !s.items.length);
+  return `<article class="panel weekly-preview" aria-label="${sample ? 'Sample weekly update' : 'Weekly update preview'}"><header class="weekly-head"><h3>${h(report.client)}${sample ? '<span class="fact-pill">Sample</span>' : ''}</h3><p class="weekly-range"><time datetime="${h(report.start_day)}">${h(shortRange(report.start_day, report.end_day))}</time></p></header>
+    ${full.map((s) => `<section><h4>${h(s.title)}</h4>${weeklyRows(s.items)}</section>`).join('')}${nothingThisWeek(empty)}</article>`;
 }
 // Made-up content for "View a sample weekly update", written in the same item format the real update uses.
 const sampleSections = [
@@ -451,26 +452,25 @@ function savedUpdate(r, zone, downloads) {
   const sections = bodySections(r.body), full = sections.filter((s) => s.items.length), empty = sections.filter((s) => !s.items.length);
   const status = mailStatus(r.status) ? statusChip(r.status) : r.status ? `<span class="mail-status">${h(r.status[0].toUpperCase() + r.status.slice(1))}</span>` : '';
   const content = sections.length
-    ? full.map((s) => `<div class="weekly-saved-section"><h5>${h(s.title)}<span class="weekly-count">${s.items.length}</span></h5>${weeklyRows(s.items)}</div>`).join('') +
-      (empty.length ? `<div class="weekly-empty"><b>Nothing this week</b>${empty.map((s) => `<span>${h(s.title)}</span>`).join('')}</div>` : '')
+    ? full.map((s) => `<div class="weekly-saved-section"><h5>${h(s.title)}</h5>${weeklyRows(s.items)}</div>`).join('') + nothingThisWeek(empty)
     : `<p class="multiline">${h(r.body)}</p>`;
-  return `<details class="weekly-saved-item"><summary class="disclosure"><span class="weekly-chevron">${icon('chevron')}</span><span class="weekly-saved-range">${h(weekRange(r.start_day, r.end_day))}</span>
+  return `<details class="weekly-saved-item"><summary class="disclosure"><span class="weekly-chevron">${icon('chevron')}</span><span class="weekly-saved-range">${h(shortRange(r.start_day, r.end_day))}</span>
     <span class="weekly-saved-rev">Revision ${h(r.version)}</span><span class="weekly-saved-to">${r.recipient ? `Sent ${h(formatDate(r.created_at, zone))} to ${h(r.recipient)}` : `Saved ${h(formatDate(r.created_at, zone))}`}</span>${status}</summary>
     <div class="weekly-saved-body">${content}<div class="actions">${downloads('/api/engagements/' + encodeURIComponent(r.engagement_id) + '/reports/' + encodeURIComponent(r.id) + '/', '?version=' + r.version)}</div></div></details>`;
 }
 
-// "Dec 14 – Dec 20, 2026"; both years shown when the week crosses New Year.
 export function reportsView(report,clientId,zone) {
   const period=new URLSearchParams({start_day:report.start_day,end_day:report.end_day,revision:report.revision});
   const downloads=(base,suffix='')=>[['pdf','Export PDF'],['xlsx','Export workbook']].map(([fmt,label])=>
     `<a class="button" href="${h(base+fmt+suffix)}" download>${icon('download')}${label}</a>`).join('');
-  return `<section class="weekly-update"><header class="section-toolbar"><h2>Weekly update</h2><div class="actions">${downloads('/api/clients/'+encodeURIComponent(clientId)+'/weekly-update/','?'+period)}${report.send?btn('Send to client',{action:'sol-weekly-send',kind:'primary',glyph:'mail',data:`data-client="${h(clientId)}" data-start="${h(report.start_day)}" data-end="${h(report.end_day)}"`}):''}</div></header>${report.send?lastSentLine(report.last_sent,zone):''}
-    <form class="report-period" data-form="filter">${hidden('tab','reports')}${field('Period starts','start_day',report.start_day,{type:'date',required:true})}
-    ${field('Period ends','end_day',report.end_day,{type:'date',required:true})}${submit('Update preview')}</form>
-    <details class="panel weekly-example"><summary class="disclosure"><span class="weekly-example-icon">${icon('eye')}</span><span class="weekly-example-text"><b>View a sample weekly update</b><small>See what a finished update looks like before you send one.</small></span><span class="weekly-example-cta"><span class="when-closed">Show sample</span><span class="when-open">Hide sample</span>${icon('down')}</span></summary>
-      <div class="weekly-example-body"><p class="weekly-example-note">${icon('info')}Made-up example. None of this is your client’s data.</p>${weeklyArticle({client:'Harbor Kitchen',start_day:'2026-12-14',end_day:'2026-12-20',sections:sampleSections},'sample-weekly',true)}</div></details>
-    ${weeklyArticle(report,'weekly')}
-    ${report.saved.length?`<details class="panel weekly-saved"><summary>Previously saved updates<span class="weekly-saved-count">${report.saved.length}</span></summary><div class="weekly-saved-list">${report.saved.map(r=>savedUpdate(r,zone,downloads)).join('')}</div></details>`:''}</section>`;
+  return `<section class="weekly-update"><h2 class="visually-hidden">Weekly update</h2><div class="weekly-bar"><form class="report-period" data-form="filter">${hidden('tab','reports')}${field('Period starts','start_day',report.start_day,{type:'date',required:true})}
+      ${field('Period ends','end_day',report.end_day,{type:'date',required:true})}${btn('Update preview',{type:'submit'})}</form>
+      <div class="actions">${downloads('/api/clients/'+encodeURIComponent(clientId)+'/weekly-update/','?'+period)}${report.send?btn('Send to client',{action:'sol-weekly-send',kind:'primary',glyph:'mail',data:`data-client="${h(clientId)}" data-start="${h(report.start_day)}" data-end="${h(report.end_day)}"`}):''}</div></div>
+    ${report.send?lastSentLine(report.last_sent,zone):''}
+    ${weeklyArticle(report)}
+    ${report.saved.length?`<details class="panel weekly-saved"><summary>Previously saved updates<span class="weekly-saved-count">${report.saved.length}</span></summary><div class="weekly-saved-list">${report.saved.map(r=>savedUpdate(r,zone,downloads)).join('')}</div></details>`:''}
+    <details class="panel weekly-example"><summary>See a sample weekly update</summary><p class="quiet">Made-up example. None of this is your client’s data.</p>
+      ${weeklyArticle({client:'Harbor Kitchen',start_day:'2026-12-14',end_day:'2026-12-20',sections:sampleSections},true)}</details></section>`;
 }
 function detailView(columns, data, owners, user, query, zone) {
   const e = data.deal,
@@ -884,16 +884,11 @@ async function uploadFiles(f,values,external) {
       await clientMatches('',document.querySelector('.client-match-list'));
     },
     'ws-use-client':b=>engagementForm(b.dataset.id),
-    // Section chips at the top of the weekly preview jump to their section without changing the URL.
-    'weekly-jump': b=>{
-      const target=document.getElementById(b.dataset.target);
-      target?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
-    },
     // The Overview's "Add next step" passes the deal and the field to start in; the deal page passes neither.
     'ws-edit': async b => {
       const { deal } = await (b.dataset.focus?api('/api/engagements/'+encodeURIComponent(b.dataset.id)):currentDeal());
       const account=location.pathname.startsWith('/clients/');
-      showDialog(account?'Edit SCA and billing':'Edit engagement',editForm(deal,await eligible(deal.line),getUser()));
+      showDialog(account?'Edit agreement and billing':'Edit engagement',editForm(deal,await eligible(deal.line),getUser()));
       if(account) for(const group of document.querySelectorAll('#dialog .ws-fold')) group.open=true;
       if(b.dataset.focus) document.querySelector(`#dialog [name="${CSS.escape(b.dataset.focus)}"]`)?.focus();
     },

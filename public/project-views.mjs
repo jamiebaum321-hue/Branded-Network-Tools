@@ -1,9 +1,8 @@
 import { btn, emptyState, field, h, hidden, icon, link, overdue, pageHead, select, statCards } from './ui.mjs';
-import { weekRange } from './week-range.mjs';
 import { submittedAnswer } from './views.mjs';
 import { sections } from './intake-fields.mjs';
 import { introKinds, relationshipStages } from './solution-model.mjs';
-import { shortDay } from './weekly-items.mjs';
+import { shortDay, shortRange } from './weekly-items.mjs';
 import { lines } from './business-lines.mjs';
 import { lastSentLine } from './email-status.mjs';
 import { milestoneStates, projectIcons } from './solution-model.mjs';
@@ -88,14 +87,14 @@ function reviewControls(data,client) {
       const key=section.fields[0].key,entry=data.checklist.find(r=>r.section===key);
       const supplied=section.fields.filter(f=>Array.isArray(sub.answers[f.key])?sub.answers[f.key].length:sub.answers[f.key]);
       return `<fieldset class="review-section" data-review="${h(key)}"><legend>${h(section.title)}</legend>${supplied.length?`<details><summary>View supplied answers (${supplied.length})</summary><dl>${supplied.map(f=>`<dt>${h(f.label)}</dt><dd>${submittedAnswer(f,sub.answers[f.key])}</dd>`).join('')}</dl></details>`:'<small>No answers supplied in this section.</small>'}
-        ${key==='billing_name'?reviewLink('/clients/'+client+'?tab=account','Review SCA and billing terms'):''}<label class="check"><input type="checkbox" name="reviewed" ${entry?.reviewed?'checked':''}>Reviewed</label>${field('Missing items or follow-up','section_notes',entry?.notes,{max:1000})}</fieldset>`;
+        ${key==='billing_name'?reviewLink('/clients/'+client+'?tab=account','Review agreement and billing terms'):''}<label class="check"><input type="checkbox" name="reviewed" ${entry?.reviewed?'checked':''}>Reviewed</label>${field('Missing items or follow-up','section_notes',entry?.notes,{max:1000})}</fieldset>`;
     }).join('');
 }
 // "Dec 28 – Jan 3" for a week, with years once neither end is in the current one, and "December 2026" for a month.
 function periodLabel(result,cadence) {
   if(cadence==='month') return new Intl.DateTimeFormat('en',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(result.month+'-01T12:00:00Z'));
   const end=new Date(Date.parse(result.week+'T12:00:00Z')+6*86400000).toISOString().slice(0,10),year=localDate(result.time_zone).slice(0,4);
-  return [result.week,end].some(d=>d.startsWith(year))?shortDay(result.week)+' – '+shortDay(end):weekRange(result.week,end);
+  return shortRange(result.week,end,year);
 }
 function periodNav(result,p,cadence) {
   if(cadence==='once') return '';

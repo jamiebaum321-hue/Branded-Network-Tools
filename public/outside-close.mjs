@@ -86,10 +86,10 @@ export function outsideClose() {
       return;
     }
     pressed = null;
-    if (document.querySelector('dialog[open]')) return;
 
-    // 2) ••• and dropdown menus.
+    // 2) ••• and dropdown menus, including those inside a popup or side panel.
     for (const menu of document.querySelectorAll(menus)) if (!menu.contains(target)) menu.open = false;
+    if (document.querySelector('dialog[open]')) return;
 
     // 3) The Introductions side panel (not a dialog): close it unless the click was on something that does its own thing,
     //    like another person's row, so that click still opens that person.

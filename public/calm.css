@@ -57,3 +57,62 @@
   .page-head h1 { font-size: 24px; }
   .page-actions .button { min-height: 44px; }
 }
+
+/* Agreement & billing in Client Portal. The engagement page shows the same cards.
+   Summary strip, then fact cards on the left with files and team on the right. */
+.sca-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 320px); align-items: start; gap: var(--c-gap); margin: 16px 0; }
+.sca-main, .sca-side { display: grid; gap: var(--c-gap); align-content: start; min-width: 0; }
+.fact-summary, .sca-layout .panel { margin: 0; padding: 16px; gap: 12px; border: 1px solid var(--c-line); border-radius: var(--c-radius); background: var(--c-card); box-shadow: none; }
+.sca-layout .panel > h2, .file-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; color: var(--c-ink); font-size: 15px; font-weight: 600; line-height: 20px; }
+.sca-layout .file-head { padding: 0; border: 0; }
+.fact-count, .sca-layout .file-count { margin-left: auto; padding: 0; background: none; color: var(--c-quiet); font: 400 12px/20px Inter, sans-serif; white-space: nowrap; }
+.fact-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 12px 16px; }
+.fact-summary > div { display: grid; align-content: start; justify-items: start; gap: 4px; min-width: 0; }
+.fact-summary small, .fact-card .deal-facts dt { color: var(--c-second); font: 400 12px/16px Inter, sans-serif; }
+.fact-summary strong, .fact-card .deal-facts dd { margin: 0; color: var(--c-ink); font-size: 14px; font-weight: 500; line-height: 22px; overflow-wrap: anywhere; }
+.fact-card .deal-facts dd { margin-top: 2px; }
+.fact-summary strong.empty-value { color: var(--c-quiet); font-weight: 400; }
+.fact-card .deal-facts { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; padding: 0; }
+.fact-card .deal-facts > div, .fact-card .deal-facts > div:first-child, .fact-card .deal-facts > div:last-child { display: block; padding: 0; border: 0; }
+.fact-card h3 { margin: 4px 0 0; font-size: 14px; font-weight: 600; }
+.fact-empty { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; color: var(--c-second); font-size: 13px; line-height: 20px; }
+.fact-empty p { margin: 0; }
+.fact-empty b { font-weight: 500; }
+.fact-empty .fact-fill { flex: none; min-height: 24px; padding: 0; border: 0; background: none; color: var(--primary); font-size: 13px; font-weight: 500; cursor: pointer; }
+.fact-empty .fact-fill:hover { text-decoration: underline; }
+.deal-facts + .fact-empty, .fact-note + .fact-empty { padding-top: 12px; border-top: 1px solid var(--c-line); }
+.fact-pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 99px; background: var(--c-fill); color: var(--c-ink); font: 500 12px/18px Inter, sans-serif; white-space: nowrap; }
+.fact-pill::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--c-stage-other); }
+.fact-pill.amber::before { background: var(--c-amber-dot); }
+.fact-pill.blue::before { background: var(--primary); }
+.fact-pill.green::before { background: var(--c-green); }
+.fact-pill.red::before { background: var(--c-red); }
+.fact-note { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--c-ink); font-size: 13px; }
+.fact-note > .icon { flex: none; width: 16px; height: 16px; color: var(--c-quiet); }
+/* The email status chip, as a grey pill with a dot. settings.css gives it a grid position; reset that here. */
+.fact-note > .mail-status { display: inline-flex; align-items: center; gap: 6px; grid-row: auto; grid-column: auto; margin-left: auto; padding: 2px 10px; background: var(--c-fill); color: var(--c-ink); }
+.fact-note > .mail-status::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--c-stage-other); }
+.fact-note > .mail-status.wait::before { background: var(--c-amber-dot); }
+.fact-note > .mail-status.ok::before { background: var(--c-green); }
+.fact-note > .mail-status.bad::before { background: var(--c-red); }
+.sca-layout .is-late { white-space: nowrap; color: var(--c-red); font-weight: 500; }
+/* Files, team and access: one blue button per page, so theirs are plain. The purpose menu gets its own line so its text fits. */
+.sca-side .file-empty { padding: 0; border: 0; color: var(--c-second); font-size: 13px; }
+.sca-side .file-empty .icon { display: none; }
+.sca-side .file-drop { gap: 4px; padding: 16px 12px; border: 1px dashed #c5d0da; border-radius: var(--c-radius); background: none; }
+.sca-side .file-drop > .icon { padding: 0; background: none; color: var(--c-second); }
+.sca-side .file-drop b { font-size: 13px; }
+.sca-side .file-drop small { text-wrap: balance; color: var(--c-second); font-size: 12px; }
+.sca-side .file-actions { grid-template-columns: minmax(0, 1fr); }
+:is(.sca-side, .client-access) .button.primary { min-height: 36px; border: 1px solid #cfd8e0; background: var(--c-card); color: var(--c-ink); box-shadow: none; }
+:is(.sca-side, .client-access) .button.primary:hover { background: var(--c-fill); }
+.sca-side .field :is(select, input) { font-size: 14px; }
+#main .sca-side .check-list { padding: 0; margin: 0; }
+.sca-side .check { padding-inline: 0; font-size: 14px; }
+@media (max-width: 900px) { .sca-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .fact-summary { grid-template-columns: 1fr 1fr; }
+  :is(.sca-side, .client-access) .button.primary { min-height: 44px; }
+  .fact-empty { align-items: center; }
+  .fact-empty .fact-fill { min-height: 44px; }
+}

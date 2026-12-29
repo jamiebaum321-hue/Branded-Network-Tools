@@ -559,7 +559,7 @@ async function moreRows(button, type) {
     q.set('offset', next);
     result = await api(queryPath('/api/clients', q));
     target = document.querySelector('#client-list');
-    html = clientRows(result.items, zone);
+    html = clientRows(result.items, zone, user);
     cursor = result.next_offset;
   } else if (type === 'deleted') {
     q.set('offset', next);
