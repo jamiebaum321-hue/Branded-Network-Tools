@@ -20,14 +20,14 @@ const fieldset = (content) => `<div class="form-grid">${content}</div>`;
 const identity = row => `<div class="row-main"><strong>${h(row.person || row.company)}</strong>${row.person ? `<small>${h(row.company)}</small>` : ''}</div>`;
 const navArrow = () => `<span class="row-chevron">${icon('chevron')}</span>`;
 const sectionLabel = (title, glyph, tone = 'blue') => `<div class="section-label"><span class="section-icon ${h(tone)}">${icon(glyph)}</span><h2>${h(title)}</h2></div>`;
-// Official, unmodified brand files. ChatGPT's includes its name, so it stands in for the text label.
-const claudeLogo = '<img class="app-logo" src="/assets/apps/claude.svg" alt="" width="34" height="34">';
-const chatgptLogo = '<img class="app-lockup" src="/assets/apps/chatgpt.svg" alt="ChatGPT" width="144" height="44">';
-const claudeLabel = title => `<div class="section-label">${claudeLogo}<h2>${h(title)}</h2></div>`;
+// Official, unmodified brand files. Each lockup includes the app's name, so it stands in for the text label.
+const appLockups = { Claude: ['claude-name', 101, 22], 'Claude Code': ['claude-code-name', 160, 22], ChatGPT: ['chatgpt', 144, 44] };
+const appLockup = name => { const [file, width, height] = appLockups[name];
+  return `<span class="app-name"><img class="lockup-${file}" src="/assets/apps/${file}.svg" alt="${h(name)}" width="${width}" height="${height}"></span>`; };
+const claudeLabel = title => `<div class="section-label"><img class="app-logo" src="/assets/apps/claude.svg" alt="" width="34" height="34"><h2>${h(title)}</h2></div>`;
 // Only OAuth labels are set by the server. A personal key's name is typed by the user, so it never picks a logo.
-const connectionApp = row => row.method === 'oauth' && row.label === 'ChatGPT' ? chatgptLogo
-  : (row.method === 'oauth' && ['Claude','Claude Code'].includes(row.label) ? claudeLogo : `<span class="section-icon blue">${icon(row.method === 'key' ? 'lock' : 'network')}</span>`)
-    + `<strong>${h(row.label)}</strong>`;
+const connectionApp = row => row.method === 'oauth' && Object.hasOwn(appLockups, row.label) ? appLockup(row.label)
+  : `<span class="app-name"><span class="section-icon blue">${icon(row.method === 'key' ? 'lock' : 'network')}</span><strong>${h(row.label)}</strong></span>`;
 const disclosure = (title, glyph) => `<summary class="disclosure">${icon(glyph)}<span>${h(title)}</span><span class="disclosure-arrow">${icon('down')}</span></summary>`;
 const toolbar = (tab, controls) => `<div class="workspace-toolbar">${pipelineTabs(tab)}${controls}</div>`;
 const pageMore = (name, next) => next === null || next === undefined ? '' : `<div class="pagination">${btn('Load more', { action: name, endGlyph: 'down', data: `data-next="${h(next)}"` })}</div>`;
@@ -474,15 +474,14 @@ export function consentPage(info, user) {
 
 export function claudePanel(data, zone, team = false) {
   return `<section class="panel stack claude-connect">
-    <div class="section-head">${claudeLabel('Connect Claude')}
-      <a class="button" href="https://claude.ai/customize/connectors" target="_blank" rel="noopener noreferrer">Open Claude ${icon('arrow')}</a></div>
+    <div class="section-head">${sectionLabel('Connect an AI app','network')}</div>
     <div class="connector-url"><code>${h(data.endpoint)}</code>${btn('Copy connector URL',{action:'copy-connector',kind:'primary',glyph:'copy'})}</div>
-    <ol class="connector-steps">
+    <div class="connector-app">${appLockup('Claude')}<ol class="connector-steps">
       <li>In Claude, choose <strong>+ Add → Add custom connector</strong>. Paste this URL and continue.</li>
       <li>Name it <strong>Branded Tools</strong>. Choose <strong>OAuth</strong> and <strong>Automatic registration (DCR)</strong>.</li>
       <li>Choose <strong>Add</strong>, then connect. Sign in to Branded Tools and select <strong>Allow access</strong>.</li>
-    </ol>
-    <div class="connector-app">${chatgptLogo}<p class="muted">Use the same URL: add it as a custom connector with OAuth (ChatGPT developer mode), then select <strong>Allow access</strong>. It gets the same permissions as Claude.</p></div>
+    </ol><a class="button" href="https://claude.ai/customize/connectors" target="_blank" rel="noopener noreferrer">Open Claude ${icon('arrow')}</a></div>
+    <div class="connector-app">${appLockup('ChatGPT')}<p>Use the same URL: add it as a custom connector with OAuth (ChatGPT developer mode), then select <strong>Allow access</strong>. It gets the same permissions as Claude.</p></div>
     <p class="muted">Claude and ChatGPT use your permissions and stay connected until revoked. Password resets and account deactivation disconnect it.</p>
     <div><h3>${team ? 'Team connections' : 'My connections'}</h3>
       ${data.connections.length ? data.connections.map(row => `<div class="admin-row">
