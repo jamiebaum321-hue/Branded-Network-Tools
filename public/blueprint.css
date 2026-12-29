@@ -357,8 +357,14 @@ dialog::backdrop { background: #10253d65; }
 .claude-connect h3, .claude-connect details p { margin-block: 10px; }
 .claude-connect .admin-row { padding-inline: 0; grid-template-columns: minmax(0,1fr) auto; column-gap: 1rem; }
 .claude-connect .admin-row > div:last-child { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+.app-logo { display: block; flex: 0 0 auto; width: 34px; height: 34px; }
+.app-lockup { display: block; flex: 0 0 auto; width: 144px; height: 44px; margin-left: -8px; }
+.connector-app { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border: 1px solid #d3e1ee; border-radius: 6px; }
+.connector-app p { margin: 0; min-width: 0; }
+.connection-app { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
 .claude-consent { margin-top: 20px; line-height: 1.55; overflow-wrap: anywhere; }
 @media (max-width: 600px) {
+  .connector-app { flex-direction: column; align-items: flex-start; gap: 4px; }
   .claude-connect .admin-row { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
   .claude-connect .admin-row > div:last-child { align-self: flex-start; }
 }
