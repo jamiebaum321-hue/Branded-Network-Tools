@@ -441,8 +441,8 @@ const [exported]=await Promise.all([page.waitForEvent('download'),page.getByRole
   }
   await switchTo('Solutions'); await heading(page,'Pipelines');
   await page.getByRole('link',{name:'Settings',exact:true}).click(); await heading(page,'Settings');
-  await page.getByRole('link',{name:'Workspace settings',exact:true}).click(); await page.getByRole('heading',{name:'Team access'}).waitFor();
-  await page.getByRole('link',{name:'Team',exact:true}).click(); await button(page,'Invite people').click();
+  await page.getByRole('link',{name:'Workspace access',exact:true}).click(); await page.getByRole('heading',{name:'Workspace access',exact:true}).waitFor();
+  await page.getByRole('link',{name:'People',exact:true}).click(); await button(page,'Invite people').click();
   await dialog.getByLabel('Name',{exact:true}).fill('Invited staff'); await dialog.getByLabel('Email',{exact:true}).fill('invited@example.test');
   const [invite]=await Promise.all([page.waitForResponse((r)=>r.url().endsWith('/admin/accounts') && r.request().method()==='POST'),button(dialog,'Invite person').click()]);
   const memberView=await browser.newContext(), member=await memberView.newPage(); watch(member); activePage=member;

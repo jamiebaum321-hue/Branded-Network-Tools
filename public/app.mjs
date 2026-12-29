@@ -149,7 +149,7 @@ function navigate(path, { replace = false } = {}) {
 
 // On phones the Settings and client tabs are one swipeable row, so bring the open tab to the middle.
 function centreOpenTab() {
-  const tab = main.querySelector(':is(.admin-tabs,.client-tabs) [aria-current="page"]'), row = tab?.parentElement;
+  const tab = main.querySelector(':is(.settings-nav,.client-tabs) [aria-current="page"]'), row = tab?.closest('nav');
   if (row) row.scrollLeft += tab.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - tab.offsetWidth) / 2;
 }
 
@@ -315,7 +315,7 @@ async function render({ focus = false } = {}) {
       const ctx = await ctxPromise;
       if (current !== revision) return;
       context = ctx;
-      html = adminPage(tab, data, ctx, query, zone, imported, tab==='operations'?operations(data):tab==='email'?emailDelivery(data):tab==='deleted'?deletedPage(data,query,zone):'');
+      html = adminPage(tab, data, ctx, query, zone, imported, tab==='operations'?operations(data):tab==='email'?emailDelivery(data,zone):tab==='deleted'?deletedPage(data,query,zone):'');
     } else throw new RequestError(404, { error: 'This page doesn’t exist.' });
     if (current !== revision) return;
     show(html, focus, hash, path.startsWith('/inquire/') && history.state?.inquirySent ? 'received' : undefined);
@@ -633,7 +633,7 @@ const actions = {
   alerts: showAlerts,
   'mark-alerts': async button => { await api('/api/alerts/seen', 'POST', { ids: button.dataset.ids.split(',') }); await showAlerts(); },
   account: () => showDialog('Account', `<div class="stack"><div><strong>${h(user.name)}</strong><p class="muted">${h(user.email)}</p></div>
-    <div class="actions">${link('/profile','My profile','user')}${user.role==='admin'?link('/admin','Team settings','settings'):''}${btn('Sign out', { action: 'logout', glyph: 'logout' })}</div></div>`, { glyph: 'user' }),
+    <div class="actions">${link('/profile','My profile','user')}${user.role==='admin'?link('/admin','Settings','settings'):''}${btn('Sign out', { action: 'logout', glyph: 'logout' })}</div></div>`, { glyph: 'user' }),
   logout: async () => { await api('/api/session/logout', 'POST'); user = null; context = null; navigate('/signin', { replace: true }); },
   'close-dialog': () => dialog.close(),
   'clear-filters': () => navigate(location.pathname),

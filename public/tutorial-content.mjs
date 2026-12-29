@@ -86,24 +86,24 @@ export const guides = {
     [['.version-changes', '.grid-two'], 'Check what changed', 'When there is an earlier version, the changes section lists revised answers and files.'],
     ['a[download]', 'Export a copy', 'Choose Export PDF to download this version, then use Back to notes and activity to return to the timeline.'],
   ]),
-  'settings-team': guide('Team settings', [
+  'settings-team': guide('People', [
     ['[data-action="invite-account"]', 'Invite a teammate', 'Choose Invite people. Enter their name and email, then select their role and workspace access.'],
     ['.admin-list', 'Check their invitation', 'An invited teammate becomes Active after choosing a password. Open their row to resend a pending invitation.'],
     ['.admin-list summary', 'Help someone sign in', 'Open an active account and choose Email password reset. They can also use Forgot password? on the sign-in page.'],
   ]),
-  'settings-operations': guide('Workspace settings', [
-    ['.ws-detail-grid > :first-child', 'Assign workspace access', 'Expand a team member in Team access to choose the workspaces they can open.'],
+  'settings-operations': guide('Workspace access', [
+    ['.access-list', 'Assign workspace access', 'Open a person to choose the workspaces they can open.'],
     ['[data-action="ws-source"]', 'Create an inquiry link', 'Choose an owner for a new inquiry link. Copy the link from its entry to share it.'],
-    ['.ws-detail-grid > :last-child', 'Share inquiry links', 'Each link shows how many inquiries it brought in and how many signed.'],
+    ['.inquiry-links', 'Share inquiry links', 'Each link shows how many inquiries it brought in and how many signed.'],
   ]),
   'settings-email': guide('Email delivery', [
-    ['.email-delivery > :first-child', 'Check how email is sent', 'Delivery configuration shows the email service in use. Accounting shows where signed-deal handoffs go.'],
+    ['.email-setup', 'Check how email is sent', 'Connected means the app can send email. Below it is the address that gets signed-deal handoffs.'],
     ['#email-delivery', 'Review email delivery', 'Find a message by recipient and subject. Its status shows whether the provider accepted it or it needs attention.'],
-    ['.mail-note', 'Know what Accepted means', 'Accepted means the email service took the message. Check a client’s Emails tab for that client’s history.'],
+    ['.sent-messages .map-info', 'Know what Accepted means', 'Accepted means the email service took the message. Check a client’s Emails tab for that client’s history.'],
   ]),
   'settings-audit': guide('Audit log', [
     ['[name="user_id"]', 'Choose a user', 'Select a user to review their activity, or keep All users to see the whole team.'],
-    ['[name="module"]', 'Narrow the results', 'Pick a module or date range, type in Action to find one fast (like "Del" for Deleted), or search by name or ID, then choose Apply.'],
+    ['[name="module"]', 'Narrow the results', 'Pick a module or date range, type in Action to find one fast (like "Del" for Deleted), or search by name or ID. The list updates as you go.'],
     ['.audit-panel', 'Read an event', 'Each row shows what changed, who did it and when. Select a row or the eye icon to open its details. Deleted clients, files, projects and map connections can be restored from there.'],
   ]),
   'settings-deleted': guide('Recently deleted', [
@@ -111,12 +111,12 @@ export const guides = {
     ['.deleted-items [name="type"]', 'Show one type', 'Choose Client, Project, File or Map connection to shorten the list.'],
     ['.deleted-items .audit-panel', 'Restore it', 'Choose Restore to put an item back where it was. If its client is deleted too, restore the client first.'],
   ]),
-  'settings-import': guide('Import JSON', [
-    ['[name="file"]', 'Select an export', 'Choose the version 1 JSON export you want to import.'],
+  'settings-import': guide('Import', [
+    ['[name="file"]', 'Select an export', 'Drop the prepared JSON file here, or browse for it.'],
     ['[data-form="preview-import"] button', 'Preview the changes', 'Choose Preview import to see how many records will be added, skipped or rejected.'],
     [['[data-action="apply-import"]', '[data-form="preview-import"]'], 'Apply the reviewed import', 'Correct any errors and preview again. Choose Apply import when the counts look right.'],
   ]),
-  'settings-mcp': guide('MCP access', [
+  'settings-mcp': guide('AI connections', [
     ['.connector-url', 'Copy the connector URL', 'Add this address as a custom connector in Claude or ChatGPT.'],
     ['.connector-list', 'Sign in once', 'Open Claude or ChatGPT for the setup steps, then sign in with your Branded account. The connection renews automatically.'],
     ['.claude-connect h3', 'Manage access', 'Disconnect a personal or team connection here. For a job limited to selected clients, create a separate credential below.'],
@@ -179,7 +179,7 @@ export const guides = {
     [['#activity-list', '.detail-grid'], 'Keep the history current', 'Log a note, an introduction, a sent email or a reply so the team can see what happened.'],
   ]),
   workspace: guide('Your workspace', [
-    ['#main', 'Check your access', 'Your administrator assigns the business lines you can use.'],
+    ['#main', 'Check your access', 'An admin chooses the workspaces you can open.'],
     [workspacePicker, 'Open the workspace selector', 'Choose an available workspace under Branded Network.'],
     ['[data-action="account"]', 'Find your profile', 'Use the account menu for your profile and assigned workspaces.'],
   ]),

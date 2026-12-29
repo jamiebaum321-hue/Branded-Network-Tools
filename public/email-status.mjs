@@ -8,6 +8,8 @@ export const mailTone = { accepted: 'ok', queued: 'wait', sending: 'wait', check
 export const cancelButton = (m, admin) => admin && m.status === 'queued'
   ? btn('Cancel email', { action: 'mail-cancel', kind: 'quiet mail-cancel', glyph: 'close', data: `data-id="${h(m.id)}" data-subject="${h(m.subject)}"` }) : '';
 export const statusChip = (status) => `<span class="mail-status ${mailTone[status] || ''}">${h(mailStatus(status))}</span>`;
+// The ⓘ beside a list of emails, so nobody reads Accepted as delivered.
+export const acceptedInfo = `<span class="map-info"><button type="button" class="map-info-button" aria-label="What Accepted means" aria-describedby="mail-tip">${icon('info')}</button><span class="map-tooltip" role="tooltip" id="mail-tip">Accepted means our email service took the message. It doesn’t confirm the email reached the inbox.</span></span>`;
 const kindNames = {
   client_intake: 'Intake form',
   weekly_report: 'Weekly update',
@@ -33,8 +35,7 @@ export function emailsView(data, zone, admin) {
       <small>${h(m.recipient || (m.status === 'cancelled' ? 'No recipient' : 'Waiting for accounting address'))} · <time datetime="${h(m.sent_at)}">${h(when(m.sent_at, zone))}</time></small>
       ${statusChip(m.status)}${cancelButton(m, admin)}</article>`).join('');
   const problems = data.items.some((m) => ['failed', 'check_delivery'].includes(m.status));
-  const about = `<span class="map-info"><button type="button" class="map-info-button" aria-label="What Accepted means" aria-describedby="mail-tip">${icon('info')}</button><span class="map-tooltip" role="tooltip" id="mail-tip">Accepted means our email service took the message. It doesn’t confirm the email reached the inbox.</span></span>`;
   return `<h2 class="visually-hidden">Emails</h2>
-    <section class="panel client-emails">${rows ? `<h3>${data.items.length === 1 ? '1 email' : (data.items.length === 200 ? 'Latest 200' : data.items.length) + ' emails'}${about}</h3>` : ''}${rows ? `<div class="mail-list">${rows}</div>` : emptyState('No emails sent for this client yet.', 'Intake forms, weekly updates and accounting handoffs will show here.')}</section>
+    <section class="panel client-emails">${rows ? `<h3>${data.items.length === 1 ? '1 email' : (data.items.length === 200 ? 'Latest 200' : data.items.length) + ' emails'}${acceptedInfo}</h3>` : ''}${rows ? `<div class="mail-list">${rows}</div>` : emptyState('No emails sent for this client yet.', 'Intake forms, weekly updates and accounting handoffs will show here.')}</section>
     ${problems && admin ? `<p class="muted">An email needs attention. <a class="text-link" href="/admin?tab=email">Review it in Email delivery</a>.</p>` : ''}`;
 }
