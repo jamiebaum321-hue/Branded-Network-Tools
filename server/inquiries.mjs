@@ -1,3 +1,4 @@
+import { changesBetween } from './audit-changes.mjs';
 import { AppError, audit, id, iso, requireAdmin, requireHuman, system } from './store.mjs';
 import { checkLine, insertDeal, lineSchema, queueMail, workspaceAccounts } from './engagements.mjs';
 import { choice, email, object, str, validate } from './validation.mjs';
@@ -137,7 +138,7 @@ export function changePitch(s, a, key, input) {
       throw new AppError(403, 'Choose an assigned Media owner.');
     s.run('UPDATE guest_pitches SET status=?,owner_id=? WHERE id=?', d.status, owner, key);
     if (p.status === 'review' && ['new', 'in_progress'].includes(d.status)) ack(s, p);
-    audit(s, a, 'pitch.updated', 'pitch', key, null, { status: d.status });
+    audit(s, a, 'pitch.updated', 'pitch', key, null, { status: d.status, ...changesBetween(p, { status: d.status, owner_id: owner }) });
     return { ok: true };
   });
 }

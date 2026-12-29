@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { sections } from '../public/intake-fields.mjs';
 import { AppError, audit, canAccessClient, clientFor, clientScope, decode, digest, encode, id, iso, requireAdmin, requireHuman } from './store.mjs';
+import { changesBetween, listChange } from './audit-changes.mjs';
 import { email, int, list, object, str, validate } from './validation.mjs';
 import { emit } from './events.mjs';
 import { primaryEngagement } from './client-links.mjs';
@@ -97,6 +98,7 @@ export function updateClient(store, actor, clientId, input) {
     const owner = data.owner_id ?? previous.owner_id;
     ensureActive(store, owner);
     store.run('UPDATE clients SET name=?,owner_id=? WHERE id=?', data.name ?? previous.name, owner, clientId);
+    const team = data.member_ids ? store.all('SELECT user_id FROM client_members WHERE client_id=?', clientId).map(m => m.user_id) : [];
     if (data.member_ids) {
       for (const userId of data.member_ids) ensureActive(store, userId);
       store.run('DELETE FROM client_members WHERE client_id=?', clientId);
@@ -107,7 +109,8 @@ export function updateClient(store, actor, clientId, input) {
     if (activeOwners.some(user => !canAccessClient(store, user.id, clientId))) {
       throw new AppError(409, 'Reassign this client’s open cards before removing their owner’s access.');
     }
-    audit(store, actor, 'client.updated', 'client', clientId, clientId, { fields: Object.keys(data), owner_id: owner });
+    audit(store, actor, 'client.updated', 'client', clientId, clientId, { fields: Object.keys(data), owner_id: owner,
+      changes: { ...changesBetween(previous, { name: data.name ?? previous.name, owner_id: owner }).changes, ...listChange('member_ids', team, data.member_ids ?? []) } });
     const company=companyId(store,data.name??previous.name);
     const changedAt=iso();
     for(const deal of store.all('SELECT id,company_id,owner_id FROM engagements WHERE client_id=?',clientId)) {

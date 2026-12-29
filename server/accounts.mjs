@@ -1,5 +1,6 @@
 import { scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import { changesBetween } from './audit-changes.mjs';
 import { knownAuditActions } from './audit-actions.mjs';
 import { midnight } from './dashboard.mjs';
 import { invitationToken } from './invite-link.mjs';
@@ -128,7 +129,8 @@ export function changeAccount(store, actor, userId, input) {
       store.run('DELETE FROM sessions WHERE user_id=?', userId);
       store.run('DELETE FROM setup_tokens WHERE user_id=?', userId);
     }
-    audit(store, actor, 'account.updated', 'user', userId, null, { role, enabled: Boolean(enabled), onboarding_alerts: Boolean(alerts) });
+    audit(store, actor, 'account.updated', 'user', userId, null, { role, enabled: Boolean(enabled), onboarding_alerts: Boolean(alerts),
+      ...changesBetween(user, { name: data.name ?? user.name, role, enabled, onboarding_alerts: alerts, oauth_subject: subject }) });
     return userRow(store, userId);
   });
 }
@@ -242,10 +244,12 @@ export function profile(s,a) {
 export function saveProfile(s,a,input) {
   const d=validate(object({name:str(100),job_title:str(150,0),phone:str(70,0),bio:str(1500,0),onboarding_alerts:bool,version:int(1,2147483647)}),input);
   return s.tx(()=>{
+    const before=profile(s,a);
     if (!s.run('UPDATE users SET name=?,job_title=?,phone=?,bio=?,onboarding_alerts=?,profile_version=profile_version+1 WHERE id=? AND profile_version=?',
       d.name,d.job_title,d.phone,d.bio,Number(d.onboarding_alerts),a.id,d.version).changes) throw new AppError(409,'Your profile changed. Refresh before saving.');
-    audit(s,a,'profile.updated','user',a.id);
-    return profile(s,a);
+    const after=profile(s,a);
+    audit(s,a,'profile.updated','user',a.id,null,changesBetween(before,after,['name','job_title','phone','bio','onboarding_alerts']));
+    return after;
   });
 }
 export async function changePassword(s,a,session,input,ip) {

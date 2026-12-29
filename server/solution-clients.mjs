@@ -1,3 +1,4 @@
+import { changesBetween } from './audit-changes.mjs';
 import { AppError, actorName, audit, canAccessClient, clientFor, decode, digest, id, iso, requireHuman } from './store.mjs';
 import { bool, choice, email, int, object, str, time, validate } from './validation.mjs';
 import { day } from './engagements.mjs';
@@ -230,7 +231,8 @@ export function saveConnection(s,a,input) {
       category=excluded.category,health=excluded.health,stage=excluded.stage,next_action=excluded.next_action,due=excluded.due,removed_at=NULL,
       owner_id=excluded.owner_id,notes=excluded.notes,version=excluded.version,title=excluded.title,email=excluded.email,origin=excluded.origin,contact_name=excluded.contact_name`,
       d.client_id,key,d.company,d.person,d.category,d.health,d.stage,d.next_action ?? old?.next_action ?? '',d.due ?? old?.due ?? '',(d.owner_id ?? old?.owner_id) || null,d.notes ?? old?.notes ?? '',next,iso(),d.title??old?.title??'',d.email??old?.email??'',d.origin??old?.origin??'',d.contact_name??old?.contact_name??'');
-    audit(s,a,'connection.saved','connection',key,d.client_id,{company:d.company,person:d.contact_name??d.person,health:d.health,stage:d.stage,next_action:d.next_action||'',due:d.due ?? old?.due ?? ''});
+    audit(s,a,'connection.saved','connection',key,d.client_id,{company:d.company,person:d.contact_name??d.person,health:d.health,stage:d.stage,next_action:d.next_action||'',due:d.due ?? old?.due ?? '',
+      ...(old?changesBetween(old,s.get('SELECT category,health,stage,next_action,due,owner_id,notes,title,email,origin,contact_name FROM client_connections WHERE client_id=? AND node_key=?',d.client_id,key)):{})});
     return {key,version:next};
   });
 }
@@ -298,7 +300,8 @@ export function recordIntroduction(s,a,input) {
     s.run('UPDATE client_connections SET stage=?,next_action=?,due=?,version=version+1 WHERE client_id=? AND node_key=?',
       latest && node.stage!=='closed'?(stage[d.kind]||node.stage):node.stage,
       applyAction && d.next_action?d.next_action:node.next_action||'',applyAction && d.due?d.due:node.due||'',d.client_id,d.key);
-    audit(s,a,'introduction.activity','connection',d.key,d.client_id,{kind:d.kind,event:idValue});
+    audit(s,a,'introduction.activity','connection',d.key,d.client_id,{kind:d.kind,event:idValue,
+      ...changesBetween(node,s.get('SELECT stage,next_action,due FROM client_connections WHERE client_id=? AND node_key=?',d.client_id,d.key))});
     return {id:idValue};
   });
 }
@@ -323,7 +326,9 @@ export function savePerson(s,a,input) {
       department=excluded.department,notes=excluded.notes,version=excluded.version`,
       d.client_id,key,d.first_name,d.last_name,d.email ?? existing?.email ?? '',d.phone ?? existing?.phone ?? '',d.title ?? existing?.title ?? '',
       (d.department ?? existing?.department) || 'Other',d.notes ?? existing?.notes ?? '',d.version+1);
-    audit(s,a,'client.contact_saved','client_person',key,d.client_id);
+    const saved=s.get('SELECT first_name,last_name,email,phone,title,department,notes FROM client_people WHERE client_id=? AND person_key=?',d.client_id,key);
+    audit(s,a,'client.contact_saved','client_person',key,d.client_id,{name:[saved.first_name,saved.last_name].filter(Boolean).join(' ') || saved.email,
+      ...(existing?changesBetween(existing,saved):{})});
     return {key,version:d.version+1};
   });
 }

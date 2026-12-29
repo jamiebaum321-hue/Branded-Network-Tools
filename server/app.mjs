@@ -294,7 +294,7 @@ export function createApp(store, config) {
     from: selectQuery(url, 'from', str(10)), to: selectQuery(url, 'to', str(10)),
     sort: selectQuery(url, 'sort', choice('at', 'actor', 'module', 'verb')), dir: selectQuery(url, 'dir', choice('asc', 'desc')),
     offset: boundedInt(url.searchParams.get('offset'), 0, 1000000),
-  }, config.timeZone)));
+  }, config.timeZone), config.timeZone));
   route('POST', '/api/admin/audit/([0-9]{1,15})/restore', ({ actor, ids }) => restoreFromAudit(store, actor, Number(ids[0])));
   route('POST', '/api/admin/import/(preview|apply)', ({ actor, ids, data }) => importSeed(store, actor, data, ids[0] === 'preview'),
     { bodyLimit: 5 * 1024 * 1024 });
