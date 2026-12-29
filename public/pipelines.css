@@ -1,11 +1,14 @@
 /* Pipelines page polish (loaded last).
-   Stages are user-defined, so the board and the stage editor stay neutral: no colour per stage.
-   Sales totals tile styles live in stat-tiles.css. */
+   Each column has a thin stripe and a very faint tint in its stage colour; both live in calm.css.
+   The page header and sales totals use the shared pieces in calm.css. */
 
-/* Engagement board: neutral columns, quieter headers and count pills. */
-.sales-board .deal-column { background: #f3f6f9; border: 1px solid #e3e9ef; border-top: 1px solid #e3e9ef; }
+.sales-screen .board-heading h2 { font-size: 15px; font-weight: 600; letter-spacing: 0; }
+.sales-screen .board-heading > div:first-child { gap: 10px; }
+
+/* Engagement board: quieter headers and count pills. */
+.sales-board .deal-column { border: 1px solid #e3e9ef; border-top: 1px solid #e3e9ef; }
 .sales-board .deal-column h2 { border-left: 0; padding-left: 0; font-weight: 600; }
-.sales-board .deal-column > header span { background: #e6ecf2; color: #40566c; font: 500 12px/1 Inter, sans-serif; padding: 4px 8px; border-radius: 99px; }
+.sales-board .deal-column > header span { background: #16243212; color: #40566c; font: 500 12px/1 Inter, sans-serif; padding: 4px 8px; border-radius: 99px; }
 .sales-board .deal-card .bp-initials { background: #eef2f6; color: #40566c; }
 
 /* Edit pipeline stages: white rows, quiet text buttons, Delete in red. */
@@ -119,7 +122,7 @@ dialog.activity-drawer { width: min(560px, 100vw); }
 .activity-drawer .drawer-body > .text-link { display: inline-flex; margin-top: 12px; }
 
 /* Dragging a card: the card and the column it can land in wear a pastel rainbow ring that turns (from PR #1).
-   Columns stay neutral; only the ring is coloured. Reduced-motion users get the same ring, standing still. */
+   Only the ring changes. Reduced-motion users get the same ring, standing still. */
 @property --spin { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
 .sales-board { --rainbow: #eea3b4, #f3bf8f, #eed58a, #9fd6b3, #8fcfd8, #9fb6e6, #c3a6e6, #eea3b4; }
 .sales-board .deal-card.is-lifted, .sales-board .deal-card:active, .sales-board .deal-column.drop-ready {

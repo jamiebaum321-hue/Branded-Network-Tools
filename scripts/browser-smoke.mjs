@@ -65,7 +65,7 @@ try {
   assert.equal(await tutorial.count(),0);
   await button(page, 'Sign in').click();
   await page.getByRole('heading',{name:/^Overview/,level:1}).waitFor();
-  await tutorial.getByText('Start with Due today',{exact:true}).waitFor();
+  await tutorial.getByText('Start with Today',{exact:true}).waitFor();
   await page.getByRole('link',{name:'Pipelines',exact:true}).click();
   await heading(page, 'Pipelines');
   await tutorial.getByText('Step 1 of 4',{exact:true}).waitFor();
@@ -137,7 +137,7 @@ await page.reload();
   assert.equal(await tutorial.count(),0);
   assert.equal(await page.getByLabel('Jump to stage').count(),0);
   assert.equal(await page.getByRole('switch',{name:'Compact cards'}).getAttribute('aria-checked'),'true');
-  assert.deepEqual(await page.locator('.sales-metrics dt').allTextContents(),['Won','Lost','ARR','MRR','Pipeline']);
+  assert.deepEqual(await page.locator('.stat-cards dt').allTextContents(),['Won','Lost','ARR','MRR','Pipeline']);
   await button(page,'Edit stages').click();
   await page.getByLabel('New stage name').fill('Contract review');
   await button(page.getByRole('dialog'),'Add stage').click();
@@ -194,7 +194,7 @@ await page.reload();
     await button(page, 'Move stage').click();
     await dialog.getByLabel('Stage', {exact:true}).selectOption(stage);
     await button(dialog, 'Save stage').click();
-    await page.getByText('Advisory engagements · '+label, {exact:true}).waitFor();
+    await page.locator('.bluehero .stage-pill').getByText(label, {exact:true}).waitFor();
   }
   const upload = page.locator('form[data-form="ws-file"]');
   await upload
