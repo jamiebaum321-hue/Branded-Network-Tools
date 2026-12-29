@@ -543,7 +543,10 @@ export function emailDelivery(data) {
           h(data.demo ? 'Local demo' : data.delivery_provider || 'Awaiting configuration'),
         ],
         ['Accounting', h(data.accounting || 'Unassigned')],
-      ])
+        ['Error alerts', data.error_alerts ? 'On' : 'Off'],
+      ]) + (data.error_alerts
+        ? `<div class="test-alert">${btn('Send test alert', { action: 'mail-test-alert', glyph: 'mail' })}<p class="muted" id="test-alert-result" role="status">Sends one email to the address set in Vercel.</p></div>`
+        : '<p class="muted">Error alerts are off. Set ERROR_ALERT_EMAIL in Vercel, then redeploy.</p>')
     )}
     <div id="email-delivery">${panel('Messages', dispatches || emptyState('No messages queued.'))}</div>
     <p class="muted mail-note">Accepted means our email service took the message. It doesn’t confirm the email reached the inbox.</p></div>`;
@@ -944,6 +947,20 @@ async function uploadFiles(f,values,external) {
             submit('Create link')
         )
       );
+    },
+    'mail-test-alert': async () => {
+      let message;
+      try {
+        const { status } = await api('/api/admin/test-alert', 'POST', {});
+        message = status === 'accepted' ? 'Accepted for sending. Check the inbox, and spam if it isn’t there.'
+          : status === 'queued' ? 'Queued. It goes out with the next email run.' : 'Not sent. See the message below for the reason.';
+        await render();
+      } catch (error) {
+        if (error.code === 401) throw error;
+        message = error.message;
+      }
+      const line = document.querySelector('#test-alert-result');
+      if (line) line.textContent = message; else notify(message);
     },
     'mail-cancel': (b) =>
       showDialog(

@@ -1,3 +1,4 @@
+import { alertsOn, queueTestAlert } from './error-alerts.mjs';
 import { listAccounts, rateLimit } from './accounts.mjs';
 import { AppError, audit } from './store.mjs';
 import {
@@ -166,7 +167,8 @@ export function registerWorkspaceRoutes(route, s, config) {
       JSON.stringify([...new Set([...salesColumns(s).map(c=>c.id), 'discovery','first_engagement','second_engagement','first_meeting_scheduled','discussion','pitch','mandate_sent'])].filter(stage=>!['outreach','signed','dead'].includes(stage)))
     ),
     mail: s.all(
-      'SELECT id,subject,recipient,kind,status,detail,created_at FROM dispatches ORDER BY created_at DESC LIMIT 150'
+      `SELECT id,subject,CASE WHEN kind='error_alert' THEN 'Error alert address' ELSE recipient END recipient,kind,status,detail,created_at
+        FROM dispatches ORDER BY created_at DESC LIMIT 150`
     ),
     unmatched: s
       .all(
@@ -190,6 +192,7 @@ export function registerWorkspaceRoutes(route, s, config) {
     delivery_provider: ready(config) ? (config.mail.resendKey ? 'Resend' : 'Microsoft 365') : null,
     demo: config.demo,
     accounting: config.accountingEmail || '',
+    error_alerts: alertsOn(config),
     podcast: config.mail?.podcast || '',
     media: config.mail?.media || '',
   }));
@@ -206,6 +209,7 @@ export function registerWorkspaceRoutes(route, s, config) {
     audit(s, actor, 'inquiry.disabled', 'inquiry_source', ids[0]);
     return { ok: true };
   });
+  route('POST', '/api/admin/test-alert', ({ actor }) => queueTestAlert(s, actor, config));
   route('POST', '/api/admin/dispatches/' + key + '/cancel', ({ actor, ids }) => cancelDispatch(s, actor, ids[0]));
   route('POST', '/api/admin/dispatches/' + key, ({ actor, ids, data }) => {
     const result = resolveMail(s, ids[0], data?.decision);

@@ -93,3 +93,7 @@ details.mail-more[open] > summary { margin-bottom: 6px; }
   .subnav.admin-tabs::-webkit-scrollbar { display: none; }
   .subnav.admin-tabs a { flex: none; padding-inline: 12px; font-size: .86rem; white-space: nowrap; }
 }
+
+.test-alert { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-top: 14px; }
+.test-alert p { flex: 1 1 220px; margin: 0; }
+.test-alert button { min-height: 44px; }
