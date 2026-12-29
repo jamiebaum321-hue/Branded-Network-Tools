@@ -208,6 +208,16 @@ await page.reload();
   await button(dialog, 'Save stage').click();
   await page.getByRole('heading',{name:'Client intake',exact:true}).waitFor();
   await button(page,'Send client intake form').click();await dialog.getByLabel('Recipient email').waitFor();
+  // Previewing the email and every form page must not call the server: opening a real link would mark it as opened.
+  const previewCalls=[],track=r=>{if(new URL(r.url()).pathname.startsWith('/api/')) previewCalls.push(r.url());};
+  page.on('request',track);
+  const intakePreview=dialog.locator('.intake-preview');
+  await dialog.getByLabel('Recipient email').fill('check@example.test');
+  await intakePreview.getByText('check@example.test',{exact:true}).waitFor();
+  await button(intakePreview,'Intake form').click();await intakePreview.getByText('Page 1 of 9',{exact:true}).waitFor();
+  for(let i=2;i<=9;i++) {await button(intakePreview.locator('.intake-preview-nav'),'Next page').click();await intakePreview.getByText('Page '+i+' of 9',{exact:true}).waitFor();}
+  await intakePreview.getByText('Logos and supporting files',{exact:true}).waitFor();await capture(page,'intake-preview-form');
+  page.off('request',track);assert.deepEqual(previewCalls,[]);
   await button(dialog,'Open email draft').waitFor();await page.keyboard.press('Escape');
   const clientId=new URL(page.url()).pathname.split('/').at(-1);
   const [generated] = await Promise.all([

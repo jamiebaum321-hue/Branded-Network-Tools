@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { sections } from '../public/intake-fields.mjs';
+import { intakeMessage } from '../public/email-brand.mjs';
 import { AppError, audit, canAccessClient, clientFor, clientScope, decode, digest, encode, id, iso, requireAdmin, requireHuman } from './store.mjs';
 import { changesBetween, listChange } from './audit-changes.mjs';
 import { email, int, list, object, str, validate } from './validation.mjs';
@@ -179,10 +180,9 @@ export function queueIntakeEmail(store,actor,clientId,input,config,available) {
       return {status:previous.status,dispatch_id:key};
     }
     if(!available) throw new AppError(409,'Workspace email is unavailable. Reopen the form to use your email app.');
-    const {publicId}=intakeLink(store,actor,clientId,config.linkSecret);
+    const {publicId}=intakeLink(store,actor,clientId,config.linkSecret), {subject,body}=intakeMessage(client.name);
     store.run(`INSERT INTO dispatches(id,dedupe_key,kind,recipient,subject,body,created_at,intake_link_id) VALUES(?,?,'client_intake',?,?,?,?,?)`,
-      key,'intake:'+publicId+':'+key,recipient,'Branded Hospitality Solutions | '+client.name+' client intake',
-      'Please complete the Branded Hospitality Solutions intake for '+client.name+'. You can include existing documents and shared links.',iso(),publicId);
+      key,'intake:'+publicId+':'+key,recipient,subject,body,iso(),publicId);
     audit(store,actor,'intake.email_queued','client',clientId,clientId);
     return {status:'queued',dispatch_id:key};
   });

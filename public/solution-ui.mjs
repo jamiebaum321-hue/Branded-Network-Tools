@@ -3,6 +3,8 @@ import { btn, emptyState, field, formatDate, h, hero, hidden, icon, initials, li
 import { lines, stages, statuses as workStatuses } from './business-lines.mjs';
 import { clientForm } from './views.mjs';
 import { overview, profileView, reportsView, workView } from './workspace.mjs';
+import { intakeDraft } from './email-brand.mjs';
+import { intakePreview, wireIntakePreview } from './intake-preview.mjs';
 import { emailsView, lastSentLine } from './email-status.mjs';
 import { departments, groupInfo, groups, healthStates, introKinds, introOrigins, relationshipStages, reportChoices } from './solution-model.mjs';
 
@@ -186,10 +188,14 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
     ...projects.actions,
     'sol-intake-send':async b=>{
       const {id,company,recipient,ready}=b.dataset;
+      // The send button sits below the preview, outside the form, because the previewed intake page has a form of its own.
       showDialog('Send client intake form',form('sol-intake-draft',hidden('client',id)+hidden('request_id',crypto.randomUUID())+hidden('ready',ready)+hidden('company',company)+
         field('Recipient email','email',recipient,{type:'email',required:true,max:254})+
-        `<p>${ready==='1'?'Your workspace will email the intake link to this recipient.':'Your email app will open a draft with the intake link for '+h(company)+'.'}</p>`+
-        primary(ready==='1'?'Send intake email':'Open email draft')));
+        `<p>${ready==='1'?'Your workspace will email the intake link to this recipient.':'Your email app will open a draft with the intake link for '+h(company)+'.'}</p>`)+
+        intakePreview()+`<div class="intake-preview-send">${btn(ready==='1'?'Send intake email':'Open email draft',{type:'submit',kind:'primary',data:'form="intake-send"'})}</div>`);
+      const popup=document.querySelector('#dialog'), sendForm=popup.querySelector('[data-form="sol-intake-draft"]');
+      sendForm.id='intake-send';
+      wireIntakePreview(popup.querySelector('.intake-preview'),{company,ready:ready==='1',recipient:sendForm.elements.email});
     },
     'intro-log':async b=>{
       const c=b.dataset.client||currentClient(), n=(await latest(c)).connections.find(r=>r.key===b.dataset.key);
@@ -313,14 +319,16 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
     'sol-intake-draft':async(f,v)=>{
       const path='/api/clients/'+encodeURIComponent(v.get('client'))+'/form-link';
       if(v.get('ready')==='1'){
-        const result=await api(path+'/email','POST',{recipient:v.get('email'),request_id:v.get('request_id')});
+        const send=document.querySelector('.intake-preview-send button');
+        send.disabled=true;
+        let result;
+        try { result=await api(path+'/email','POST',{recipient:v.get('email'),request_id:v.get('request_id')}); } finally { send.disabled=false; }
         await saved(result.status==='accepted'?'Intake email sent.':result.status==='queued'?'Intake email queued.':'Intake email status: '+result.status);
         return;
       }
       const {path:intake}=await api(path,'POST');
       const url=new URL(intake,location.origin).href;
-      const subject='Branded Hospitality Solutions | '+v.get('company')+' client intake';
-      const body='Hi,\n\nPlease complete the Branded Hospitality Solutions intake for '+v.get('company')+'. You can include existing files and shared links.\n\n'+url+'\n\nThank you,\nBranded Hospitality Solutions';
+      const {subject,body}=intakeDraft(v.get('company'),url);
       location.href='mailto:'+encodeURIComponent(v.get('email'))+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
       close();
     },

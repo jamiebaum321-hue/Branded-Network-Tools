@@ -150,6 +150,10 @@ test('intake email queues once through the configured sender and honors link rev
     deliveries.push(JSON.parse(options.body).message);return new Response(null,{status:202});
   });
   assert.equal(deliveries.length,1);assert(deliveries[0].body.content.includes(link));
+  // The send popup previews the email with these same functions, so it must match what was delivered exactly.
+  const {brandedEmail,intakeMessage}=await import('../public/email-brand.mjs'),message=intakeMessage('Sage House');
+  assert.equal(deliveries[0].subject,message.subject);
+  assert.equal(deliveries[0].body.content,brandedEmail({kind:'client_intake',...message},f.config.origin,new URL(link,f.config.origin).href).html);
   await f.admin(path+'/email',{...input,request_id:'send-13'});await f.admin(path+'/revoke',{});
   await drainMail(f.store,f.config,'fixture',async()=>{throw Error('Revoked form reached the mail transport');});
   assert.equal(f.store.get("SELECT count(*) n FROM dispatches WHERE kind='client_intake' AND status='cancelled'").n,1);
