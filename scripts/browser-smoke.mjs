@@ -64,6 +64,9 @@ try {
   await heading(page,'Sign in');
   assert.equal(await tutorial.count(),0);
   await button(page, 'Sign in').click();
+  await page.getByRole('heading',{name:/^Overview/,level:1}).waitFor();
+  await tutorial.getByText('Start with Due today',{exact:true}).waitFor();
+  await page.getByRole('link',{name:'Pipelines',exact:true}).click();
   await heading(page, 'Pipelines');
   await tutorial.getByText('Step 1 of 4',{exact:true}).waitFor();
   await button(tutorial,'Next').click();
@@ -414,7 +417,7 @@ const [exported]=await Promise.all([page.waitForEvent('download'),page.getByRole
   const memberView=await browser.newContext(), member=await memberView.newPage(); watch(member); activePage=member;
   await member.goto(new URL((await invite.json()).setup.path,config.origin).href); await heading(member,'Set your password');
   await member.getByLabel('Password',{exact:true}).fill('Private-Demo-Password-24'); await member.getByLabel('Confirm password').fill('Private-Demo-Password-24');
-  await button(member,'Activate account').click(); await heading(member,'Pipelines');
+  await button(member,'Activate account').click(); await member.getByRole('heading',{name:/^Overview/,level:1}).waitFor();
   await member.getByRole('button',{name:/Account menu/}).click(); await member.getByRole('link',{name:'My profile',exact:true}).click();
   await member.getByLabel('Job title').fill('Account director'); await button(member,'Save profile').click(); await member.getByText('Profile saved.').waitFor();
   await member.reload(); assert.equal(await member.getByLabel('Job title').inputValue(),'Account director');

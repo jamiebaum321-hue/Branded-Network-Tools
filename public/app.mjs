@@ -12,7 +12,7 @@ import { fileActions } from './file-actions.mjs';
 import { auditPanel } from './audit-panel.mjs';
 import { deletedItems, deletedPage, deletedRows } from './deleted-items.mjs';
 import { outsideClose } from './outside-close.mjs';
-import { btn, emptyState, h, heading, icon, link, pathId, shell, stages } from './ui.mjs';
+import { btn, emptyState, h, heading, homePath, icon, link, pathId, shell, stages } from './ui.mjs';
 import { brandedEmail, brandedText } from './email-brand.mjs';
 import { activityItems, adminPage, claudePanel, consentPage, alertRows, auditRows, boardCard, cardPage, clientForm,
   clientRows, clientsPage, createCardForm, forgotPasswordPage, intakePage, inviteForm, jobTokenForm, setupPage, signInPage,
@@ -255,7 +255,7 @@ async function render({ focus = false } = {}) {
       html=await workspace.page(path,query);
     } else if (!user) html = signInPage(demo);
     else if (path === '/oauth/authorize') html = consentPage(await api('/api/claude/authorize' + location.search),user);
-    else if (path==='/' || path==='/signin') {navigate('/work',{replace:true});return;}
+    else if (path==='/' || path==='/signin') {navigate(homePath(user),{replace:true});return;}
     else if (path==='/operations') {navigate('/admin?tab=operations',{replace:true});return;}
     else if (path==='/work'||path.startsWith('/work/')) {
       html=await workspace.page(path,query);
@@ -369,7 +369,7 @@ const forms = {
   },
   async signin(form, data) {
     user = (await api('/api/session', 'POST', Object.fromEntries(data))).user;
-    if (['/', '/signin'].includes(location.pathname)) navigate('/work', { replace: true });
+    if (['/', '/signin'].includes(location.pathname)) navigate(homePath(user), { replace: true });
     else await render({ focus: true });
   },
   async 'forgot-password'(form, data) {
@@ -379,7 +379,7 @@ const forms = {
   async setup(form, data) {
     if (data.get('password') !== data.get('confirmation')) throw new Error('The passwords do not match.');
     user = (await api(`/api/setup/${pathId(form.dataset.id)}`, 'POST', { password: data.get('password') })).user;
-    navigate('/work', { replace: true });
+    navigate(homePath(user), { replace: true });
   },
   async 'add-card'(form, data) {
     const value = Object.fromEntries(data);

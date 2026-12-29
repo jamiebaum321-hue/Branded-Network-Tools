@@ -140,6 +140,11 @@ export function outboundLink(value) {
 // The search and actions menu's shortcut, as this computer names it (public/command.mjs).
 const shortcut = () => /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || globalThis.navigator?.userAgent || '') ? '⌘K' : 'Ctrl K';
 
+// Who can open the Solutions pages: Overview, Pipelines, Project management and Client Portal.
+const seesSolutions = user => (user.workspaces || []).includes('solutions') || user.role==='admin';
+// Where signing in lands: Overview lists what needs attention. Someone without Solutions gets their own workspace.
+export const homePath = user => seesSolutions(user) ? '/introductions' : '/work';
+
 export function shell(user, location, zone) {
   if (!user) return '';
   const allowed=user.workspaces || [];
@@ -149,7 +154,7 @@ export function shell(user, location, zone) {
   const names={solutions:'Solutions',media:'Media',capital:'Capital'};
   const switcher=`<details class="workspace-switch"><summary aria-label="Switch workspace, ${h(names[line])}"><span class="workspace-monogram">${icon('grid')}</span><strong>${h(names[line])}</strong>${icon('down')}</summary>
     <div class="workspace-menu">${Object.entries(names).filter(([id])=>id!=='solutions' || allowed.includes(id) || user.role==='admin').map(([id,name])=>`<a href="/work/${id}" ${line===id?'aria-current="true"':''}><span class="ws-dot dot-${id}"></span>${name}${line===id?icon('check'):''}</a>`).join('')}</div></details>`;
-  const sections = line==='solutions' && (allowed.includes('solutions') || user.role==='admin') ? [
+  const sections = line==='solutions' && seesSolutions(user) ? [
     ['/introductions','Overview','network',location==='/introductions'],
     ['/work/solutions','Pipelines','board',location==='/' || location.startsWith('/work')],
     ['/projects','Project management','folder',location==='/projects'],
