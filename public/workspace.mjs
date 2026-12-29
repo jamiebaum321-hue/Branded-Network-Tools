@@ -1,6 +1,6 @@
 import { feeRow, readSca, scaEditor, scaSummary } from './sca-ui.mjs';
 import { contractValue, pipelineSummary, salesSummary } from './sales-summary.mjs';
-import { brand, btn, emptyState, field, formatDate, h, hero, hidden, icon, initials, link, metricStrip, outboundLink, select, stageClass, stagePill } from './ui.mjs';
+import { brand, btn, emptyState, field, formatDate, h, hero, hidden, icon, initials, link, outboundLink, pageHead, select, stageClass, stagePill, statCards } from './ui.mjs';
 import { billingStates, kinds, labels, lines, money, stages, statuses } from './business-lines.mjs';
 import { pipelineEditor } from './pipeline-editor.mjs';
 import { applyFilters, applySort, boardFilterController, filterChips, filterDrawer, matchesSearch, searchText, sortMenu, toolButtons } from './board-filters.mjs';
@@ -194,12 +194,13 @@ function boardView(data, query, admin) {
     mrr:'Monthly recurring revenue from active signed retainers',arr:'Annual recurring revenue equals monthly recurring revenue multiplied by 12'};
   const liveStages=new Set(data.stages.filter(stage=>!['signed','dead'].includes(stage.id)).map(stage=>stage.id));
   const extra=pipelineSummary(data.deals,[...liveStages]), usd=value=>money(value).replace(/\.00$/,''), deals=(count,word)=>count+' '+word;
-  const notes={won:deals(extra.won.count,'won'),lost:deals(extra.lost.count,'lost')+' · '+usd(extra.lost.arr)+' ARR',arr:'Open adds '+usd(extra.open.arr),mrr:'Active retainers'};
+  const notes={won:deals(extra.won.count,'won'),lost:deals(extra.lost.count,'lost')+(extra.lost.arr?' · '+usd(extra.lost.arr)+' ARR':''),
+    arr:extra.open.arr?'+'+usd(extra.open.arr)+' if every open deal is won':'Monthly retainers x 12',mrr:'Active retainers'};
   const open=visible.filter(row=>!row.signed_at && liveStages.has(row.stage)).length;
-  return `<section class="sales-screen">${hero('Pipelines','Manage advisory opportunities from initial contact through a win or loss.')}
-    ${metricStrip([...Object.entries({won:'Won',lost:'Lost',arr:'ARR',mrr:'MRR'}).map(([key,label])=>[label,usd(totals[key]),definitions[key],notes[key]]),
-      ['Pipeline',usd(extra.open.value),'Total contract value of open engagements (not yet won or lost)',deals(extra.open.count,'open')]],'Sales totals','sales-metrics')}
-    <div class="board-heading"><div><h2>Engagement board</h2><small data-open-count>${open} open engagement${open===1?'':'s'}</small></div>${action('New engagement','ws-new','solutions','plus','primary')}</div>
+  return `<section class="sales-screen">${pageHead('Pipelines','Manage advisory opportunities from initial contact through a win or loss.',action('New engagement','ws-new','solutions','plus','primary'))}
+    ${statCards([...Object.entries({won:'Won',lost:'Lost',arr:'ARR',mrr:'MRR'}).map(([key,label])=>({label,value:usd(totals[key]),help:definitions[key],note:notes[key],zero:!totals[key],lost:key==='lost'})),
+      {label:'Pipeline',value:usd(extra.open.value),help:'Total contract value of open engagements (not yet won or lost)',note:deals(extra.open.count,'open'),zero:!extra.open.value}],'Sales totals')}
+    <div class="board-heading"><div><h2>Engagement board</h2><small data-open-count>${open} open engagement${open===1?'':'s'}</small></div></div>
     <div class="sales-toolbar"><form class="compact-filter" data-form="board-search" role="search">${field('Search pipeline','q',search,{type:'search',placeholder:'Company or contact',glyph:'search'})}${select('Owner','owner',data.owners,owner,'All owners')}${toolButtons(query,data)}</form>
     <div class="actions"><button type="button" class="density-switch" role="switch" aria-checked="${compact}" aria-label="Compact cards" data-action="ws-density"><i aria-hidden="true"></i>Compact cards</button>${admin?action('Edit stages','ws-columns','','settings'):''}</div></div>
     ${filterChips(query,data,base('solutions'))}${filterDrawer(query,data)}${sortMenu(query)}
@@ -888,11 +889,13 @@ async function uploadFiles(f,values,external) {
       const target=document.getElementById(b.dataset.target);
       target?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
     },
-    'ws-edit': async () => {
-      const { deal } = await currentDeal();
+    // The Overview's "Add next step" passes the deal and the field to start in; the deal page passes neither.
+    'ws-edit': async b => {
+      const { deal } = await (b.dataset.focus?api('/api/engagements/'+encodeURIComponent(b.dataset.id)):currentDeal());
       const account=location.pathname.startsWith('/clients/');
       showDialog(account?'Edit SCA and billing':'Edit engagement',editForm(deal,await eligible(deal.line),getUser()));
       if(account) for(const group of document.querySelectorAll('#dialog .ws-fold')) group.open=true;
+      if(b.dataset.focus) document.querySelector(`#dialog [name="${CSS.escape(b.dataset.focus)}"]`)?.focus();
     },
     'ws-stage': async () => {const [record,board]=await Promise.all([currentDeal(),api('/api/workspaces/solutions')]);showDialog('Move stage',stageForm(record.deal,record.deal.stage,board.stages));},
     'ws-targets': () => showDialog('Add campaign targets', targetForm()),

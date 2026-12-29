@@ -1,4 +1,4 @@
-/* Slim page headers, shared by every page (hero() in ui.mjs) except Overview, which uses
+/* Slim page headers, shared by every page (hero() in ui.mjs) except Overview and Pipelines, which use
    .page-head in calm.css. Loaded after blueprint.css so it wins. */
 
 /* Slim dark band */

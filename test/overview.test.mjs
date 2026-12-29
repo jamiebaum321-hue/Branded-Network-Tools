@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { introductionsPage, mostUrgent } from '../public/intro-tracker.mjs';
+import { introductionsPage, recentReplies } from '../public/intro-tracker.mjs';
 
 const today = '2026-12-17';
 const intro = (person, status, due, extra = {}) => ({ key: person, client_id: 'c1', client: 'Northline', company: person + ' Co', person, title: '', email: '',
@@ -26,14 +26,14 @@ const projects = [{ id: 'c1', name: 'Northline', owner: 'Taylor Reed', steps: {
 const library = [{ id: 'onboarding', name: 'Onboarding', done: 3, total: 12, stage_ids: ['kickoff', 'intake'] }, { id: 'follow-ups', name: 'Client follow-ups', done: 0, total: 6, stage_ids: ['follow_1'] }];
 const html = introductionsPage(data, new URLSearchParams(), { id: 'u1', name: 'Taylor Reed' }, 'UTC', { board, projects, library });
 const part = (page, from, to) => page.slice(page.indexOf(`id="${from}"`), page.indexOf(`id="${to}"`));
-const dueSection = part(html, 'ov-due', 'ov-soon'), soonSection = part(html, 'ov-soon', 'ov-intros');
+const dueSection = part(html, 'ov-due', 'ov-soon'), soonSection = part(html, 'ov-soon', 'ov-replies');
 const text = s => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
 test('Needs you today lists late then today items, and skips closed intros and won, lost or client-only deals', () => {
   for (const name of ['Late Lee', 'Today Tia', 'Open Deal', 'Northline']) assert.match(dueSection, new RegExp(name));
   for (const name of ['Closed Cal', 'Soon Sam', 'Far Fay', 'Lost Deal', 'Won Deal', 'Signed Mid Stage', 'Client Only']) assert.doesNotMatch(dueSection, new RegExp(name));
   assert.match(dueSection, /class="ov-count">4</);
-  assert.match(text(dueSection), /Overdue · Dec 10/);
+  assert.match(text(dueSection), /7d overdue/);
   assert.ok(dueSection.indexOf('Late Lee') < dueSection.indexOf('Open Deal') && dueSection.indexOf('Open Deal') < dueSection.indexOf('Today Tia'), 'overdue first');
   assert.match(text(dueSection), /Deal · Advisory/);
 });
@@ -48,7 +48,7 @@ test('Coming up names items due in the next 14 days only, and each row opens its
 
 test('The four key numbers match the lists and pages they open', () => {
   const stats = html.slice(html.indexOf('class="ov-stats"'), html.indexOf('id="ov-due"'));
-  assert.match(text(stats), /Due today 4 3 overdue · 1 today/);
+  assert.match(text(stats), /Needs you 4 3 overdue · 1 today/);
   assert.match(text(stats), /Intros needing follow-up 0 of 4 open intros/);
   assert.match(text(stats), /Open pipeline value \$0 1 open deal/);
   assert.match(text(stats), /Project progress 17% 3 of 18 milestones done/);
@@ -63,20 +63,49 @@ test('Projects and deals match the data, with won and lost deals in the bar', ()
   assert.match(deals, /Engagement 0 deals/);
   assert.match(deals, /Signed \/ Won 2 deals/);
   assert.match(deals, /Lost 1 deal/);
-  assert.equal(html.match(/<rect class="stage-is-/g).length, 3);
 });
 
-test('The Overview shows the five most urgent open introductions; view=all shows the full table and its filters', () => {
-  assert.deepEqual(mostUrgent(data.intros, today).map(i => i.person), ['Late Lee', 'Today Tia', 'Soon Sam', 'Far Fay']);
-  const many = Array.from({ length: 9 }, (_, n) => intro('P' + n, 'waiting', n < 8 ? '2027-01-0' + (n + 1) : '2026-12-01'));
-  assert.deepEqual(mostUrgent(many, today).map(i => i.person), ['P8', 'P0', 'P1', 'P2', 'P3']);
+test('The Overview shows recent replies that are in neither list above; view=all shows the full table and its filters', () => {
+  const reply = (at, notes = 'Yes, next week works.') => ({ latest: { kind: 'reply', at, notes }, idle_days: 2 });
+  const user = { id: 'u1', name: 'Taylor Reed' };
+  const intros = [...data.intros, intro('Reply Ray', 'replied', '', reply('2026-12-15T10:00:00Z')), intro('Newer Nia', 'replied', '2027-02-01', reply('2026-12-16T10:00:00Z')),
+    intro('Listed Liv', 'replied', '2026-12-19', reply('2026-12-16T10:00:00Z')), intro('Late Lou', 'replied', '2026-12-16', reply('2026-12-16T10:00:00Z')),
+    intro('Old Oz', 'replied', '', { ...reply('2026-11-01T10:00:00Z'), idle_days: 46 }), intro('Done Di', 'closed', '', reply('2026-12-16T10:00:00Z'))];
+  assert.deepEqual(recentReplies(intros, new Set(['c1~Listed Liv', 'c1~Late Lou'])).map(i => i.person), ['Newer Nia', 'Reply Ray']);
+  const page = introductionsPage({ ...data, intros }, new URLSearchParams(), user, 'UTC');
+  const card = page.slice(page.indexOf('id="ov-replies"'));
+  assert.match(text(card), /Recent replies 2 .*Newer Nia Introduction · Newer Nia Co · for Northline Yes, next week works\. 2d ago/);
+  // Nobody appears twice on the summary.
+  for (const name of ['Newer Nia', 'Reply Ray', 'Listed Liv', 'Late Lou', 'Late Lee']) assert.equal(page.split(`<b>${name}</b>`).length, 2, name);
   assert.match(html, /href="\/introductions\?view=all"[^>]*>View all introductions/);
-  assert.doesNotMatch(html, /intro-tiles|Closed Cal/);
-  const all = introductionsPage(data, new URLSearchParams('view=all'), { id: 'u1', name: 'Taylor Reed' }, 'UTC');
+  assert.doesNotMatch(html, /intro-tiles|intro-table|Closed Cal/);
+  const all = introductionsPage(data, new URLSearchParams('view=all'), user, 'UTC');
   assert.match(all, /intro-tiles/);
   assert.match(all, /Closed Cal/);
+  assert.match(text(all), /7d overdue/);
   // Opening one person from the summary keeps the summary.
-  assert.doesNotMatch(introductionsPage(data, new URLSearchParams({ open: 'c1~Late Lee' }), { id: 'u1', name: 'Taylor Reed' }, 'UTC'), /intro-tiles/);
+  assert.doesNotMatch(introductionsPage(data, new URLSearchParams({ open: 'c1~Late Lee' }), user, 'UTC'), /intro-tiles/);
+});
+
+test('A missing next step is a link to the existing popup, and the owner shows only when it is somebody else', () => {
+  const intros = [intro('Mine Mo', 'waiting', today, { next_action: '' }), intro('Hers Hana', 'waiting', today, { owner_id: 'u2', owner: 'Sam Hill' }), intro('Free Flo', 'waiting', today, { owner_id: '', owner: '' })];
+  const deals = { stages, deals: [{ ...deal('Quiet Deal', 'outreach', today), owner_id: 'u1', details: { due: today } }] };
+  const user = { id: 'u1', name: 'Taylor Reed' }, page = introductionsPage({ ...data, intros }, new URLSearchParams(), user, 'UTC', { board: deals });
+  const due = part(page, 'ov-due', 'ov-soon');
+  assert.match(due, /data-action="sol-connection" data-client="c1" data-key="Mine Mo" data-focus="next_action"/);
+  assert.match(due, /data-action="ws-edit" data-id="Quiet Deal" data-focus="next_action"/);
+  assert.equal(due.match(/>Add next step</g).length, 2);
+  assert.match(text(due), /Follow up Sam Hill/);
+  assert.match(text(due), /Follow up Unassigned/);
+  assert.doesNotMatch(due, /Taylor Reed|—/);
+  assert.match(text(introductionsPage({ ...data, intros }, new URLSearchParams('view=all'), user, 'UTC')), /Today You /);
+});
+
+test('The deals bar is sized by value, so a stage worth nothing is in the list only', () => {
+  const worth = (d, deal_value) => ({ ...d, details: { ...d.details, deal_value } });
+  const page = introductionsPage(data, new URLSearchParams(), { id: 'u1' }, 'UTC', { board: { stages, deals: [worth(deal('A', 'outreach', ''), 100000), worth(deal('B', 'outreach', ''), 200000), worth(deal('C', 'dead', ''), 100000), deal('D', 'first_engagement', '')] } });
+  assert.deepEqual([...page.matchAll(/<rect class="stage-is-(\w+)"[^>]*width="([\d.]+)"/g)].map(m => [m[1], Math.round(m[2])]), [['outreach', 75], ['dead', 25]]);
+  assert.match(text(page), /Engagement 1 deal \$0/);
 });
 
 test('Without deal or project access the introductions still render', () => {
@@ -130,7 +159,7 @@ test('Notes & activity names the work status with the Update outcome wording', a
 
 test('A company gets its own line only when it has two or more introductions', () => {
   const page = q => introductionsPage({ ...data, intros: [intro('Ann', 'waiting', today, { company: 'Acme' }), intro('Bob', 'waiting', today, { company: 'Acme' }), intro('Cat', 'waiting', today)] }, new URLSearchParams(q), { id: 'u1', name: 'Taylor Reed' }, 'UTC');
-  for (const q of ['', 'view=all']) {
+  for (const q of ['view=all']) {
     assert.equal(page(q).match(/class="intro-group"/g).length, 1);
     assert.match(page(q), /<header><b>Acme<\/b><small>2 intros<\/small>/);
     assert.equal(page(q).match(/intro-line-head/g).length, 1);
@@ -139,7 +168,7 @@ test('A company gets its own line only when it has two or more introductions', (
 });
 
 test('Empty cells read Unassigned or a dash', () => {
-  const page = introductionsPage({ ...data, intros: [intro('Pat Lee', 'notstarted', '', { owner: '', owner_id: '' })] }, new URLSearchParams(), { id: 'u1', name: 'Taylor Reed' }, 'UTC');
+  const page = introductionsPage({ ...data, intros: [intro('Pat Lee', 'notstarted', '', { owner: '', owner_id: '' })] }, new URLSearchParams('view=all'), { id: 'u1', name: 'Taylor Reed' }, 'UTC');
   assert.match(page, /<span class="intro-due"><span class="ov-quiet">—<\/span>/);
   assert.match(page, /<span class="ov-quiet">Unassigned<\/span>/);
 });
@@ -156,5 +185,11 @@ test('Each pipeline stage has one fixed colour, and added stages stay neutral', 
   // The name is always beside the dot, and is escaped.
   assert.match(stagePill('dead', '<Lost>'), /<i class="stage-dot stage-is-dead" aria-hidden="true"><\/i>&lt;Lost&gt;/);
   // The Overview uses the same class as the board, so a stage looks the same on both.
-  for (const id of ['outreach', 'signed', 'dead']) assert.match(html, new RegExp(`<rect class="stage-is-${id}"`));
+  for (const id of ['outreach', 'signed', 'dead']) assert.match(html, new RegExp(`<i class="stage-dot stage-is-${id}"`));
+});
+
+test('Stat cards are neutral: a zero is quiet, and red is only for a loss above zero', async () => {
+  const { statCards } = await import('../public/ui.mjs');
+  const cards = statCards([{ label: 'Won', value: '$5' }, { label: 'Lost', value: '$0', zero: true, lost: true }, { label: 'Lost', value: '$9', lost: true }], 'Totals');
+  assert.match(cards, /<dd>\$5<\/dd>.*<dd class="is-zero">\$0<\/dd>.*<dd class="is-lost">\$9<\/dd>/);
 });

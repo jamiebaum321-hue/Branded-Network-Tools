@@ -6,9 +6,10 @@
   --c-ink: #162432; --c-second: #536575; --c-quiet: #667380; --c-tint: #e3edf6;
   --c-red: #b3261e; --c-amber: #b45309; --c-amber-dot: #c77f00; --c-green: #1f7a4d;
   /* Pipeline stages: dots, thin stripes and bar segments only, always beside the stage name, never as text or a fill.
-     Checked for red-green and blue-yellow colour blindness; each is at least 3:1 on white. Won and Lost are the status colours. */
-  --c-stage-contact: #8b5cd6; --c-stage-engagement: #1f4f94; --c-stage-proposal: #12a0ab;
-  --c-stage-won: var(--c-green); --c-stage-lost: var(--c-red); --c-stage-other: #8290a0;
+     They differ in lightness as well as hue, so no two look alike with red-green or blue-yellow colour blindness.
+     Sky is only 2.3:1 on white, which is why the name must always be there. */
+  --c-stage-contact: #8b5cd6; --c-stage-engagement: #2db7f5; --c-stage-proposal: #0b6f7a;
+  --c-stage-won: #2fa052; --c-stage-lost: #8f1616; --c-stage-other: #8290a0;
   --c-radius: 8px; --c-gap: 16px;
 }
 
@@ -32,6 +33,20 @@
 .page-head p { margin: 4px 0 0; font-size: 14px; color: var(--c-second); }
 .page-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .page-actions .button { min-height: 36px; border-radius: 6px; }
+/* Stat cards: label, number, one short note. Zeros are quiet; red only for a loss above zero. */
+.stat-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 16px 0 24px; }
+.stat-cards > div { display: flex; flex-direction: column; min-width: 0; padding: 12px 16px; background: var(--c-card); border: 1px solid var(--c-line); border-radius: var(--c-radius); }
+.stat-cards dt { font-size: 13px; color: var(--c-second); }
+.stat-cards dd { margin: 0; font-size: 24px; font-weight: 600; line-height: 1.3; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--c-ink); overflow-wrap: anywhere; }
+.stat-cards dd.is-zero { color: var(--c-quiet); }
+.stat-cards dd.is-lost { color: var(--c-red); }
+.stat-cards small { font-size: 12px; line-height: 1.4; color: var(--c-second); }
+@media (max-width: 1100px) { .stat-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .stat-cards { grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 16px; }
+  .stat-cards > div { padding: 10px 12px; }
+  .stat-cards > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 @media (max-width: 760px) {
   .page-head { flex-wrap: wrap; gap: 12px; }
   .page-head h1 { font-size: 24px; }

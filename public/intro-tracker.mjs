@@ -1,7 +1,7 @@
-// Overview page (/introductions): four key numbers, what needs doing today and what is coming up, the five most
-// urgent introductions, then projects and deals. "View all introductions" (or any filter in the address) swaps the
-// five for the full table with its filters, in the same place. A side panel shows one person's timeline.
-import { btn, emptyState, field, formatDate, h, icon, link, select, stageClass, stageDot } from './ui.mjs';
+// Overview page (/introductions): four key numbers, what needs doing today and what is coming up, recent replies
+// nobody has scheduled, then projects and deals. "View all introductions" (or any filter in the address) swaps the
+// replies for the full table with its filters, in the same place. A side panel shows one person's timeline.
+import { btn, emptyState, field, formatDate, h, icon, link, pageHead, select, stageClass, stageDot } from './ui.mjs';
 import { mapButton } from './map-button.mjs';
 import { introKinds, reportChoices } from './solution-model.mjs';
 import { listTools } from './board-filters.mjs';
@@ -23,13 +23,15 @@ const href = (query, changes) => {
   const text = next.toString();
   return '/introductions' + (text ? '?' + text : '');
 };
+// One wording for a late date everywhere on this page: "4d overdue". The exact date shows on hover.
+const overdue = (due, today) => Math.round((Date.parse(today) - Date.parse(due)) / day) + 'd overdue';
 const openKey = i => i.client_id + '~' + i.key;
 
 function followUp(i, today) {
   if (!i.due) return dash;
-  const late = i.due < today, days = Math.round((Date.parse(today) - Date.parse(i.due)) / day);
-  const label = i.due === today ? 'Today' : late ? `Overdue ${days}d` : formatDate(i.due + 'T12:00:00Z', 'UTC', { year: undefined });
-  return `<span${late ? ' class="late"' : ''}>${h(label)}</span>`;
+  const late = i.due < today;
+  const label = i.due === today ? 'Today' : late ? overdue(i.due, today) : shortDate(i.due);
+  return `<span${late ? ` class="late" title="Due ${h(shortDate(i.due))}"` : ''}>${h(label)}</span>`;
 }
 function lastActivity(i) {
   if (!i.latest) return dash;
@@ -39,7 +41,7 @@ function lastActivity(i) {
 }
 
 // One table row. In a group the shared name is already in the group's own line, so its cell stays empty on screen.
-function row(i, data, query, zone, open, grouped = '') {
+function row(i, data, query, user, open, grouped = '') {
   const shared = (name, text) => grouped === name ? `<span class="visually-hidden">${h(text)}</span>` : h(text) || dash;
   return `<div class="intro-line"><a class="intro-row${open ? ' selected' : ''}" href="${h(href(query, { open: openKey(i) }))}">
     <span class="intro-who"><b>${h(i.person || i.company)}</b>${i.title ? `<small>${h(i.title)}</small>` : ''}</span>
@@ -47,7 +49,7 @@ function row(i, data, query, zone, open, grouped = '') {
     <span class="intro-client">${shared('client', i.client)}</span><span class="intro-status">${pill(i.status)}</span>
     <span class="intro-last">${lastActivity(i)}</span>
     <span class="intro-due">${followUp(i, data.today)}</span>
-    <span class="intro-owner">${i.owner ? h(i.owner) : '<span class="ov-quiet">Unassigned</span>'}</span></a>${mapButton(i.client_id, i.client)}</div>`;
+    <span class="intro-owner">${i.owner ? h(i.owner_id === user.id ? 'You' : i.owner) : '<span class="ov-quiet">Unassigned</span>'}</span></a>${mapButton(i.client_id, i.client)}</div>`;
 }
 
 const unique = (rows, id, name) => [...new Map(rows.filter(r => id(r)).map(r => [String(id(r)), name(r)]))]
@@ -96,7 +98,7 @@ function panel(i, data, query, user, zone) {
     <header><div><h2>${h(i.person || i.company)}</h2><small>${h([i.title, i.company].filter(Boolean).join(' · '))}</small></div>
       <a class="intro-close" href="${h(href(query, { open: '' }))}" aria-label="Close">${icon('close')}</a></header>
     <div class="intro-meta"><span>Introduced to <b>${h(i.client)}</b>${i.introduced_at ? ' on ' + h(formatDate(i.introduced_at, zone, { year: undefined })) : ''}</span>${pill(i.status)}</div>
-    <div class="intro-next"><span>Next follow-up</span><b>${i.due ? followUp(i, data.today) : 'Not set'}${i.owner ? ' · ' + h(i.owner) : ''}</b>
+    <div class="intro-next"><span>Next follow-up</span><b>${i.due ? followUp(i, data.today) : 'Not set'}${i.owner ? ' · ' + h(i.owner_id === user.id ? 'You' : i.owner) : ''}</b>
       ${btn(i.due ? 'Change' : 'Set', { action: 'intro-due', kind: 'quiet', data: `data-client="${h(i.client_id)}" data-key="${h(i.key)}" aria-label="${i.due ? 'Change' : 'Set'} follow-up date"` })}</div>
     ${i.next_action ? `<p class="intro-action">${icon('flag')}${h(i.next_action)}</p>` : ''}
     <h3>Updates</h3>
@@ -112,20 +114,26 @@ const addDays = (date, n) => new Date(Date.parse(date + 'T12:00:00Z') + n * day)
 const shortDate = date => formatDate(date + 'T12:00:00Z', 'UTC', { year: undefined });
 const stepName = key => key.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
 
+const introSub = i => [i.company, 'for ' + i.client].filter(Boolean).join(' · ');
+// "Add next step" opens the edit popup that already exists for the item, at its Next action field.
+const addStep = i => `data-action="sol-connection" data-client="${h(i.client_id)}" data-key="${h(i.key)}" data-focus="next_action"`;
+
 // Everything with a follow-up date: open introductions, open deals and unfinished project milestones.
 // `href` is where the item is handled; the rows in Needs you today and Coming up both go there.
 function dueItems(data, board, projects, library) {
   const items = [];
   for (const i of data.intros) if (i.status !== 'closed' && i.due) items.push({ due: i.due, kind: 'Introduction', title: i.person || i.company,
-    sub: [i.company, 'for ' + i.client].filter(Boolean).join(' · '), todo: i.next_action, owner: i.owner,
+    sub: introSub(i), todo: i.next_action, owner: i.owner, owner_id: i.owner_id, add: addStep(i), key: openKey(i),
     href: href(new URLSearchParams(), { open: openKey(i) }) });
   // Same rule as the Pipelines page's open-deal count: not signed, and in a live stage (not Won or Lost).
   const live = new Set((board?.stages || []).filter(st => !['signed', 'dead'].includes(st.id)).map(st => st.id));
   for (const d of board?.deals || []) if (!d.signed_at && live.has(d.stage) && d.details?.due) items.push({ due: d.details.due, kind: 'Deal', title: d.company,
-    sub: d.title, todo: d.details.next_action, owner: d.owner, href: '/work/solutions/' + encodeURIComponent(d.id) });
+    sub: d.title, todo: d.details.next_action, owner: d.owner, owner_id: d.owner_id,
+    add: `data-action="ws-edit" data-id="${h(d.id)}" data-focus="next_action"`, href: '/work/solutions/' + encodeURIComponent(d.id) });
   const boardOf = key => (library || []).find(b => b.stage_ids?.includes(key))?.id;
   for (const p of projects || []) for (const [key, step] of Object.entries(p.steps || {})) if (step.due && step.status !== 'done')
-    items.push({ due: step.due, kind: 'Milestone', title: p.name, sub: stepName(key), todo: step.notes, owner: p.owner,
+    // A milestone is its own next step, so its name stands in when nobody has written a note.
+    items.push({ due: step.due, kind: 'Milestone', title: p.name, sub: step.notes ? stepName(key) : '', todo: step.notes || stepName(key), owner: p.owner, owner_id: p.owner_id,
       href: boardOf(key) ? '/projects?' + new URLSearchParams({ board: boardOf(key), client: p.id }) : '/projects' });
   return items.sort((a, b) => a.due.localeCompare(b.due));
 }
@@ -153,22 +161,40 @@ const dueNow = (items, today, library) => {
   return [...items.filter(i => i.due <= today), ...(hint ? [hint] : [])];
 };
 
-// Overdue first, then due today, in one list. The whole row is the link.
-function needsYou(now, today) {
+// One line of a list. The title is the link and stretches over the whole line, with the full text on hover; "Add next step" sits above it.
+const line = (i, { when, late = '', body = '' }) => `<li class="ov-item"><a class="ov-what" href="${h(i.href)}"${i.todo ? ` title="${h(i.todo)}"` : ''}><b>${h(i.title)}</b><small>${h([i.kind === 'Milestones' ? 'Milestone' : i.kind, i.sub].filter(Boolean).join(' · '))}</small></a>
+      ${body}<span class="ov-when${late ? ' ov-late' : ''}"${late ? ` title="${h(late)}"` : ''}>${h(when)}</span>${icon('chevron')}</li>`;
+
+// Overdue first, then due today, in one list. The owner shows only when it is somebody else.
+function needsYou(now, today, user) {
   const rows = now.map(i => {
-    const late = i.due && i.due < today;
-    return `<li><a class="ov-item" href="${h(i.href)}"><span class="ov-what"><b title="${h(i.title)}">${h(i.title)}</b><small>${h([i.kind === 'Milestones' ? 'Milestone' : i.kind, i.sub].filter(Boolean).join(' · '))}</small></span>
-      <span class="ov-todo${i.todo ? '' : ' is-empty'}">${h(i.todo || '') || dash}${i.due ? `<small>${h(i.owner || 'Unassigned')}</small>` : ''}</span>
-      <span class="ov-when${late ? ' ov-late' : ''}">${late ? 'Overdue · ' + h(shortDate(i.due)) : i.due ? 'Today' : 'To confirm'}</span>${icon('chevron')}</a></li>`;
+    const late = i.due && i.due < today, owner = !i.due || i.owner_id === user.id ? '' : i.owner || 'Unassigned';
+    const todo = i.todo ? `<span>${h(i.todo)}</span>` : i.add ? `<button type="button" class="ov-add" ${i.add} aria-label="Add next step for ${h(i.title)}">Add next step</button>` : '';
+    return line(i, { when: late ? overdue(i.due, today) : i.due ? 'Today' : 'To confirm', late: late ? 'Due ' + shortDate(i.due) : '',
+      body: `<span class="ov-todo">${todo}${owner ? `<small>${h(owner)}</small>` : ''}</span>` });
   });
   return card('ov-due', 'ov-due-title', 'Needs you today', now.length, rows.length ? folded(rows, 'ov-items') : '<p class="ov-clear">Nothing is overdue or due today.</p>');
 }
 
 // The next 14 days as a dated list.
-function comingUp(items, today) {
-  const soon = items.filter(i => i.due > today && i.due <= addDays(today, 14));
-  const rows = soon.map(i => `<li><a class="ov-item" href="${h(i.href)}"><time datetime="${h(i.due)}">${h(shortDate(i.due))}</time><span class="ov-what"><b>${h(i.title)}</b><small>${h([i.kind, i.todo].filter(Boolean).join(' · '))}</small></span>${icon('chevron')}</a></li>`);
+const upcoming = (items, today) => items.filter(i => i.due > today && i.due <= addDays(today, 14));
+function comingUp(soon) {
+  const rows = soon.map(i => `<li class="ov-item"><time datetime="${h(i.due)}">${h(shortDate(i.due))}</time><a class="ov-what" href="${h(i.href)}"><b>${h(i.title)}</b><small>${h([i.kind, i.todo].filter(Boolean).join(' · '))}</small></a>${icon('chevron')}</li>`);
   return card('ov-soon', 'ov-soon-title', 'Coming up', soon.length, rows.length ? folded(rows, 'ov-items ov-next') : '<p class="ov-clear">Nothing is due in the next 14 days.</p>');
+}
+
+// People whose latest update is a reply from the last 14 days and who are in neither list above, so a reply that nobody
+// has scheduled doesn't get lost. Newest first.
+export function recentReplies(intros, listedKeys) {
+  return intros.filter(i => i.status !== 'closed' && i.latest?.kind === 'reply' && i.idle_days <= 14 && !listedKeys.has(openKey(i)))
+    .sort((a, b) => b.latest.at.localeCompare(a.latest.at));
+}
+function repliesCard(replies) {
+  const rows = replies.map(i => { const said = i.latest.notes.trim();
+    return line({ kind: 'Introduction', title: i.person || i.company, sub: introSub(i), todo: said, href: href(new URLSearchParams(), { open: openKey(i) }) }, { when: ago(i.idle_days).replace(/^t/, 'T'),
+      body: `<span class="ov-todo"><span>${h(said || 'Reply received')}</span></span>` }); });
+  return card('ov-replies', 'ov-replies-title', 'Recent replies', replies.length, rows.length ? folded(rows, 'ov-items') : '<p class="ov-clear">No replies from the last 14 days, apart from anyone listed above.</p>',
+    link('/introductions?view=all', 'View all introductions →'));
 }
 
 const isOpenStage = s => !['signed', 'dead'].includes(s.id);
@@ -179,7 +205,7 @@ const usd = cents => money(cents).replace(/\.00$/, '');
 function keyNumbers(now, data, board, library) {
   const late = now.filter(i => i.due && i.due < data.today).length, today = now.filter(i => i.due === data.today).length;
   const follow = data.intros.filter(i => i.status === 'followup').length;
-  const cards = [['#ov-due', 'Due today', now.length, now.length ? [late && late + ' overdue', today && today + ' today', now.length - late - today && '1 to confirm'].filter(Boolean).join(' · ') : 'Nothing waiting', !now.length],
+  const cards = [['#ov-due', 'Needs you', now.length, now.length ? [late && late + ' overdue', today && today + ' today', now.length - late - today && '1 to confirm'].filter(Boolean).join(' · ') : 'Nothing waiting', !now.length],
     ['/introductions?view=all&status=followup#ov-intros', 'Intros needing follow-up', follow, 'of ' + plural(data.intros.filter(i => i.status !== 'closed').length, 'open intro'), !follow]];
   if (board) {
     const { open } = pipelineSummary(board.deals, board.stages.filter(isOpenStage).map(s => s.id));
@@ -200,24 +226,18 @@ function projectsCard(library) {
   return card('ov-projects', 'ov-projects-title', 'Projects', null, rows ? `<ul class="ov-progress">${rows}</ul>` : '<p class="ov-clear">No projects yet.</p>', link('/projects', 'Open projects'));
 }
 
-// One bar for every deal on the Pipelines board, Lost included. The bar counts deals, because a deal without a value would have no width.
+// One bar for every deal on the Pipelines board, Lost included, sized by value to match the list. A stage worth $0 is in the list only.
 function dealsCard(board) {
   // A deal sits in the Won column once it is signed, whatever its stage says, the same as on the Pipelines board.
   const column = d => d.signed_at ? 'signed' : d.stage;
   const stages = board.stages.map(s => { const deals = board.deals.filter(d => column(d) === s.id);
     return { id: s.id, name: s.name, count: deals.length, value: deals.reduce((n, d) => n + contractValue(d.details), 0) }; });
-  const total = stages.reduce((n, s) => n + s.count, 0);
+  const total = stages.reduce((n, s) => n + s.value, 0);
   let x = 0;
   // Widths are SVG attributes: the content security policy blocks inline style attributes.
-  const parts = stages.filter(s => s.count).map(s => { const w = s.count / total * 100, part = `<rect class="${stageClass(s.id)}" x="${x.toFixed(2)}" y="0" width="${Math.max(w - 0.4, 0.4).toFixed(2)}" height="10"><title>${h(s.name)}: ${plural(s.count, 'deal')}, ${h(usd(s.value))}</title></rect>`; x += w; return part; }).join('');
+  const parts = stages.filter(s => s.value > 0).map(s => { const w = s.value / total * 100, part = `<rect class="${stageClass(s.id)}" x="${x.toFixed(2)}" y="0" width="${Math.max(w - 0.4, 0.4).toFixed(2)}" height="10"><title>${h(s.name)}: ${plural(s.count, 'deal')}, ${h(usd(s.value))}</title></rect>`; x += w; return part; }).join('');
   return card('ov-deals', 'ov-deals-title', 'Deals by stage', null, `${total ? `<svg class="ov-bar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">${parts}</svg>` : ''}
     <ul class="ov-stages">${stages.map(s => `<li${s.count ? '' : ' class="ov-quiet"'}>${stageDot(s.id)}<span>${h(s.name)}</span><small>${plural(s.count, 'deal')}</small><b>${h(usd(s.value))}</b></li>`).join('')}</ul>`, link('/work/solutions', 'Open pipelines'));
-}
-
-// Most urgent first: anything late or due today, then people marked Needs follow-up, then the nearest date, then no date.
-export function mostUrgent(intros, today, count = 5) {
-  const rank = i => i.due && i.due <= today ? 0 : i.status === 'followup' ? 1 : i.due ? 2 : 3;
-  return intros.filter(i => i.status !== 'closed').sort((a, b) => rank(a) - rank(b) || (a.due || '').localeCompare(b.due || '') || (a.person || a.company).localeCompare(b.person || b.company)).slice(0, count);
 }
 
 const tableHead = `<div class="intro-line intro-line-head" aria-hidden="true"><div class="intro-row intro-head"><span>Person</span><span>Company</span><span>Introduced to</span><span>Status</span><span>Last activity</span><span>Follow-up</span><span>Owner</span></div><span></span></div>`;
@@ -235,22 +255,18 @@ function introTable(rows, by, draw) {
 
 export function introductionsPage(data, query, user, zone, { board = null, projects = null, library = null } = {}) {
   latest = data;
-  const items = dueItems(data, board, projects, library), now = dueNow(items, data.today, library);
+  const items = dueItems(data, board, projects, library), now = dueNow(items, data.today, library), soon = upcoming(items, data.today);
   const opened = data.intros.find(i => openKey(i) === query.get('open'));
   // Any filter, search or sort in the address means the full list; an open side panel alone does not.
   const all = [...query].some(([key, value]) => key !== 'open' && value);
-  const draw = (i, grouped) => row(i, data, query, zone, opened === i, grouped);
+  const draw = (i, grouped) => row(i, data, query, user, opened === i, grouped);
   const empty = emptyState('No matching introductions.', data.intros.length ? 'Try another filter.' : 'Introductions appear here once a target on a client’s map moves past Identified.');
   const full = all ? allIntroductions(data, query, user, zone, draw, empty) : null;
-  const urgent = mostUrgent(data.intros, data.today);
-  const intros = card('ov-intros', 'ov-intros-title', 'Introductions', data.intros.length || null,
-    full ? full.html : urgent.length ? introTable(urgent, 'company', draw) + `<footer>${link('/introductions?view=all', 'View all introductions →')}</footer>`
-      : data.intros.length ? `<p class="ov-clear">No open introductions.</p><footer>${link('/introductions?view=all', 'View all introductions →')}</footer>` : empty,
-    full ? link('/introductions', 'Show the 5 most urgent') : '<small>5 most urgent</small>');
-  return `<div class="intro-page"><header class="page-head"><div><h1>Overview</h1><p>What needs you across introductions, deals and projects.</p></div>
-    <div class="page-actions">${btn('Add introduction', { action: 'intro-add', kind: 'primary', glyph: 'plus' })}</div></header>
+  const intros = full ? card('ov-intros', 'ov-intros-title', 'Introductions', data.intros.length || null, full.html, link('/introductions', 'Back to summary'))
+    : repliesCard(recentReplies(data.intros, new Set([...now, ...soon].map(i => i.key))));
+  return `<div class="intro-page">${pageHead('Overview', 'What needs you across introductions, deals and projects.', btn('Add introduction', { action: 'intro-add', kind: 'primary', glyph: 'plus' }))}
     ${keyNumbers(now, data, board, library)}
-    <div class="ov-pair ov-pair-due">${needsYou(now, data.today)}${comingUp(items, data.today)}</div>
+    <div class="ov-pair ov-pair-due">${needsYou(now, data.today, user)}${comingUp(soon)}</div>
     ${intros}
     ${library || board ? `<div class="ov-pair">${library ? projectsCard(library) : ''}${board ? dealsCard(board) : ''}</div>` : ''}</div>
     ${opened ? panel(opened, data, query, user, zone) : ''}${full ? full.popups : ''}`;

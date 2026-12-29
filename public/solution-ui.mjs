@@ -222,13 +222,14 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
         field('Source link','external_ref','',{type:'url',max:1200})+primary('Record activity')));
     },
     'sol-connection':async(b)=>{
-      const data=await latest(), c=data.client.id, n=b.dataset.key?data.connections.find((v)=>v.key===b.dataset.key):{};
+      // The Overview's "Add next step" passes the client and the field to start in; the map passes neither.
+      const data=await latest(b.dataset.client||undefined), c=data.client.id, n=b.dataset.key?data.connections.find((v)=>v.key===b.dataset.key):{};
       if(!n) throw new Error('This connection has changed. Refresh the map.');
       const who=await members(c);
       const identity=n.key?hidden('key',n.key)+hidden('company',n.company)+hidden('person',n.person)+`<h3>${h([n.company,n.person].filter(Boolean).join(' · '))}</h3>${n.added_at?`<small>Added ${h(formatDate(n.added_at,getZone()))}</small>`:''}`:
         field('Company','company','',{max:180})+field('Person','person','',{max:150});
       const evidence=(n.sources||[]).map((v)=>`<li>${sourceLink(c,v)}${v.detail?`<p>${h(v.detail)}</p>`:''}${v.link?outboundLink(v.link):''}</li>`).join('');
-      showDialog(n.key?'Connection details':'Add connection',form('sol-connection',hidden('version',n.version||0)+identity+
+      showDialog(n.key?'Connection details':'Add connection',form('sol-connection',hidden('client',c)+hidden('version',n.version||0)+identity+
         (n.key?field('Contact name','contact_name',n.contact_name||n.person,{max:150}):'')+
         field('Contact title','title',n.title,{max:150})+field('Contact email','email',n.email,{type:'email',max:254})+
         select('Connection source','origin',choices(introOrigins),n.origin||(!n.key?'network':''),'From linked sources')+
@@ -246,6 +247,7 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
           ${e.next_action||e.due?'<small>'+h([e.next_action,e.due].filter(Boolean).join(' · '))+'</small>':''}
           ${e.legacy?'':action('Edit','intro-edit',`data-key="${h(n.key)}" data-client="${h(c)}" data-event="${h(e.id)}"`,'edit')}</article>`).join('')||'<p>No activity recorded yet.</p>'}</section>`:'')+
         (evidence?`<section class="evidence"><h3>Sources</h3><ul>${evidence}</ul></section>`:''));
+      if(b.dataset.focus) document.querySelector(`#dialog [name="${CSS.escape(b.dataset.focus)}"]`)?.focus();
     },
     'sol-person':async(b)=>{
       const data=await latest(),p=b.dataset.key?data.people.find((v)=>v.key===b.dataset.key):{};

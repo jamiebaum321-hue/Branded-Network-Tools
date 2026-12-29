@@ -40,7 +40,7 @@ export function createTutorials(api) {
     panel.classList.toggle('tutorial-inline', inline);
     if (inline) {
       const main = document.querySelector('#main');
-      const heading = main.querySelector('.bluehero, .heading');
+      const heading = main.querySelector('.bluehero, .page-head, .heading');
       if (heading && heading.nextElementSibling !== panel) heading.after(panel);
       else if (!heading && !main.contains(panel)) main.prepend(panel);
     } else if (panel.parentElement !== root) root.prepend(panel);

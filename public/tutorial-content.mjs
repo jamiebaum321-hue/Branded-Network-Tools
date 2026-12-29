@@ -12,14 +12,14 @@ const pausedWorkspace = name => guide(name, [
 export const guides = {
   overview: guide('Overview', [
     ['.ov-due', 'Start with Needs you today', 'Everything overdue or due today, across introductions, deals and milestones. Select a row to open it.'],
-    [['.intro-tiles', '.ov-intros'], 'See where introductions stand', 'The five most urgent show here. Choose View all introductions to search, filter by status or sort.'],
-    [['.intro-row', '.ov-intros'], 'Record what happened', 'Select a person to see their history, then choose Log update for an email, a reply or a call.'],
+    [['.intro-tiles', '.ov-replies'], 'See where introductions stand', 'People who replied and have no date set show here. Choose View all introductions to search, filter by status or sort.'],
+    [['.intro-row', '.ov-replies'], 'Record what happened', 'Select a person to see their history, then choose Log update for an email, a reply or a call.'],
   ]),
   pipelines: guide('Pipelines', [
     ['[data-action="ws-new"]', 'Add an engagement', 'Choose New engagement, then select an existing client or create a client profile.'],
     ['.sales-board', 'Move a deal forward', 'Move from Initial Contact to Engagement and Proposal Sent. Drag to Signed / Won, confirm the amount, or move a lost opportunity to Lost.'],
     ['.sales-toolbar', 'Find the right deal', 'Search by company or contact, filter by owner, or switch on Compact cards to fit more on screen.'],
-    ['.sales-metrics', 'Read your sales totals', 'Won and Lost show contract value. MRR shows active monthly retainers. ARR is MRR multiplied by 12.'],
+    ['.stat-cards', 'Read your sales totals', 'Won and Lost show contract value. MRR shows active monthly retainers. ARR is MRR multiplied by 12.'],
   ]),
   'deal-overview': guide('Engagement overview', [
     ['.ws-detail-grid', 'Review the engagement', 'Check the owner, contact, next action, commercial terms and agreement files.'],

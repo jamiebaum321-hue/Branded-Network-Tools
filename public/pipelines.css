@@ -1,6 +1,9 @@
 /* Pipelines page polish (loaded last).
    The board stays neutral except for one thin stripe per stage; stage colours live in calm.css.
-   Sales totals tile styles live in stat-tiles.css. */
+   The page header and sales totals use the shared pieces in calm.css. */
+
+.sales-screen .board-heading h2 { font-size: 15px; font-weight: 600; letter-spacing: 0; }
+.sales-screen .board-heading > div:first-child { gap: 10px; }
 
 /* Engagement board: neutral columns, quieter headers and count pills. */
 .sales-board .deal-column { background: #f3f6f9; border: 1px solid #e3e9ef; border-top: 1px solid #e3e9ef; }

@@ -1,4 +1,4 @@
-/* Overview page (/introductions): key numbers, Needs you today and Coming up, introductions, projects and deals.
+/* Overview page (/introductions): key numbers, Needs you today and Coming up, recent replies, projects and deals.
    Colours, spacing and corners come from the tokens in calm.css. */
 
 .intro-page { display: grid; gap: var(--c-gap); }
@@ -25,13 +25,19 @@
 .ov-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--c-gap); align-items: start; }
 .ov-pair-due { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 
-/* Needs you today, Coming up: the whole row is the link */
+/* Needs you today, Coming up, Recent replies: the title's link stretches over the whole row. Text wraps instead of being cut. */
 .ov-card ul { list-style: none; margin: 0; padding: 0; }
-.ov-item { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) 112px 14px; align-items: center; gap: 12px; min-height: 48px; padding: 6px 16px; border-top: 1px solid var(--c-line); color: var(--c-ink); font-size: 13px; text-decoration: none; }
+.ov-item { display: grid; position: relative; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 84px 14px; align-items: center; gap: 12px; min-height: 48px; padding: 6px 16px; border-top: 1px solid var(--c-line); color: var(--c-ink); font-size: 13px; text-decoration: none; }
 .ov-next .ov-item { grid-template-columns: 48px minmax(0, 1fr) 14px; }
 .ov-item b { display: block; font-weight: 500; }
 .ov-item small { display: block; font-size: 12px; color: var(--c-second); }
-.ov-item :is(b, small), .ov-todo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-what { color: inherit; text-decoration: none; }
+.ov-what::after { content: ''; position: absolute; inset: 0; }
+.ov-item :is(b, small), .ov-todo { min-width: 0; overflow-wrap: anywhere; }
+/* A very long next step or reply stops at three lines; the rest shows on hover. */
+.ov-todo > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.ov-add { position: relative; z-index: 1; min-height: 28px; margin: 0; padding: 0; border: 0; background: none; color: var(--c-second); font: inherit; text-decoration: underline; text-decoration-color: var(--c-line); text-underline-offset: 3px; cursor: pointer; }
+.ov-add:is(:hover, :focus-visible) { color: var(--primary); text-decoration-color: currentColor; }
 .ov-item time, .ov-when { color: var(--c-second); white-space: nowrap; }
 .ov-when.ov-late { color: var(--c-red); }
 .ov-item .icon { width: 14px; height: 14px; color: var(--c-quiet); }
@@ -40,7 +46,7 @@
 .ov-more[open] > summary { display: none; }
 
 /* Introductions table */
-.intro-line { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; border-top: 1px solid var(--c-line); }
+.intro-line { display: grid; grid-template-columns: minmax(0, 1fr) 108px; align-items: center; border-top: 1px solid var(--c-line); }
 .intro-row { display: grid; grid-template-columns: 1.35fr 1.2fr 1fr 142px 1.5fr 92px .9fr; gap: 12px; align-items: center; min-height: 40px; padding: 4px 0 4px 16px; color: var(--c-ink); font-size: 13px; text-decoration: none; }
 .intro-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .intro-row small { margin-left: 6px; font-size: 12px; color: var(--c-second); }
@@ -55,8 +61,7 @@
 .intro-group > header small { font-size: 12px; color: var(--c-second); }
 .intro-group > header + .intro-line { border-top: 0; }
 .intro-group .intro-who { padding-left: 12px; }
-.intro-line > .map-button { justify-self: center; width: 32px; height: 32px; padding: 0; justify-content: center; border-color: transparent; background: transparent; color: var(--c-second); }
-.intro-line > .map-button span { display: none; }
+.intro-line > .map-button { justify-self: center; height: 32px; padding: 0 8px; border-color: transparent; background: transparent; color: var(--c-second); }
 
 /* Status: a grey pill with a small coloured dot. Not started is a hollow dot. */
 .intro-pill, .intro-tile { --dot: var(--c-quiet); }
@@ -103,7 +108,9 @@
   .ov-stats a:hover, .ov-item:hover, .ov-progress a:hover, .intro-line:not(.intro-line-head):hover, .intro-tile:not([aria-current]):hover { background: var(--c-page); }
 }
 .intro-line:has(> .intro-row.selected) { background: var(--c-tint); }
-.intro-page :is(.ov-item, .ov-stats a, .ov-progress a, .intro-row, summary):focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.ov-item:has(.ov-what:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+.ov-what:focus-visible { outline: none; }
+.intro-page :is(.ov-add, .ov-stats a, .ov-progress a, .intro-row, summary):focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 @media (max-width: 1100px) {
   .ov-pair-due { grid-template-columns: minmax(0, 1fr); }
@@ -121,12 +128,15 @@
   .ov-card > header { padding-block: 0; }
   .ov-card > footer { padding-block: 0; }
   .ov-item { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; min-height: 56px; padding-block: 8px; }
-  .ov-item > .icon, .ov-item .ov-todo small, .ov-todo.is-empty { display: none; }
-  .ov-due .ov-todo { grid-column: 1 / -1; grid-row: 2; color: var(--c-second); }
+  .ov-item > .icon, .ov-todo:empty { display: none; }
+  .ov-add { min-height: 44px; margin-block: -8px; }
+  .ov-todo { grid-column: 1 / -1; grid-row: 2; color: var(--c-second); }
   .ov-next .ov-item { grid-template-columns: 48px minmax(0, 1fr); }
   .intro-line-head { display: none; }
-  .intro-line { grid-template-columns: minmax(0, 1fr) 52px; }
-  .intro-line > .map-button { width: 44px; height: 44px; }
+  .intro-line { grid-template-columns: minmax(0, 1fr) 80px; }
+  .intro-line > .map-button { width: auto; height: 44px; padding: 0 8px; }
+  .intro-line > .map-button span { display: inline; }
+  .intro-line > .map-button .icon { display: none; }
   .intro-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding-block: 10px; }
   .intro-who { grid-area: 1 / 1; } .intro-status { grid-area: 1 / 2; }
   .intro-company { grid-area: 2 / 1; color: var(--c-second); } .intro-due { grid-area: 2 / 2; text-align: right; }

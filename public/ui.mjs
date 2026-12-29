@@ -133,6 +133,12 @@ export function metricStrip(items, label, extra = '') {
   return `<dl class="metric-strip ${h(extra)}" aria-label="${h(label)}">${items.map(([key,value,help,note]) =>
     `<div${help ? ` title="${h(help)}"` : ''}><dt>${h(key)}</dt><dd>${h(value)}</dd>${note ? `<small class="metric-note">${h(note)}</small>` : ''}</div>`).join('')}</dl>`;
 }
+// The calm page header and stat cards (styles in calm.css). Pages move from hero() and metricStrip() to these one at a time.
+export const pageHead = (title, detail, actions = '') => `<header class="page-head"><div><h1>${h(title)}</h1><p>${h(detail)}</p></div>
+    ${actions ? `<div class="page-actions">${actions}</div>` : ''}</header>`;
+// Each item: { label, value, help, note, zero, lost }. `zero` greys the number; `lost` makes it red.
+export const statCards = (items, label) => `<dl class="stat-cards" aria-label="${h(label)}">${items.map(i =>
+  `<div${i.help ? ` title="${h(i.help)}"` : ''}><dt>${h(i.label)}</dt><dd${i.zero ? ' class="is-zero"' : i.lost ? ' class="is-lost"' : ''}>${h(i.value)}</dd>${i.note ? `<small>${h(i.note)}</small>` : ''}</div>`).join('')}</dl>`;
 export const brand = () => '<a class="brand" href="/work" aria-label="Branded Network"><img width="141" height="40" src="/assets/brand/wordmark.png" alt="Branded"></a>';
 
 export function outboundLink(value) {
