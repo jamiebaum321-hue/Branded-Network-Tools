@@ -66,6 +66,7 @@ const assets = new Map(Object.entries({
   '/email-status.mjs': ['email-status.mjs','text/javascript; charset=utf-8'],
   '/audit-panel.css': ['audit-panel.css','text/css; charset=utf-8'],
   '/intake-preview.css': ['intake-preview.css','text/css; charset=utf-8'],
+  '/intake-autosave.mjs': ['intake-autosave.mjs','text/javascript; charset=utf-8'],
   '/intake-preview.mjs': ['intake-preview.mjs','text/javascript; charset=utf-8'],
   '/email-brand.mjs': ['email-brand.mjs','text/javascript; charset=utf-8'],
   '/solution-ui.mjs': ['solution-ui.mjs', 'text/javascript; charset=utf-8'],
@@ -273,13 +274,13 @@ export function createApp(store, config) {
     rateLimit(store, `form-read:${ip}`, 150, 900000);
     return publicForm(store, ids[0], config.linkSecret);
   }, options);
-  route('POST', '/api/onboard/([\\w.-]{80})/draft', ({ ids, data, ip }) => {
+  route('POST', '/api/onboard/([\\w.-]{80})/draft', ({ ids, data, ip, url }) => {
     rateLimit(store, `form-write:${ip}`, 150, 900000);
-    return saveIntake(store, ids[0], data, config.linkSecret);
+    return saveIntake(store, ids[0], data, config.linkSecret, selectQuery(url, 'base', str(16)));
   }, options);
-  route('POST', '/api/onboard/([\\w.-]{80})/submit', ({ ids, data, ip }) => {
+  route('POST', '/api/onboard/([\\w.-]{80})/submit', ({ ids, data, ip, url }) => {
     rateLimit(store, `form-submit:${ip}`, 40, 900000);
-    return { submission: submitIntake(store, ids[0], data, config.linkSecret,config) };
+    return { submission: submitIntake(store, ids[0], data, config.linkSecret, config, selectQuery(url, 'base', str(16))) };
   }, options);
 
   route('GET', '/api/admin/accounts', ({ actor }) => ({ items: listAccounts(store, actor), email_ready: mailReady(config), last_emails: lastAccountEmails(store) }));

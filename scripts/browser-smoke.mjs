@@ -243,6 +243,10 @@ await page.reload();
   await client.getByLabel('Primary contact name').fill('Alex Person');
   await client.getByLabel('Primary contact email').fill('alex@example.test');
   await client.getByLabel('Who is your ideal customer?').fill('Multi-location restaurant operators.');
+  // Typed answers save on their own, so a reload keeps them.
+  await client.locator('.save-state[data-state=saved]').waitFor(); await client.reload();
+  await client.getByLabel('Primary contact name').waitFor();
+  assert.equal(await client.getByLabel('Primary contact name').inputValue(),'Alex Person');
   const intakeUpload = client.locator('form[data-form="ws-intake-file"]');
   await intakeUpload
     .locator('input[type=file]')
