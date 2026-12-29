@@ -539,7 +539,11 @@ export function emailDelivery(data, zone) {
   const connection = data.demo ? ['Local demo', ''] : data.delivery_provider ? ['Connected', 'green'] : ['Not connected', 'amber'];
   return `<div class="settings-head"><div><h2>Email delivery</h2><p>How the app sends email, and what happened to each message.</p></div></div>
     <section class="panel email-setup"><dl><div><dt>Email sending</dt><dd><span class="fact-pill ${connection[1]}">${connection[0]}</span></dd></div>
-      <div><dt>Accounting emails go to</dt><dd>${data.accounting ? h(data.accounting) : '<span class="empty-value">Unassigned</span>'}</dd></div></dl></section>
+      <div><dt>Accounting emails go to</dt><dd>${data.accounting ? h(data.accounting) : '<span class="empty-value">Unassigned</span>'}</dd></div>
+      <div><dt>Error alerts</dt><dd><span class="fact-pill ${data.error_alerts ? 'green' : ''}">${data.error_alerts ? 'On' : 'Off'}</span></dd></div></dl>
+      ${data.error_alerts
+        ? `<div class="test-alert">${btn('Send test alert', { action: 'mail-test-alert' })}<p id="test-alert-result" role="status">Sends one email to the address set in Vercel.</p></div>`
+        : '<p class="test-alert-off">Error alerts are off. Set ERROR_ALERT_EMAIL in Vercel, then redeploy.</p>'}</section>
     <section class="panel sent-messages" id="email-delivery"><h3>Sent messages${acceptedInfo}</h3>${dispatches || '<p class="connection-empty muted">No messages yet.</p>'}</section>`;
 }
 function editForm(e, users, user, context={}) {
@@ -933,6 +937,20 @@ async function uploadFiles(f,values,external) {
             submit('Create link')
         )
       );
+    },
+    'mail-test-alert': async () => {
+      let message;
+      try {
+        const { status } = await api('/api/admin/test-alert', 'POST', {});
+        message = status === 'accepted' ? 'Accepted for sending. Check the inbox, and spam if it isn’t there.'
+          : status === 'queued' ? 'Queued. It goes out with the next email run.' : 'Not sent. See the message below for the reason.';
+        await render();
+      } catch (error) {
+        if (error.code === 401) throw error;
+        message = error.message;
+      }
+      const line = document.querySelector('#test-alert-result');
+      if (line) line.textContent = message; else notify(message);
     },
     'mail-cancel': (b) =>
       showDialog(

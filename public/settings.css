@@ -85,6 +85,10 @@ details.mail-more[open] > summary { margin-bottom: 6px; }
 .email-setup dl > div { display: grid; grid-template-columns: 176px minmax(0, 1fr); align-items: center; gap: 12px; }
 .email-setup dt { color: var(--c-second); font-size: 13px; }
 .email-setup dd { margin: 0; overflow-wrap: anywhere; color: var(--c-ink); font-size: 14px; }
+.test-alert { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--c-line); }
+.test-alert p { flex: 1 1 220px; margin: 0; }
+.test-alert p, .test-alert-off { color: var(--c-second); font-size: 13px; line-height: 20px; }
+.test-alert-off { margin: 12px 0 0; }
 .sent-messages > h3 { display: flex; align-items: center; gap: 4px; margin: 0 0 8px; }
 .sent-messages .mail-row { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 16px; }
 .sent-messages .mail-row > strong { font-size: 14px; }

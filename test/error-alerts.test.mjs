@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { alertError, dailyAlerts, queueErrorAlert, routeName } from '../server/error-alerts.mjs';
+import { alertError, dailyAlerts, queueErrorAlert, queueTestAlert, routeName } from '../server/error-alerts.mjs';
 import { createApp } from '../server/app.mjs';
 import { registerClaudeRoutes } from '../server/claude-oauth.mjs';
 import { formToken } from '../server/clients.mjs';
 import { configuration } from '../server/config.mjs';
 import { registerSolutionRoutes } from '../server/solution-routes.mjs';
+import { drainMail } from '../server/mail.mjs';
 import { openStore } from '../server/store.mjs';
 import { registerWorkspaceRoutes } from '../server/workspace-routes.mjs';
 
@@ -85,4 +86,22 @@ test('a crash behind a private intake link queues an alert without the link key'
   assert(alert.body.includes(body.incident));
   assert.match(alert.body, /Code: [\w-]+\.mjs:\d+/);
   assert(!(alert.subject + alert.body + alert.dedupe_key).includes(key.split('.')[1]));
+});
+
+test('a test alert goes to the set address once every ten minutes and leaves the daily alerts alone', async t => {
+  const store = open(t), admin = { kind: 'user', id: null, name: 'Admin', role: 'admin' };
+  assert.throws(() => queueTestAlert(store, admin, { ...base, errorAlertEmail: '' }), { status: 409 });
+  assert.throws(() => queueTestAlert(store, { ...admin, role: 'member' }, base), { status: 403 });
+  assert.equal(rows(store).length, 0);
+  const { dispatch_id } = queueTestAlert(store, admin, base);
+  assert.throws(() => queueTestAlert(store, admin, base), { status: 429 });
+  const sent = [];
+  await drainMail(store, base, undefined, async (url, options) => { sent.push(JSON.parse(options.body)); return new Response('{"id":"mail-1"}'); }, 2, dispatch_id);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].subject, /^Test/);
+  assert.equal(store.get('SELECT status FROM dispatches WHERE id=?', dispatch_id).status, 'accepted');
+  for (let i = 0; i < 10; i++) queueErrorAlert(store, base, crash('GET /api/other/' + i));
+  assert.equal(rows(store).length, dailyAlerts + 1);
+  store.run("UPDATE dispatches SET created_at='2020-01-01T00:00:00.000Z',dedupe_key='error-test:1' WHERE id=?", dispatch_id);
+  assert(queueTestAlert(store, admin, base).dispatch_id, 'allowed again later, even after five real alerts');
 });
