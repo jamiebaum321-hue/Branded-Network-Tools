@@ -260,7 +260,7 @@ test('weekly preview and exports use one revision across engagements without sen
   const extra=await f.admin('/api/workspaces/solutions/engagements',{client_mode:'existing',client_id:c.id,title:'Renewal'});
   await f.admin('/api/engagements/'+extra.id+'/work',{kind:'meeting',title:'Reviewed the launch dates',status:'done',audience:'client'});
   await f.admin('/api/engagements/'+c.id+'/work',{kind:'note',title:'Internal only memo',status:'done',audience:'internal'});
-  await f.admin(root+'/notes',{source_key:'brief',body:'Warm introduction from the owner'});
+  await f.admin(root+'/notes',{source_key:'brief',body:'Warm introduction from the owner',reportable:true});
   const preview=await f.admin(root+'/weekly-update');
   // Same title and date style as the on-screen header, e.g. "Dec 7 – Dec 13, 2026".
   assert.match(preview.body,/^Weekly update · Juniper Group\n\n[A-Z][a-z]{2} \d{1,2}(?:, \d{4})? – [A-Z][a-z]{2} \d{1,2}, \d{4}\n\n/);
@@ -273,7 +273,7 @@ test('weekly preview and exports use one revision across engagements without sen
   const content=execFileSync(f.config.pdfPython,['-c','import io,sys,zipfile; from xml.etree import ElementTree as E; root=E.fromstring(zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())).read("xl/sharedStrings.xml")); sys.stdout.buffer.write("\\n".join(t.text or "" for t in root.iter() if t.tag.endswith("}t")).encode("utf-8"))'],
     {input:Buffer.from(await book.arrayBuffer()),encoding:'utf8',windowsHide:true});
   for(const line of preview.body.split('\n').filter(Boolean)) assert(content.includes(line),line);
-  await f.admin(root+'/notes',{source_key:'changed',body:'Second note'});
+  await f.admin(root+'/notes',{source_key:'changed',body:'Second note',reportable:true});
   assert.equal((await file('pdf')).status,409);
   assert.equal(f.store.get('SELECT count(*) n FROM dispatches').n,downloads);
   assert.equal(f.store.get('SELECT count(*) n FROM report_versions').n,0);
@@ -839,7 +839,7 @@ test('persistent store keeps accounts across restarts and only runs migrations o
     const reopened = openStore(file);
     try {
       assert.equal(reopened.get('SELECT email FROM users').email, adminEmail);
-      assert.equal(reopened.get('PRAGMA user_version').user_version, 11);
+      assert.equal(reopened.get('PRAGMA user_version').user_version, 12);
     } finally { reopened.db.close(); }
   } finally {
     for (const suffix of ['', '-wal', '-shm']) rmSync(`${file}${suffix}`, { force: true });
