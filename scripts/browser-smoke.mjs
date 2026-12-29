@@ -114,8 +114,10 @@ try {
   await activity.getByText('Shared operator shortlist').waitFor();
   await capture(page,'pipelines-activity-panel');
   await button(activity,'Close').click();
-  await page.getByRole('button',{name:'Kite Kitchen',exact:true}).click();
-  await activity.getByRole('heading',{name:'Kite Kitchen'}).waitFor();
+  // The name opens the same summary as the rest of the card.
+  const kite=await page.locator('.deal-card').filter({hasText:'Kite Kitchen'}).locator('strong').first().boundingBox();
+  await page.mouse.click(kite.x+kite.width/2,kite.y+kite.height/2);
+  await preview.getByRole('heading',{name:'Kite Kitchen'}).waitFor();
   await page.keyboard.press('Escape');
   await page.getByRole('switch',{name:'Compact cards'}).click(); await page.locator('.compact-cards').waitFor();
   assert(!await page.locator('.card-top').first().isVisible());

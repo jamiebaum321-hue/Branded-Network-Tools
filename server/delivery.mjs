@@ -171,6 +171,12 @@ export function reportEvidence(s, a, key, input, zone = 'America/New_York', whol
     activity:weeklyActivity(s,[e.client_id],start,end,zone).get(e.client_id),
   };
 }
+// The text of a weekly update: title, dates, then only the sections that have something in them.
+export function weeklyBody(client, start, end, sections) {
+  const full = sections.filter(([, rows]) => rows.length);
+  return [weeklyTitle(client), weekRange(start, end),
+    ...(full.length ? full.map(([heading, rows]) => heading + '\n' + rows.map((v) => '• ' + v).join('\n')) : ['No updates recorded for this period.'])].join('\n\n');
+}
 export function newReport(s, a, key, input, zone) {
   requireHuman(a);
   return s.tx(() => {
@@ -182,18 +188,14 @@ export function newReport(s, a, key, input, zone) {
       source
     );
     if (existing) return existing;
-    const make = (heading, rows) =>
-      heading + '\n' + (rows.length ? rows.map((v) => '• ' + v).join('\n') : 'No items recorded.');
-    const body = [
-      weeklyTitle(evidence.client),
-      weekRange(evidence.start_day, evidence.end_day),
-      make('Introductions',evidence.activity.weekly_intros),
-      make('Social media activity',evidence.activity.weekly_social),
-      make('Press activity',evidence.activity.weekly_press),
-      make('Completed and outcomes', evidence.otherCompleted),
-      make('Outstanding work', evidence.outstanding),
-      make('Introductions and next steps', evidence.introductions),
-    ].join('\n\n');
+    const body = weeklyBody(evidence.client, evidence.start_day, evidence.end_day, [
+      ['Introductions', evidence.activity.weekly_intros],
+      ['Social media activity', evidence.activity.weekly_social],
+      ['Press activity', evidence.activity.weekly_press],
+      ['Completed and outcomes', evidence.otherCompleted],
+      ['Outstanding work', evidence.outstanding],
+      ['Introductions and next steps', evidence.introductions],
+    ]);
     const rid = id();
     s.run(
       'INSERT INTO report_versions(id,engagement_id,start_day,end_day,body,status,created_at,source_key) VALUES(?,?,?,?,?,?,?,?)',

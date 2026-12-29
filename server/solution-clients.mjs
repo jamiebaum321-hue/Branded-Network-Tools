@@ -188,6 +188,11 @@ function directory(s, client, intakes) {
       add({first_name,last_name:tail.join(' '),email:a.contact_email,phone:a.phone},'Intake '+intake.version);
     }
   }
+  // The contact typed in Add client or on an engagement. Added last, so a saved contact or an intake answer wins.
+  for (const row of s.all("SELECT details FROM engagements WHERE client_id=? AND line='solutions' ORDER BY created_at DESC,id",client)) {
+    const {contact='',contact_email=''}=decode(row.details), [first_name='',...tail]=contact.trim().split(/\s+/);
+    add({first_name,last_name:tail.join(' '),email:contact_email},'Engagement');
+  }
   return [...people.values()].sort((a,b) => (a.last_name+' '+a.first_name).localeCompare(b.last_name+' '+b.first_name));
 }
 

@@ -146,9 +146,9 @@ function navigate(path, { replace = false } = {}) {
   void render({ focus: true });
 }
 
-// On phones the Settings tabs are one swipeable row, so bring the open tab to the middle.
+// On phones the Settings and client tabs are one swipeable row, so bring the open tab to the middle.
 function centreOpenTab() {
-  const tab = main.querySelector('.admin-tabs [aria-current="page"]'), row = tab?.parentElement;
+  const tab = main.querySelector(':is(.admin-tabs,.client-tabs) [aria-current="page"]'), row = tab?.parentElement;
   if (row) row.scrollLeft += tab.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - tab.offsetWidth) / 2;
 }
 
