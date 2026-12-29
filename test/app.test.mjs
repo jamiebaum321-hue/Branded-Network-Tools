@@ -2005,6 +2005,59 @@ test('audit log Restore brings back deleted projects and map connections, but no
   await f.admin('/api/admin/audit/'+blocked.seq+'/restore',{},'POST',409);
 });
 
+test('audit log rows name the item they are about, and never its private text', async t=>{
+  const f=await fixture(t);
+  const deal=await f.admin('/api/workspaces/solutions/engagements',{client_mode:'new',company:'Named Foods'});
+  const cid=deal.client_id,root='/api/clients/'+cid;
+  const row=async action=>(await f.admin('/api/admin/audit?action='+action)).items[0];
+  const name=async action=>(await row(action)).record_name;
+
+  assert.equal(await name('engagement.created'),'Named Foods');
+  await f.admin('/api/engagements/'+deal.id,{version:1,title:'Spring launch'},'PATCH');
+  assert.equal(await name('engagement.updated'),'Spring launch');
+  // Rows saved before the rename show the name people see today.
+  assert.equal(await name('engagement.created'),'Spring launch');
+
+  await f.admin('/api/engagements/'+deal.id+'/work',{kind:'task',title:'Call the venue',status:'planned'});
+  const work=f.store.get("SELECT id FROM work_items WHERE title='Call the venue'");
+  await f.admin('/api/engagements/'+deal.id+'/work/'+work.id,{status:'done'},'PATCH');
+  assert.equal(await name('activity.updated'),'Call the venue');
+
+  const card=await f.addCard({id:cid},{company:'Harbor Hotels'});
+  assert.equal(await name('card.created'),'Harbor Hotels');
+  const created=await row('card.created');
+  assert.equal(created.client_name,'Named Foods');
+  f.store.run("INSERT INTO audit_log(actor,actor_id,action,entity,entity_id,client_id,details,at) VALUES('Old',NULL,'followup.completed','card',?,?,'{}',?)",card.id,cid,new Date().toISOString());
+  assert.equal(await name('followup.completed'),'Harbor Hotels');
+
+  // A milestone change is saved under the client, so the row names the milestone.
+  const p=await f.admin('/api/project-library',{name:'Launch',icon:'flag',cadence:'once',stages:['Brief'],clients:[cid]});
+  const step=(await f.admin('/api/project-library/'+p.id)).projects[0].stages[0].id;
+  await f.admin(root+'/milestones',{step,status:'working',period:'',version:0},'PUT');
+  assert.equal(await name('project.milestone_updated'),'Brief');
+
+  // Map connections share a key between clients; each row must use its own client's record.
+  const other=await f.addClient('Second Diner'),node={company:'Atlas',person:'Sam',category:'priority',health:'green',stage:'planning',version:0};
+  await f.admin(root+'/connections',node,'PUT');
+  const key=(await row('connection.saved')).entity_id;
+  f.store.run(`INSERT INTO client_connections(client_id,node_key,company,person,category,health,stage,next_action,due,notes,version)
+    VALUES(?,?,'Birch','Sam','priority','green','planning','','','',1)`,other.id,key);
+  for (const [client,company] of [[cid,'Atlas'],[other.id,'Birch']]) {
+    f.store.run("INSERT INTO audit_log(actor,actor_id,action,entity,entity_id,client_id,details,at) VALUES('Old',NULL,'introduction.activity','connection',?,?,'{}',?)",key,client,new Date().toISOString());
+    assert.equal(await name('introduction.activity'),company);
+  }
+
+  // A note's text and a record that no longer exists: no name is made up and nothing private shows.
+  const at=new Date().toISOString();
+  f.store.run("INSERT INTO client_notes(id,client_id,body,author,created_at,company,person,category,source_key) VALUES('note-1',?,'secret words','Sam',?,'','','','k1')",cid,at);
+  f.store.run("INSERT INTO audit_log(actor,actor_id,action,entity,entity_id,client_id,details,at) VALUES('Old',NULL,'client.note_added','client_note','note-1',?,'{}',?)",cid,at);
+  const note=await row('client.note_added');
+  assert.equal(note.record_name,'');assert.equal(note.client_name,'Named Foods');
+  assert.doesNotMatch(JSON.stringify(note),/secret words/);
+  f.store.run("INSERT INTO audit_log(actor,actor_id,action,entity,entity_id,client_id,details,at) VALUES('Old',NULL,'suggestion.viewed','suggestion','gone',?,'{}',?)",cid,at);
+  assert.equal(await name('suggestion.viewed'),'');
+});
+
 test('audit log entries read in plain words, with the old value beside the new one', async t=>{
   const f=await fixture(t);
   const last=async action=>(await f.admin('/api/admin/audit?action='+action)).items[0];
