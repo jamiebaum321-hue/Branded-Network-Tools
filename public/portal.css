@@ -1,0 +1,131 @@
+/* Dec 2026 restyle: Introduction targets table (Project management boards), Client Portal weekly update,
+   Previously saved updates and SCA cards. Loaded last so it wins over workspace.css, studio.css and blueprint.css. */
+
+/* ---------- Introduction targets / Follow-up queue ---------- */
+.tracking-panel { gap: 16px; }
+.tracking-panel .section-toolbar h2 { font-size: 17px; font-weight: 600; }
+.tracking-filters { gap: 8px; }
+.tracking-filters a { --tone: #10253d; --tone-bg: #fff; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px;
+  border: 1px solid transparent; border-radius: 99px; background: color-mix(in srgb, var(--tone-bg) 45%, #fff); color: var(--tone);
+  font-size: 13.5px; font-weight: 500; text-decoration: none; transition: background .15s, border-color .15s; }
+.tracking-filters a b { font-weight: 600; }
+.tracking-filters a:hover { background: var(--tone-bg); }
+.tracking-filters a[aria-current=page] { background: var(--tone-bg); border-color: var(--tone); color: var(--tone); }
+.tracking-filters .tf-all { border-color: #dfe6ec; }
+.tracking-filters .tf-followup { --tone: #9b2c24; --tone-bg: #f6c9c6; }
+.tracking-filters .tf-unanswered { --tone: #7f5506; --tone-bg: #fbe3a7; }
+.tracking-sent { padding: 10px 14px; border: 1px solid #dfe6ec; border-radius: 10px; background: #fbfcfd; font-size: 13.5px; }
+.tracking-sent summary { color: #3d4b5c; font-weight: 500; }
+.tracking-table { border: 1px solid #dfe6ec; border-radius: 10px; }
+.tracking-table table { font-size: 14px; }
+.tracking-table th { padding: 9px 14px; border-bottom: 1px solid #dfe6ec; background: #f8fafc; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.tracking-table th + th { border-left: 1px solid #dfe6ec; }
+.tracking-table td { min-width: 7rem; padding: 12px 14px; border-bottom: 1px solid #edf1f4; vertical-align: middle; }
+.tracking-table tbody tr:last-child td { border-bottom: 0; }
+.tracking-table tbody tr { transition: background .12s; }
+.tracking-table tbody tr:hover { background: #f1f5f8; }
+.tracking-table td strong { font-weight: 500; }
+.tracking-table td small { margin-top: 2px; color: var(--muted); font-size: 12px; }
+.tracking-table td:first-child a { color: var(--primary); font-weight: 500; text-decoration: none; }
+.tracking-table td:first-child a:hover { text-decoration: underline; }
+.tracking-table td:nth-child(3) { color: #3d4b5c; }
+.tracking-table td.tracking-none { color: #8a97a5; }
+.tracking-pill { display: block; width: fit-content; margin-top: 4px; padding: 2px 9px; border-radius: 99px; background: #fbe3a7; color: #7f5506; font-size: 12px; font-weight: 500; }
+.tracking-table small.tracking-late { color: #b3261e; font-weight: 500; }
+.tracking-table td:last-child { width: 1%; text-align: right; }
+.tracking-table td:last-child .button { min-height: 32px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+
+/* ---------- Weekly update preview ---------- */
+article.weekly-preview > .weekly-glance { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 28px; border-bottom: 1px solid #eef1f4; background: #fbfcfd; }
+.weekly-glance button { display: inline-flex; align-items: center; gap: 7px; min-height: 0; padding: 5px 11px; border: 1px solid #dfe6ec; border-radius: 99px; background: #fff;
+  color: #10253d; font: 500 13px/1.3 Inter, sans-serif; cursor: pointer; }
+.weekly-glance button:hover, .weekly-glance button:focus-visible { border-color: #25639d; }
+.weekly-glance b { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: #e7f0f8; color: #25639d; font-size: 12px; font-weight: 600; }
+article.weekly-preview > section { display: block; padding: 18px 28px; border-top: 0; border-bottom: 1px solid #eef1f4; scroll-margin-top: 90px; }
+article.weekly-preview > section h4 { margin: 0 0 10px; color: #10253d; font-size: 14.5px; font-weight: 600; }
+.weekly-icon { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 8px; background: #e7f0f8; color: #25639d; }
+.weekly-icon .icon { width: 15px; height: 15px; }
+ul.weekly-rows { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border: 1px solid #edf1f4; border-radius: 10px; overflow: hidden; }
+ul.weekly-rows > li, article.weekly-preview > section ul.weekly-rows > li { display: grid; grid-template-columns: 64px minmax(0,1fr) auto; align-items: center; gap: 14px;
+  padding: 10px 14px; border-top: 1px solid #edf1f4; color: #10253d; font-size: 14px; }
+ul.weekly-rows.no-date > li, article.weekly-preview > section ul.weekly-rows.no-date > li { grid-template-columns: minmax(0,1fr) auto; }
+ul.weekly-rows > li:first-child { border-top: 0; }
+article.weekly-preview > section ul.weekly-rows > li::before { content: none; display: none; }
+.weekly-date { color: #6b7a8a; font-size: 12.5px; font-weight: 500; }
+.weekly-main { min-width: 0; overflow-wrap: anywhere; }
+.weekly-main b { color: #10253d; font-weight: 500; }
+.weekly-main span { color: #536575; }
+.weekly-main span::before { content: ' · '; color: #aab4bf; }
+.weekly-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.weekly-tags:empty { display: none; }
+.weekly-tag { padding: 3px 9px; border-radius: 99px; background: #eef1f4; color: #5b6878; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.weekly-tag.green { background: #e2f3ea; color: #2f7a52; }
+.weekly-tag.blue { background: #e7f0f8; color: #25639d; }
+.weekly-tag.amber { background: #fdf1dc; color: #a0620c; }
+.weekly-tag.red { background: #fdecec; color: #b3261e; }
+.weekly-tag.due { border: 1px solid #e2e8ee; background: #fff; color: #3d4b5c; }
+
+/* ---------- Previously saved updates ---------- */
+.weekly-saved > summary { font-weight: 600; }
+.weekly-saved-count { margin-left: 8px; padding: 2px 9px; border-radius: 99px; background: #f1f4f7; color: #6b7a8a; font-size: 12px; font-weight: 500; }
+.weekly-saved-list { margin-top: 14px; border: 1px solid #dfe6ec; border-radius: 10px; overflow: hidden; }
+.weekly-saved-list > details { margin: 0; padding: 0; border: 0; border-top: 1px solid #edf1f4; border-radius: 0; background: #fff; box-shadow: none; }
+.weekly-saved-list > details:first-child { border-top: 0; }
+.weekly-saved-list > details > summary { display: grid; grid-template-columns: 22px minmax(170px,1.2fr) 100px minmax(0,1.6fr) auto; align-items: center; gap: 14px;
+  padding: 12px 16px; font-size: 14px; font-weight: 400; list-style: none; cursor: pointer; }
+.weekly-saved-list > details > summary::-webkit-details-marker { display: none; }
+.weekly-saved-list > details > summary::after, .weekly-saved-list > details > summary::before { content: none; display: none; }
+.weekly-saved-list > details > summary:hover { background: #f1f5f8; }
+.weekly-saved-list > details[open] > summary { border-bottom: 1px solid #edf1f4; background: #f8fafc; }
+.weekly-chevron .icon { width: 16px; height: 16px; color: #6b7a8a; transition: transform .15s; }
+.weekly-saved-list > details[open] > summary .weekly-chevron .icon { transform: rotate(90deg); }
+.weekly-saved-range { color: #10253d; font-weight: 500; }
+.weekly-saved-rev { color: #6b7a8a; font-size: 13px; }
+/* .mail-status carries a grid position from settings.css; reset it here. */
+.weekly-saved-list > details > summary > .mail-status { grid-row: auto; grid-column: auto; justify-self: end; }
+.fact-note > .mail-status { grid-row: auto; grid-column: auto; }
+.weekly-saved-to { overflow: hidden; color: #536575; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.weekly-saved-body { display: grid; gap: 14px; padding: 16px 20px 18px; }
+.weekly-saved-section h5 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; color: #10253d; font-size: 13px; font-weight: 600; }
+.weekly-saved-body ul.weekly-rows > li { padding: 9px 14px; font-size: 13.5px; }
+.weekly-saved-body .weekly-empty { padding: 10px 12px; border-radius: 10px; }
+.weekly-saved-body .actions { justify-content: flex-start; }
+
+/* ---------- SCA cards ---------- */
+.fact-card > h2 { gap: 12px; }
+.fact-icon { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 9px; background: #e7f0f8; color: #25639d; }
+.fact-icon .icon { width: 16px; height: 16px; }
+.fact-card .fact-count { display: inline-flex; align-items: center; gap: 8px; }
+.fact-bar { width: 44px; height: 5px; border-radius: 99px; background: #e3e8ed; overflow: hidden; }
+.fact-bar i { display: block; height: 100%; border-radius: 99px; background: #25639d; }
+.fact-bar .w0 { width: 0; } .fact-bar .w10 { width: 10%; } .fact-bar .w20 { width: 20%; } .fact-bar .w30 { width: 30%; } .fact-bar .w40 { width: 40%; } .fact-bar .w50 { width: 50%; }
+.fact-bar .w60 { width: 60%; } .fact-bar .w70 { width: 70%; } .fact-bar .w80 { width: 80%; } .fact-bar .w90 { width: 90%; } .fact-bar .w100 { width: 100%; }
+.fact-card .deal-facts { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.fact-card .deal-facts > div, .fact-card .deal-facts > div:first-child, .fact-card .deal-facts > div:last-child { padding: 10px 12px; border: 1px solid #edf1f4; border-radius: 10px; background: #fbfcfd; }
+.fact-empty { border: 1px dashed #d7dfe7; background: #fff; }
+.fact-empty b { color: #a0620c; }
+.fact-empty span { border-style: dashed; }
+.fact-empty .fact-fill { margin-left: auto; padding: 0; border: 0; background: none; color: #25639d; font-size: 13px; font-weight: 500; cursor: pointer; }
+.fact-empty .fact-fill:hover { text-decoration: underline; }
+.fact-note { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #edf1f4; border-radius: 10px; color: #10253d; font-size: 13.5px; }
+.fact-note > .icon { flex: none; width: 16px; height: 16px; color: #6b7a8a; }
+.fact-note .mail-status { margin-left: auto; }
+
+@media (max-width: 760px) {
+  article.weekly-preview > .weekly-glance { padding-inline: 18px; }
+  article.weekly-preview > section { padding: 14px 18px; }
+  ul.weekly-rows > li, ul.weekly-rows.no-date > li, article.weekly-preview > section ul.weekly-rows > li, article.weekly-preview > section ul.weekly-rows.no-date > li { grid-template-columns: minmax(0,1fr); gap: 4px; }
+  .weekly-tags { justify-content: flex-start; }
+  .weekly-saved-list > details > summary { grid-template-columns: 22px minmax(0,1fr) auto; gap: 4px 10px; }
+  .weekly-saved-rev, .weekly-saved-to { grid-column: 2 / -1; }
+  .weekly-saved-list > details > summary .mail-status { grid-column: 3; grid-row: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .tracking-filters a, .tracking-table tbody tr, .weekly-chevron .icon { transition: none; } }
+
+/* Empty Follow-up queue / Introduction targets: a soft box with an icon, a title and one line. */
+p.tracking-sent { margin: 0; color: #6b7a8a; }
+.tracking-empty { display: flex; align-items: center; gap: 14px; padding: 22px 20px; border: 1px dashed #d7dfe7; border-radius: 10px; background: #fbfcfd; }
+.tracking-empty-icon { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 10px; background: #e7f0f8; color: #25639d; }
+.tracking-empty-icon .icon { width: 18px; height: 18px; }
+.tracking-empty b { display: block; color: #10253d; font-size: 14.5px; font-weight: 600; }
+.tracking-empty p { margin: 3px 0 0; color: #6b7a8a; font-size: 13.5px; }

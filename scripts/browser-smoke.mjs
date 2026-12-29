@@ -353,11 +353,11 @@ const [exported]=await Promise.all([page.waitForEvent('download'),page.getByRole
   assert.match(exported.suggestedFilename(),/Onboarding.*\.csv$/); assert.equal(await exported.failure(),null);
   await page.locator('main').getByRole('link',{name:'All projects',exact:true}).click(); await heading(page,'Project management');
   await page.locator('.project-tile').filter({hasText:'Client follow-ups'}).click();
-  await page.getByRole('link',{name:'Awaiting reply',exact:true}).click();
+  await page.getByRole('link',{name:/^\d+ Awaiting reply$/}).click();
   const targetRow=page.locator('.tracking-table tr').filter({hasText:'Harbor Kitchens'});await targetRow.waitFor();
   await button(targetRow,'Log activity').click();await dialog.getByLabel('What happened?').selectOption('handoff');
   await dialog.getByLabel('Name',{exact:true}).fill('Sample CMO');await dialog.getByLabel('Next action').fill('Send product brief');await button(dialog,'Save activity').click();
-  await page.getByRole('link',{name:'All targets',exact:true}).click();await targetRow.getByText('Send product brief').waitFor();
+  await page.getByRole('link',{name:/^\d+ All targets$/}).click();await targetRow.getByText('Send product brief').waitFor();
   await page.locator('main').getByRole('link',{name:'Project management',exact:true}).click();
   await page.locator('.project-tile').filter({hasText:'Weekly report'}).click();
   await button(page,'Browser Pilot, Social media activity, Not started').click();
