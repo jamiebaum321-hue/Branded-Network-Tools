@@ -273,6 +273,8 @@ await intakeUpload.locator('select').selectOption('logo');
   await button(dialog,'Save activity').click();await node('Harbor Kitchens').getByText('Awaiting reply').waitFor();
   await page.getByRole('link',{name:'Notes & activity',exact:true}).click();
   await button(page,'Add note').click(); await dialog.getByLabel('Working note').fill('Harbor Kitchens wants an introduction to North Bay.');
+  // New notes are internal, so opt this one into the client's weekly update.
+  await dialog.getByLabel('Include in weekly update').check();
   await dialog.locator('summary').click(); await dialog.getByLabel('Target company').fill('North Bay'); await button(dialog,'Save note').click(); await page.getByRole('link',{name:'Introduction map',exact:true}).click(); await node('North Bay').waitFor();
   await node('Harbor Kitchens').click(); await dialog.getByText('Harbor Kitchens wants an introduction to North Bay.',{exact:true}).waitFor(); await page.keyboard.press('Escape');
 await page.locator('.map-filter summary').click();

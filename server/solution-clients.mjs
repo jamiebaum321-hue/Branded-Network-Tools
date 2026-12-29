@@ -11,7 +11,7 @@ const revision = int(0, 2147483647);
 const category = choice(...Object.keys(groups));
 
 export const noteSchema = object({
-  client_id: str(80), body: str(8000), source_key: str(420), company: text(180), person: text(150), category,
+  client_id: str(80), body: str(8000), source_key: str(420), company: text(180), person: text(150), category, reportable: bool,
 }, ['client_id','body','source_key']);
 
 export function saveClientNote(s, a, input) {
@@ -21,8 +21,8 @@ export function saveClientNote(s, a, input) {
     const existing = s.get('SELECT id FROM client_notes WHERE client_id=? AND source_key=?', d.client_id, d.source_key);
     if (existing) return existing;
     const key = id();
-    s.run('INSERT INTO client_notes VALUES(?,?,?,?,?,?,?,?,?)', key, d.client_id, d.body, actorName(a), iso(),
-      d.company || '', d.person || '', d.category || 'other', d.source_key);
+    s.run('INSERT INTO client_notes(id,client_id,body,author,created_at,company,person,category,source_key,reportable) VALUES(?,?,?,?,?,?,?,?,?,?)', key, d.client_id, d.body, actorName(a), iso(),
+      d.company || '', d.person || '', d.category || 'other', d.source_key, Number(d.reportable === true));
     audit(s, a, 'client.note_added', 'client_note', key, d.client_id);
     return {id:key};
   });

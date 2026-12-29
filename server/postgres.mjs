@@ -82,6 +82,10 @@ export function openPostgres(connectionString) {
         store.db.exec(readFileSync(new URL('./file-trash.sql', import.meta.url), 'utf8'));
         store.run('INSERT INTO branded_schema_versions VALUES (6)');
       }
+      if (!store.get('SELECT 1 FROM branded_schema_versions WHERE version=7')) {
+        store.db.exec(readFileSync(new URL('./client-note-audience.sql', import.meta.url), 'utf8'));
+        store.run('INSERT INTO branded_schema_versions VALUES (7)');
+      }
     });
   } catch (error) { store.db.close(); throw error; }
   return store;

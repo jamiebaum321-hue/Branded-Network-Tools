@@ -236,6 +236,7 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
         primary('Send now')),{glyph:'mail'});
     },
     'sol-note':()=>showDialog('Add client note',form('sol-note',hidden('source_key',crypto.randomUUID())+field('Working note','body','',{type:'textarea',required:true,max:8000})+
+      '<label class="check"><input type="checkbox" name="reportable"> Include in weekly update</label><p class="muted">Leave unticked to keep this note internal.</p>'+
       '<p class="muted">Existing names link to their map cards. For new connections, use a line like <b>Target: Harbor Kitchens | Morgan Lee</b> or <b>Partner: Channel Collective</b>, or enter a name below.</p><details class="ws-fold"><summary>Link or create an introduction target</summary>'+field('Target company','company','',{max:180})+field('Target person','person','',{max:150})+
       select('Map branch','category',choices(groups),'priority')+'</details>'+primary('Save note'))),
     'sol-brief':async(b)=>{
@@ -290,6 +291,7 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
     forms[name]=async(f,values)=>{
       const d=Object.fromEntries(values), client=d.client || currentClient();
       delete d.client;
+      if(name==='sol-note') d.reportable=values.has('reportable');
       if(name==='sol-step' && d.submission_id) {
         d.checklist=[...f.querySelectorAll('[data-review]')].map(row=>({section:row.dataset.review,reviewed:row.querySelector('[name="reviewed"]').checked,notes:row.querySelector('[name="section_notes"]').value}));
         delete d.reviewed;delete d.section_notes;
