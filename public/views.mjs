@@ -466,8 +466,8 @@ const connectOption = (name, hint, body) => `<details class="connector-app"><sum
 
 export function claudePanel(data, zone, team = false) {
   return `<section class="panel stack claude-connect">
-    ${team ? settingsHead('Connect an AI app','Let Claude or ChatGPT work with Branded Tools, with the same access you have.') : `<div class="section-head">${sectionLabel('Connect an AI app','network')}</div>`}
-    <div class="connector-url"><code>${h(data.endpoint)}</code>${btn('Copy connector URL',{action:'copy-connector',kind:'primary',glyph:'copy'})}</div>
+    ${settingsHead('Connect an AI app','Let Claude or ChatGPT work with Branded Tools, with the same access you have.')}
+    <div class="connector-url"><code>${h(data.endpoint)}</code>${btn('Copy connector URL',{action:'copy-connector',kind:team ? 'primary' : '',glyph:'copy'})}</div>
     <div class="connector-list">
       ${connectOption(appLockup('Claude'),'Setup steps',`<ol class="connector-steps">
         <li>In Claude, choose <strong>+ Add → Add custom connector</strong>. Paste this URL and continue.</li>

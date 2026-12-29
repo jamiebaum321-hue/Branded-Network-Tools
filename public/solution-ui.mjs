@@ -1,5 +1,5 @@
 import { projectController } from './project-views.mjs';
-import { btn, emptyState, field, formatDate, h, hero, hidden, icon, initials, link, moreMenu, outboundLink, pageHead, select, stageDot } from './ui.mjs';
+import { btn, emptyState, field, formatDate, h, hidden, icon, initials, link, moreMenu, outboundLink, pageHead, select, stageDot } from './ui.mjs';
 import { lines, stages, statuses as workStatuses } from './business-lines.mjs';
 import { clientForm } from './views.mjs';
 import { overview, profileView, reportsView, workView } from './workspace.mjs';
@@ -121,14 +121,14 @@ export function clientFeed(feed,client,zone) {
 }
 
 function profilePage(p,user) {
-  return `${hero('My profile',p.email+' · '+(p.role==='admin'?'Administrator':'Team member'),{eyebrow:'Your account'})}
+  return `${pageHead('My profile',p.email+' · '+(p.role==='admin'?'Admin':'Member'))}
     <div class="profile-layout">${panel('Profile',form('sol-profile',hidden('version',p.profile_version)+field('Full name','name',p.name,{required:true,max:100})+
     field('Job title','job_title',p.job_title,{max:150})+field('Phone number','phone',p.phone,{type:'tel',max:70})+field('About','bio',p.bio,{type:'textarea',max:1500})+
     '<label class="check"><input type="checkbox" name="onboarding_alerts" '+(p.onboarding_alerts?'checked':'')+'> Receive onboarding alerts</label>'+primary('Save profile')))}
     <div class="stack">${panel('Workspace access','<p>'+h((user.workspaces || []).map((v)=>v[0].toUpperCase()+v.slice(1)).join(' · ') || 'No workspaces assigned')+'</p>')}
     ${panel('Password',form('sol-password',field('Current password','current','',{type:'password',autocomplete:'current-password',required:true,max:256})+
       field('New password','password','',{type:'password',autocomplete:'new-password',hint:'At least 12 characters',required:true,max:256})+
-      field('Confirm new password','confirm','',{type:'password',autocomplete:'new-password',required:true,max:256})+primary('Change password')))}</div></div>`;
+      field('Confirm new password','confirm','',{type:'password',autocomplete:'new-password',required:true,max:256})+btn('Change password',{type:'submit'})))}</div></div>`;
 }
 
 export function solutionController({api,navigate,render,showDialog,notify,getUser,getZone,setUser}) {

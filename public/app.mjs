@@ -270,7 +270,7 @@ async function render({ focus = false } = {}) {
     } else if (path==='/today') {navigate('/work',{replace:true});return;}
     else if (path==='/profile' || path==='/projects') {
       html=await solutions.page(path,query);
-      if (path==='/profile') html+=claudePanel(await api('/api/claude/connections'),zone);
+      if (path==='/profile') html=`<div class="profile-page">${html}${claudePanel(await api('/api/claude/connections'),zone)}</div>`;
     } else if (path==='/pipeline' || path==='/pipeline/metrics') {
       const client=query.get('client_id');
       navigate(client?'/clients/'+pathId(client)+'?tab=map':'/clients',{replace:true});return;
