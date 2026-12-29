@@ -23,7 +23,7 @@ const grid = (children) => `<div class="form-grid">${children}</div>`;
 const fields = (values) =>
   `<dl class="deal-facts">${values.map(([k, v]) => `<div><dt>${h(k)}</dt><dd>${v === '—' ? '<span class="empty-value">—</span>' : v}</dd></div>`).join('')}</dl>`;
 const tabs = (items, active, label) =>
-  `<nav aria-label="${h(label)}" class="ws-tabs">${items.map(([id, name, url]) => `<a href="${h(url)}"${id === active ? ' aria-current="page"' : ''}>${h(name)}</a>`).join('')}</nav>`;
+  `<nav aria-label="${h(label)}" class="client-tabs">${items.map(([id, name, url]) => `<a href="${h(url)}"${id === active ? ' aria-current="page"' : ''}>${h(name)}</a>`).join('')}</nav>`;
 const urlWith = (path, query, change) => {
   const q = new URLSearchParams(query);
   for (const [k, v] of Object.entries(change))
@@ -276,6 +276,7 @@ const factCard = (title, rows, extra = '') => {
 };
 // Grey pill with a status dot: amber waiting, blue in progress, green done, grey not started.
 const billingTone = { pending: 'amber', set_up: 'blue', invoiced: 'blue', paid: 'green' };
+const workTone = { waiting: 'amber', done: 'green' };
 const pill = (text, tone) => `<span class="fact-pill ${tone}">${h(text)}</span>`;
 export function overview(data, owners, user, zone) {
   const e = data.deal,
@@ -327,7 +328,7 @@ export function overview(data, owners, user, zone) {
   return `<div class="sca-layout"><div class="sca-main">${summary}${engagement}${terms}${accounting}</div>
     <div class="sca-side">${filesBox('Agreement and files', data.files, fileList(data.files)+deletedFiles(e.client_id,user), uploadForm(e.id))}${team}</div></div>`;
 }
-export function workView(data, owners, zone, formOnly=false) {
+export function workView(data, owners, zone, formOnly=false, user) {
   const e = data.deal;
   const people = owners.filter((u) => u.id === e.owner_id || data.team.includes(u.id) || u.admin);
   const controls = form(
@@ -354,15 +355,16 @@ export function workView(data, owners, zone, formOnly=false) {
     e.id
   );
   if(formOnly) return controls;
-  return `<div class="ws-detail-grid">${panel('Record work', controls)}${panel(
+  return `<div class="ws-detail-grid">${panel('Record activity', controls)}${panel(
     'Activity and next actions',
     data.work.length
       ? data.work
           .map(
             (w) => `<article class="ws-entry">
-    <small>${h(kinds[w.kind])} · ${date(w.recorded_at, zone)} · ${h(statuses[w.status])}</small><h3>${h(w.title)}</h3>
-    <p class="multiline">${h(w.notes)}</p><small>${h(owners.find((u) => u.id === (w.owner_id || e.owner_id))?.name || e.owner)}${w.due ? ' · Due ' + h(w.due) : ''}</small>
-    ${w.external_ref ? outboundLink(w.external_ref) : ''}${action('Update outcome', 'ws-item', w.id, 'edit')}</article>`
+    <h3>${h(w.title)}</h3>${pill(statuses[w.status], workTone[w.status] || 'gray')}
+    ${w.notes ? `<p class="multiline">${h(w.notes)}</p>` : ''}${w.external_ref ? outboundLink(w.external_ref) : ''}
+    <small>${h(kinds[w.kind])} · ${date(w.recorded_at, zone)} · ${(w.owner_id || e.owner_id) === user?.id ? 'You' : h(owners.find((u) => u.id === (w.owner_id || e.owner_id))?.name || e.owner)}${w.due && w.status !== 'done' ? ' · ' + (w.due < localDay(zone) ? '' : 'Due ') + dueLabel(w.due, zone) : ''}</small>
+    ${action('Update outcome', 'ws-item', w.id)}</article>`
           )
           .join('')
       : emptyState('No work recorded yet.')
@@ -485,15 +487,17 @@ function detailView(columns, data, owners, user, query, zone) {
   const board = history.state?.workBoard, from = history.state?.clientFrom;
   const origin = typeof from === 'string' && { '/introductions': 'Back to Overview', '/projects': 'Back to Project management' }[from.split('?')[0]];
   const destination = origin ? from : typeof board === 'string' && board.split('?')[0] === base(e.line) ? board : base(e.line);
-  return `${link(destination, origin || 'Back to pipelines', 'back', 'back-link')}
-    ${hero(e.company,(e.title===e.company?lines[e.line].noun:e.title),{
-      stage:stagePill(e.stage,columns.find(c=>c.id===e.stage)?.name || stages[e.stage]),eyebrow:'Engagement',actions:(e.client_id?link('/clients/'+e.client_id,'Client profile','user'):'')+action('Move stage','ws-stage',e.id,'board')+action('Edit engagement','ws-edit',e.id,'edit','primary')})}
+  // One blue button per tab: on Activity it is "Record activity".
+  return `<div class="engagement-page">${link(destination, origin || 'Back to pipelines', 'back', 'back-link')}
+    ${pageHead(e.company,(e.title===e.company?lines[e.line].noun:e.title),
+      (e.client_id?`<a class="button" href="/clients/${h(e.client_id)}">Client profile</a>`:'')+action('Move stage','ws-stage',e.id)+action('Edit engagement','ws-edit',e.id,'',selected==='overview'?'primary':''),
+      {stage:stagePill(e.stage,columns.find(c=>c.id===e.stage)?.name || stages[e.stage])})}
     ${tabs(
       Object.entries(names).map(([key, name]) => [key, name, urlWith(path, query, { tab: key })]),
       selected,
       'Engagement sections'
     )}
-    ${{ overview: () => overview(data, owners, user, zone), activity: () => workView(data, owners, zone) }[selected]()}`;
+    ${{ overview: () => overview(data, owners, user, zone), activity: () => workView(data, owners, zone, false, user) }[selected]()}</div>`;
 }
 
 export function operations(data) {
