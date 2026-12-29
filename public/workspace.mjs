@@ -555,7 +555,7 @@ function stageForm(e, selected = e.stage, columns) {
   if(e.line==='solutions') {
     return form('ws-stage',hidden('version',e.version)+select('Stage','stage',columns,selected)+
       '<div data-stage-terms="signed"'+(selected==='signed'?'':' hidden')+'>'+formField('deal_value',{deal_value:e.details.deal_value??(contractValue(e.details)||undefined)})+
-      '<small>Signing adds this client to the delivery boards.</small></div>'+
+      '<small>Signing adds this client to the delivery boards and emails accounting.</small></div>'+
       '<div data-stage-terms="dead"'+(selected==='dead'?'':' hidden')+'>'+field('Reason for loss (optional)','outcome',e.details.outcome,{max:300})+'</div>'+
       submit('Save stage'),e.id);
   }
