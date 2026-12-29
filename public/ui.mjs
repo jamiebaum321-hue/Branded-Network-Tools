@@ -135,8 +135,8 @@ export function heading(title, detail = '', action = '', { art, date } = {}) {
   return `<div class="heading"><div><h1>${h(title)}</h1>${detail ? `<p>${h(detail)}</p>` : ''}</div>${action}</div>`;
 }
 // The calm page header and stat cards (styles in calm.css). Pages move from hero() to these one at a time.
-// `identity` is a logo or initials tile that sits left of the title.
-export const pageHead = (title, detail, actions = '', { identity = '', extra = '' } = {}) => `<header class="page-head ${h(extra)}">${identity}<div class="page-title"><h1>${h(title)}</h1><p>${h(detail)}</p></div>
+// `identity` is a logo or initials tile that sits left of the title; `stage` is a stagePill() after the detail line.
+export const pageHead = (title, detail, actions = '', { identity = '', extra = '', stage = '' } = {}) => `<header class="page-head ${h(extra)}">${identity}<div class="page-title"><h1>${h(title)}</h1><p>${h(detail)}${stage}</p></div>
     ${actions ? `<div class="page-actions">${actions}</div>` : ''}</header>`;
 // Each item: { label, value, help, note, zero, lost }. `zero` greys the number; `lost` makes it red.
 export const statCards = (items, label) => `<dl class="stat-cards" aria-label="${h(label)}">${items.map(i =>

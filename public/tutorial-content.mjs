@@ -22,7 +22,7 @@ export const guides = {
     ['.stat-cards', 'Read your sales totals', 'Won and Lost show contract value. MRR shows active monthly retainers. ARR is MRR multiplied by 12.'],
   ]),
   'deal-overview': guide('Engagement overview', [
-    ['.ws-detail-grid', 'Review the engagement', 'Check the owner, contact, next action, commercial terms and agreement files.'],
+    [['.sca-layout', '.ws-detail-grid'], 'Review the engagement', 'Check the owner, contact, next action, commercial terms and agreement files.'],
     ['[data-action="ws-edit"]', 'Update the details', 'Choose Edit engagement to change contact details, the next action or commercial terms.'],
     ['[data-action="ws-stage"]', 'Record progress', 'Choose Move stage when the opportunity advances. Use Activity to record the work behind the change.'],
   ]),

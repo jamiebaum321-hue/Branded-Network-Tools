@@ -26,7 +26,7 @@
 .stage-is-other { --stage: var(--c-stage-other); --stage-tint: var(--c-tint-other); }
 .stage-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--stage); }
 .stage-pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 99px; background: var(--c-fill); color: var(--c-ink); font-size: 12px; font-weight: 500; line-height: 18px; white-space: nowrap; }
-.bluehero p .stage-pill { margin-left: 8px; }
+.page-head p .stage-pill { margin-left: 8px; }
 :is(.engagement-list, .filter-pick) .stage-dot { margin-right: 6px; }
 /* Board columns: a thin stripe along the top and a very faint tint */
 .sales-board .deal-column { border-top: 3px solid var(--stage); background: var(--stage-tint); }
@@ -115,4 +115,27 @@
   :is(.sca-side, .client-access) .button.primary { min-height: 44px; }
   .fact-empty { align-items: center; }
   .fact-empty .fact-fill { min-height: 44px; }
+}
+
+/* Single engagement page. Its Overview tab uses the cards above; Activity is the form beside the list. */
+.engagement-page > .back-link { min-height: 32px; margin-bottom: 4px; font-size: 13px; }
+.engagement-page > .back-link .icon { width: 15px; height: 15px; }
+.engagement-page .ws-detail-grid { gap: var(--c-gap); margin: 16px 0; align-items: start; }
+.engagement-page .ws-detail-grid > .panel { margin: 0; padding: 16px; gap: 12px; border: 1px solid var(--c-line); border-radius: var(--c-radius); background: var(--c-card); box-shadow: none; }
+.engagement-page .ws-detail-grid > .panel > h2 { margin: 0; padding: 0; border: 0; color: var(--c-ink); font-size: 15px; font-weight: 600; line-height: 20px; }
+.engagement-page form.stack > .button { justify-self: start; align-self: flex-start; }
+/* Each entry: title and status on one line, details under it */
+.engagement-page .ws-entry { grid-template-columns: minmax(0, 1fr) auto; align-items: center; justify-items: stretch; gap: 4px 16px; padding: 12px 0; border-bottom: 1px solid var(--c-line); }
+.engagement-page .ws-entry:last-child { padding-bottom: 0; border: 0; }
+.engagement-page .ws-entry h3 { font-size: 14px; font-weight: 500; }
+.engagement-page .ws-entry :is(p, a) { grid-column: 1 / -1; justify-self: start; margin: 0; color: var(--c-second); font-size: 13px; }
+.engagement-page .ws-entry .fact-pill { justify-self: end; }
+.engagement-page .ws-entry small { color: var(--c-second); font-size: 12px; }
+.engagement-page .ws-entry .button { justify-self: end; min-height: 28px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--primary); font-size: 13px; font-weight: 500; }
+.engagement-page .ws-entry .button:hover { text-decoration: underline; }
+.engagement-page .is-late { white-space: nowrap; color: var(--c-red); font-weight: 500; }
+@media (max-width: 760px) {
+  .engagement-page > .back-link, .engagement-page .ws-entry .button { min-height: 44px; }
+  .engagement-page .page-actions { width: 100%; flex-wrap: nowrap; }
+  .engagement-page .page-actions .button { flex: 1 1 auto; padding-inline: 8px; font-size: 13px; }
 }

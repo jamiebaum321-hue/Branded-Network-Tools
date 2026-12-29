@@ -1,5 +1,4 @@
 .line-bar,
-.ws-tabs,
 .ws-filter,
 .ws-head,
 .ws-metrics,
@@ -103,24 +102,6 @@
   font-size: 1.6rem;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
-}
-.ws-tabs {
-  gap: 0.2rem;
-  flex-wrap: wrap;
-  border-bottom: 1px solid #dce0e8;
-  margin: 1rem 0;
-}
-.ws-tabs a {
-  padding: 0.68rem 0.83rem;
-  color: #455063;
-  font-size: 0.88rem;
-  font-weight: 500;
-  text-decoration: none;
-  border-bottom: 3px solid transparent;
-}
-.ws-tabs a[aria-current] {
-  color: #36247e;
-  border-color: #6551b9;
 }
 .ws-filter {
   gap: 0.65rem;
@@ -386,9 +367,6 @@ details.panel[open] > summary {
   }
   .deal-column {
     min-height: 8rem;
-  }
-  .ws-tabs a {
-    padding: 0.58rem 0.57rem;
   }
   .ws-filter .field {
     min-width: min(9rem, 100%);

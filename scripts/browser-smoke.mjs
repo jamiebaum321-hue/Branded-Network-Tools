@@ -194,7 +194,7 @@ await page.reload();
     await button(page, 'Move stage').click();
     await dialog.getByLabel('Stage', {exact:true}).selectOption(stage);
     await button(dialog, 'Save stage').click();
-    await page.locator('.bluehero .stage-pill').getByText(label, {exact:true}).waitFor();
+    await page.locator('.page-head .stage-pill').getByText(label, {exact:true}).waitFor();
   }
   const upload = page.locator('form[data-form="ws-file"]');
   await upload
