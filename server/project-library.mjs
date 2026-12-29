@@ -1,3 +1,4 @@
+import { changesBetween, listChange } from './audit-changes.mjs';
 import { AppError, audit, canAccessClient, clientFor, id, requireHuman } from './store.mjs';
 import { bool, choice, int, list, object, str, validate } from './validation.mjs';
 import { checkLine, day, todayKey } from './engagements.mjs';
@@ -106,7 +107,8 @@ function editProject(s,actor,key,input) {
     if(!d.stages.length || new Set(d.stages.map(x=>x.name.toLowerCase())).size!==d.stages.length)
       throw new AppError(400,'Give each stage a distinct name.');
     if(d.all_clients!==Boolean(p.all_clients) && actor.role!=='admin') throw new AppError(403,'Only an administrator can change all-client access.');
-    const previous=s.all('SELECT id,name FROM delivery_stages WHERE project_id=? AND archived=0',key);
+    const previous=s.all('SELECT id,name FROM delivery_stages WHERE project_id=? AND archived=0 ORDER BY position,id',key);
+    const assigned=()=>s.all('SELECT client_id FROM delivery_project_clients WHERE project_id=?',key).map(x=>x.client_id),clientsBefore=assigned();
     const keep=d.stages.filter(t=>t.id).map(t=>t.id);
     if(new Set(keep).size!==keep.length || keep.some(value=>!previous.some(t=>t.id===value))) throw new AppError(409,'The stage list changed.');
     // Temporary names allow two stages to exchange labels without violating the unique constraint.
@@ -130,7 +132,12 @@ function editProject(s,actor,key,input) {
     enroll(s,actor,key,d.clients);
     s.run('UPDATE delivery_projects SET name=?,description=?,icon=?,cadence=?,all_clients=?,version=version+1 WHERE id=?',
       d.name,d.description,d.icon,d.cadence,d.all_clients?1:0,key);
-    audit(s,actor,'project.updated','delivery_project',key);
+    const diff=changesBetween({...p,all_clients:Boolean(p.all_clients)},{name:d.name,description:d.description,icon:d.icon,cadence:d.cadence,all_clients:d.all_clients});
+    const added=d.stages.filter(t=>!t.id).map(t=>t.name),removed=previous.filter(t=>!keep.includes(t.id)).map(t=>t.name);
+    const renamed=d.stages.flatMap(t=>{const old=t.id && previous.find(x=>x.id===t.id);return old && old.name!==t.name?[[old.name,t.name]]:[];});
+    Object.assign(diff.changes,listChange('clients',clientsBefore,assigned()),added.length||removed.length||renamed.length?{milestones:{added,removed,renamed}}:{});
+    if(JSON.stringify(previous.filter(t=>keep.includes(t.id)).map(t=>t.id))!==JSON.stringify(keep)) diff.edited=[...(diff.edited||[]),'milestone_order'];
+    audit(s,actor,'project.updated','delivery_project',key,null,diff);
     return {id:key,version:d.version+1};
   });
 }

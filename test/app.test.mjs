@@ -1939,3 +1939,75 @@ test('audit log Restore brings back deleted projects and map connections, but no
   assert.equal(blocked.restorable,false);assert.match(blocked.restore_blocked,/Restore the client first/);
   await f.admin('/api/admin/audit/'+blocked.seq+'/restore',{},'POST',409);
 });
+
+test('audit log entries read in plain words, with the old value beside the new one', async t=>{
+  const f=await fixture(t);
+  const last=async action=>(await f.admin('/api/admin/audit?action='+action)).items[0];
+  const lines=async action=>(await last(action)).readable.map(l=>l.label+': '+(l.from===undefined?'':l.from+' → ')+l.value);
+  const deal=await f.admin('/api/workspaces/solutions/engagements',{client_mode:'new',company:'Plain Foods'});
+  const path='/api/engagements/'+deal.id,cid=deal.client_id,root='/api/clients/'+cid;
+  const columns=f.store.all('SELECT id,name FROM solution_sales_stages ORDER BY position'),name=k=>columns.find(c=>c.id===k).name;
+  const open=columns.find(c=>!['outreach','signed','dead'].includes(c.id));
+
+  // A deal: the stage uses the column names on the board, money reads as money, long text and links are never copied.
+  await f.admin(path,{version:1,stage:open.id,details:{monthly:250000,due:'2027-01-05',fee_terms:'private terms text',agreement_url:'https://example.test/?key=abc'}},'PATCH');
+  assert.deepEqual((await lines('engagement.updated')).sort(),[`Agreement link: Edited`,`Follow-up date: Empty → Jan 5, 2027`,`Monthly retainer: Empty → $2,500.00`,
+    `Referral or success-fee terms: Edited`,`Stage: ${name('outreach')} → ${open.name}`].sort());
+  const stored=f.store.get("SELECT details FROM audit_log WHERE action='engagement.updated' ORDER BY seq DESC LIMIT 1").details;
+  assert.doesNotMatch(stored,/private terms|key=abc/);
+  await f.admin(path,{version:2,title:'New title'},'PATCH');
+  assert.deepEqual(await lines('engagement.updated'),['Title: Plain Foods → New title']);
+  await f.admin(path,{version:3,title:'New title'},'PATCH');
+  assert.deepEqual(await lines('engagement.updated'),['Changes: None. It was saved as it was.']);
+
+  // An entry from before old values were kept shows only the new value.
+  f.store.run("INSERT INTO audit_log(actor,actor_id,action,entity,entity_id,client_id,details,at) VALUES('Old',NULL,'engagement.updated','engagement',?,?,?,?)",
+    deal.id,cid,JSON.stringify({stage:'outreach'}),new Date().toISOString());
+  assert.deepEqual((await last('engagement.updated')).readable,[{label:'Stage',value:name('outreach')}]);
+
+  // Clients, connections, contacts, milestones, projects, team accounts and profiles.
+  const {user,setup}=await f.admin('/api/admin/accounts',{name:'Robin Vale',email:'robin@example.test',role:'member',workspaces:['solutions']});
+  await f.activate(setup.path);
+  await f.admin(root,{name:'Plainer Foods',member_ids:[user.id]},'PATCH');
+  assert.deepEqual(await lines('client.updated'),['Name: Plain Foods → Plainer Foods','Team added: Robin Vale']);
+  const node={company:'Harbor',person:'Sam',category:'priority',health:'green',stage:'planning'};
+  await f.admin(root+'/connections',{...node,version:0},'PUT');
+  assert((await lines('connection.saved')).includes('Stage: Planning introduction'));
+  await f.admin(root+'/connections',{...node,version:1,stage:'introduced',notes:'secret note'},'PUT');
+  assert.deepEqual(await lines('connection.saved'),['Stage: Planning introduction → Introduced','Notes: Edited']);
+  const p=await f.admin('/api/project-library',{name:'Launch',icon:'flag',cadence:'once',stages:['Brief','Draft'],clients:[cid]});
+  const board=(await f.admin('/api/project-library/'+p.id)).projects[0];
+  await f.admin(root+'/milestones',{step:board.stages[0].id,status:'working',period:'',version:0},'PUT');
+  assert.deepEqual(await lines('project.milestone_updated'),['Milestone: Brief','Status: Not started → In progress']);
+  await f.admin('/api/project-library/'+p.id,{name:'Relaunch',description:'',icon:'flag',cadence:'once',all_clients:false,clients:[],version:board.version,
+    stages:[{id:board.stages[0].id,name:'Outline'},{name:'Ship'}]},'PATCH');
+  assert.deepEqual(await lines('project.updated'),['Name: Launch → Relaunch','Clients removed: Plainer Foods','Milestones renamed: Brief → Outline','Milestones added: Ship','Milestones removed: Draft']);
+  await f.admin('/api/admin/accounts/'+user.id,{role:'admin',oauth_subject:'subject-123'},'PATCH');
+  const account=await last('account.updated');
+  assert.deepEqual(account.readable,[{label:'Role',from:'Member',value:'Admin'},{label:'Sign-in ID',value:'Edited'}]);
+  assert.doesNotMatch(JSON.stringify(account),/subject-123/);
+
+  await f.admin('/api/admin/accounts/'+user.id+'/workspaces',{workspaces:['media']},'PUT');
+  assert.deepEqual(await lines('workspace.access'),['Workspace access added: Media','Workspace access removed: Solutions']);
+  const me=await f.admin('/api/profile');
+  await f.admin('/api/profile',{name:me.name,job_title:'Director',phone:'555-0199',bio:me.bio,onboarding_alerts:Boolean(me.onboarding_alerts),version:me.profile_version},'PATCH');
+  assert.deepEqual(await lines('profile.updated'),['Job title: Empty → Director','Phone: Edited']);
+  assert.doesNotMatch(JSON.stringify(await last('profile.updated')),/555-0199/);
+  const card=await f.addCard({id:cid});
+  await f.admin('/api/cards/'+card.id,{version:card.version,stage:'reached_out',branded_relationship:'private note'},'PATCH');
+  assert.deepEqual((await lines('card.stage_changed')).sort(),['Branded relationship: Edited','Stage: To Contact → Reached Out']);
+  await f.admin('/api/engagements/'+deal.id+'/work',{kind:'task',title:'Call them',status:'planned'});
+  const work=f.store.get("SELECT id FROM work_items WHERE title='Call them'");
+  await f.admin('/api/engagements/'+deal.id+'/work/'+work.id,{status:'done',due:'2027-02-01'},'PATCH');
+  assert.deepEqual(await lines('activity.updated'),['Status: Planned → Done','Due date: Empty → Feb 1, 2027']);
+
+  // A deleted stage keeps its name in the log, and Restore still works.
+  await f.admin('/api/workspaces/solutions/stages/'+open.id,{destination:'outreach'},'DELETE');
+  f.store.run("INSERT INTO audit_log(actor,actor_id,action,entity,entity_id,client_id,details,at) VALUES('Old',NULL,'engagement.updated','engagement',?,?,?,?)",
+    deal.id,cid,JSON.stringify({stage:open.id}),new Date().toISOString());
+  assert.deepEqual((await last('engagement.updated')).readable,[{label:'Stage',value:open.name}]);
+  await f.admin(root,{confirm:'DELETE'},'DELETE');
+  const gone=await last('client.deleted');
+  assert.equal(gone.restorable,true);
+  await f.admin('/api/admin/audit/'+gone.seq+'/restore',{});
+});

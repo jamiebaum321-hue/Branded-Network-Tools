@@ -1,3 +1,4 @@
+import { changesBetween } from './audit-changes.mjs';
 import { sections } from '../public/intake-fields.mjs';
 import { primaryEngagement } from './client-links.mjs';
 import { AppError, audit, canAccessClient, clientFor, clientScope, iso } from './store.mjs';
@@ -127,11 +128,13 @@ export function saveStep(s,a,input) {
   return s.tx(()=>{
     const old=s.get('SELECT * FROM project_steps WHERE client_id=? AND step=? AND period=?',d.client_id,d.step,period);
     if ((old?.version || 0)!==d.version) throw new AppError(409,'This milestone changed. Reopen it before saving.');
+    let reviewed=[];
     if(d.step==='intake_review') {
       const latest=s.get('SELECT id FROM submissions WHERE client_id=? ORDER BY version DESC LIMIT 1',d.client_id);
       if(!latest || (d.submission_id && latest.id!==d.submission_id)) throw new AppError(409,'Open the latest submitted intake to review its sections.');
       const previous=s.get('SELECT checklist FROM intake_reviews WHERE client_id=? AND submission_id=?',d.client_id,latest.id);
-      const checks=d.checklist??JSON.parse(previous?.checklist||'[]');
+      reviewed=JSON.parse(previous?.checklist||'[]');
+      const checks=d.checklist??reviewed;
       if(new Set(checks.map(c=>c.section)).size!==checks.length) throw new AppError(400,'A checklist section may appear only once.');
       if(d.status==='done' && (checks.length!==sections.length || checks.some(c=>!c.reviewed))) throw new AppError(400,'Review every intake section before completing the review.');
       if(d.checklist) {
@@ -144,7 +147,9 @@ export function saveStep(s,a,input) {
     s.run(`INSERT INTO project_steps VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(client_id,step,period) DO UPDATE SET
       status=excluded.status,owner_id=excluded.owner_id,due=excluded.due,notes=excluded.notes,updated_at=excluded.updated_at,version=excluded.version`,
       d.client_id,d.step,period,d.status,(d.owner_id ?? old?.owner_id) || null,d.due ?? old?.due ?? '',d.notes ?? old?.notes ?? '',iso(),d.version+1);
-    audit(s,a,'project.milestone_updated','project',d.client_id,d.client_id,{step:d.step,period,status:d.status});
+    audit(s,a,'project.milestone_updated','project',d.client_id,d.client_id,{step:d.step,period,status:d.status,
+      ...changesBetween({status:'pending',checklist:reviewed,...old},{status:d.status,owner_id:(d.owner_id ?? old?.owner_id) || null,due:d.due ?? old?.due ?? '',
+        notes:d.notes ?? old?.notes ?? '',checklist:d.checklist ?? reviewed})});
     return {version:d.version+1};
   });
 }
@@ -152,11 +157,11 @@ export function saveBrief(s,a,client,input) {
   clientFor(s,a,client);
   const d=validate(object({goals:str(8000,0),deliverables:str(8000,0),version}),input);
   return s.tx(()=>{
-    const old=s.get('SELECT version FROM project_briefs WHERE client_id=?',client);
+    const old=s.get('SELECT version,goals,deliverables FROM project_briefs WHERE client_id=?',client);
     if ((old?.version || 0)!==d.version) throw new AppError(409,'This project changed. Reopen it before saving.');
     s.run(`INSERT INTO project_briefs VALUES(?,?,?,?) ON CONFLICT(client_id) DO UPDATE SET goals=excluded.goals,deliverables=excluded.deliverables,version=excluded.version`,
       client,d.goals,d.deliverables,d.version+1);
-    audit(s,a,'project.brief_updated','project',client,client);
+    audit(s,a,'project.brief_updated','project',client,client,changesBetween(old ?? {},{goals:d.goals,deliverables:d.deliverables}));
     return {version:d.version+1};
   });
 }

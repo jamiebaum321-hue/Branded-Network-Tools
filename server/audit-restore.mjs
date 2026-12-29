@@ -3,6 +3,7 @@
 // Anything else stays read-only in the panel, so the Restore button never promises more than the app can do.
 import { AppError, audit, requireAdmin, requireHuman } from './store.mjs';
 import { restoreClient } from './clients.mjs';
+import { auditReader } from './audit-readable.mjs';
 import { restoreFile } from './files.mjs';
 
 const nameTables = { client: 'clients', attachment: 'attachments', user: 'users', delivery_project: 'delivery_projects' };
@@ -34,8 +35,9 @@ const restorers = {
 
 const nameOf = (store, table, key) => key ? store.get(`SELECT name FROM ${table} WHERE id=?`, key)?.name : undefined;
 
-// Adds record_name, client_name and restorable to each row. A page is at most 50 rows, so a few lookups each is fine.
-export function describeAudit(store, page) {
+// Adds record_name, client_name, the plain-English lines (readable) and restorable to each row. A page is at most 50 rows, so a few lookups each is fine.
+export function describeAudit(store, page, zone) {
+  const readable = auditReader(store, zone);
   const items = page.items.map(row => {
     const details = row.details || {};
     const table = nameTables[row.entity];
@@ -44,7 +46,7 @@ export function describeAudit(store, page) {
     const fix = restorers[row.action];
     const still = Boolean(fix && row.entity_id && fix.still(store, row));
     const blocked = still && fix.blocked ? fix.blocked(store, row) : '';
-    return { ...row, record_name: record, client_name: client, restorable: still && !blocked, restore_blocked: blocked };
+    return { ...row, record_name: record, client_name: client, restorable: still && !blocked, restore_blocked: blocked, readable: readable(row) };
   });
   return { ...page, items };
 }

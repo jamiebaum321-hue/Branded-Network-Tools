@@ -49,7 +49,12 @@ dialog.audit-drawer[open] { animation: drawer-in .18s ease-out; }
 .audit-drawer .audit-avatar { width: 36px; height: 36px; font-size: 12px; }
 .audit-who-name { display: block; }
 .audit-who small { display: block; margin-top: 1px; color: #6b7a8a; font-size: 12.5px; }
-.audit-json { margin: 2px 0 0; max-height: 320px; overflow: auto; padding: 14px 16px; border: 1px solid #e6ecf1; border-radius: 8px; background: #f7f9fb;
+.audit-lines { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; line-height: 1.45; }
+.audit-line-label, .audit-from { color: #536575; }
+.audit-technical { margin-top: 18px; }
+.audit-technical summary { width: fit-content; color: #536575; font-size: 12.5px; font-weight: 500; cursor: pointer; }
+.audit-technical summary:hover { color: #25639d; }
+.audit-json { margin: 8px 0 0; max-height: 320px; overflow: auto; padding: 14px 16px; border: 1px solid #e6ecf1; border-radius: 8px; background: #f7f9fb;
   color: #24384c; font: 12.5px/1.55 'IBM Plex Mono', monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .audit-drawer-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 24px; border-top: 1px solid #e6ecf1; background: #fff; }
 .audit-steps { display: flex; gap: 8px; }

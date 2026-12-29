@@ -20,11 +20,15 @@ function source(entry) {
   return '';
 }
 
-// The recorded details, minus the Claude connection bookkeeping that is already shown under Done by.
+// The saved data as it is stored, minus the Claude connection bookkeeping that is already shown under Done by.
 function detailsText(details) {
   const { via, connection, ...rest } = details;
   return Object.keys(rest).length ? JSON.stringify(rest, null, 2) : '';
 }
+
+// One line per saved value, "Stage: Lead → Outreach". Older entries only have the new value.
+const plainLines = lines => `<ul class="audit-lines">${lines.map(line => `<li><span class="audit-line-label">${h(line.label)}:</span> ${line.from === undefined ? ''
+  : `<span class="audit-from">${h(line.from)}</span> <span aria-hidden="true">→</span><span class="visually-hidden"> changed to </span> `}<span>${h(line.value)}</span></li>`).join('')}</ul>`;
 
 const item = (label, value) => `<div class="audit-item"><dt>${h(label)}</dt><dd>${value}</dd></div>`;
 
@@ -40,8 +44,9 @@ function panelBody(entry, zone) {
     ${item('Date of change', h(fullDate(entry.at, zone)))}
     ${item('Done by', `<span class="audit-who"><span class="audit-avatar${entry.actor === 'System' ? ' system' : ''}" aria-hidden="true">${h(initials(entry.actor))}</span>
       <span><span class="audit-who-name">${h(entry.actor)}</span>${from ? `<small>${h(from)}</small>` : ''}</span></span>`)}
-    ${recorded ? item('Details recorded', `<pre class="audit-json">${h(recorded)}</pre>`) : ''}
-  </dl>`;
+    ${entry.readable.length ? item('Details recorded', plainLines(entry.readable)) : ''}
+  </dl>
+  ${recorded ? `<details class="audit-technical"><summary>Technical details</summary><pre class="audit-json">${h(recorded)}</pre></details>` : ''}`;
 }
 
 export function auditPanel({ api, render, notify, clipboard, getZone, loadMore }) {
