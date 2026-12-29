@@ -11,6 +11,8 @@ import { invitationToken } from './invite-link.mjs';
 const graphRoot = 'https://graph.microsoft.com/v1.0';
 // Vercel fills in the team and project for whoever is signed in, so the link holds nothing private.
 const logsUrl = 'https://vercel.com/d?to=%2F%5Bteam%5D%2F%5Bproject%5D%2Flogs';
+// Shown as the sender. RESEND_FROM_EMAIL itself stays a plain address.
+const senderName = 'Branded Network Tools';
 export function mailSettings(env, demo) {
   if (demo) return {};
   const settings = {
@@ -208,7 +210,7 @@ function sendResend(mail, delivery, to, message, files, request) {
       'Idempotency-Key': 'branded-tools/' + delivery.id,
     },
     body: JSON.stringify({
-      from: mail.resendFrom, to: [to], subject: delivery.subject, text: message.text, html: message.html,
+      from: `${senderName} <${mail.resendFrom}>`, to: [to], subject: delivery.subject, text: message.text, html: message.html,
       attachments: files.map(file => ({ filename: file.name, content: file.contentBytes })),
     }),
     signal: AbortSignal.timeout(20000),

@@ -221,7 +221,7 @@ test('Resend delivers workspace mail without Graph and preserves the original in
   assert.deepEqual(attempts[0], attempts[1]);
   const { packet, key } = attempts[0];
   assert.deepEqual(packet.to, ['invitee@example.test']);
-  assert.equal(packet.from, sender);
+  assert.equal(packet.from, `Branded Network Tools <${sender}>`);
   assert(packet.text.includes(new URL(invite.setup.path, f.config.origin).href));
   const delivery = f.store.get("SELECT id,status,detail FROM dispatches WHERE kind='team_invite'");
   assert.equal(key, 'branded-tools/' + delivery.id);
