@@ -373,6 +373,7 @@ export function intakePage(info, key, step, answers) {
       definition.rows ? `<div class="wide">${repeatField(definition, answers[definition.key] ?? [])}</div>` :
         `<div class="${definition.type === 'textarea' ? 'wide' : ''}">${field(definition.label, definition.key, answers[definition.key], { ...definition, min: definition.type === 'number' ? 0 : undefined })}</div>`).join(''))}
       ${step === sections.length - 1 ? '<p class="muted">The more we understand your business and priorities, the more effectively we can put the Branded Hospitality ecosystem to work.</p>' : ''}
+      <div class="save-conflict" role="alert" hidden></div><p class="save-state" role="status">Your answers save as you type.</p>
       <div class="wizard-footer"><div class="actions">${step ? btn('Back', { action: 'intake-back', glyph: 'back' }) : ''}${btn('Save draft', { action: 'intake-save', kind: 'quiet', glyph: 'draft' })}</div>
       ${btn(step < sections.length - 1 ? 'Save and continue' : 'Submit answers', { type: 'submit', kind: 'primary', endGlyph: step < sections.length - 1 ? 'arrow' : 'check' })}</div>`)}</section></div>`;
 }

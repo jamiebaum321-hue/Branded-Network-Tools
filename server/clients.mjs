@@ -247,16 +247,27 @@ export function publicForm(store, value, secret) {
   if(!row.opened_at && !row.submission_id) store.run('UPDATE form_links SET opened_at=? WHERE token_hash=? AND opened_at IS NULL',iso(),row.token_hash);
   return { client_name: row.client_name, submitted: Boolean(row.submission_id),
     files:store.all('SELECT id,name,purpose,(SELECT note FROM attachment_lists WHERE file_id=attachments.id) list_note FROM attachments WHERE form_key=? ORDER BY created_at',row.token_hash),
-    draft: row.submission_id ? {} : { company: row.client_name, ...decode(row.draft) } };
+    draft_version: draftVersion(row), draft: row.submission_id ? {} : { company: row.client_name, ...decode(row.draft) } };
 }
 
-export function saveIntake(store, value, input, secret) {
+const draftVersion = row => digest(row.draft).slice(0, 16);
+
+// A page sends the version of the draft it started from. If the draft has moved on since, someone else on the same link
+// saved it, so refuse and return theirs instead of overwriting it. Pages opened before this check send no version.
+function refuseStaleDraft(row, base) {
+  if (base && base !== draftVersion(row)) throw new AppError(409, 'Someone else changed this form since you opened it.',
+    { draft: { company: row.client_name, ...decode(row.draft) }, draft_version: draftVersion(row) });
+}
+
+export function saveIntake(store, value, input, secret, base) {
   const data = intakeAnswers(input);
   return store.tx(() => {
     const row = getFormLink(store, value, secret);
     if (row.submission_id) throw new AppError(409, 'This form was already submitted.');
-    store.run('UPDATE form_links SET draft=? WHERE token_hash=?', encode(data), row.token_hash);
-    return { ok: true };
+    refuseStaleDraft(row, base);
+    const draft = encode(data);
+    store.run('UPDATE form_links SET draft=? WHERE token_hash=?', draft, row.token_hash);
+    return { ok: true, draft: data, draft_version: draftVersion({ draft }) };
   });
 }
 
@@ -273,10 +284,11 @@ export function insertSubmission(store, actor, clientId, answers, options = {}) 
   return { id: submissionId, client_id: clientId, version: next, submitted_at: at };
 }
 
-export function submitIntake(store, value, input, secret, config) {
+export function submitIntake(store, value, input, secret, config, base) {
   return store.tx(() => {
     const row = getFormLink(store, value, secret);
     if (row.submission_id) return store.get('SELECT id,client_id,version,submitted_at FROM submissions WHERE id=?', row.submission_id);
+    refuseStaleDraft(row, base);
     const data = intakeAnswers(input, { complete: true });
     const actor = { kind: 'external', name: 'Client form', id: null };
     const submitted = insertSubmission(store, actor, row.client_id, data);

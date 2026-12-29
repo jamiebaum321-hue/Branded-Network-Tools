@@ -4,6 +4,7 @@ import { createTutorials } from './tutorials.mjs';
 import { solutionController } from './solution-ui.mjs';
 import { introController, introductionsPage } from './intro-tracker.mjs';
 import { commandMenu } from './command.mjs';
+import { intakeAutosave } from './intake-autosave.mjs';
 import { workspaceController, intakeAssets, operations, emailDelivery } from './workspace.mjs';
 import { connectBoardScrollbar } from './pipeline-editor.mjs';
 import { mapActions } from './map-actions.mjs';
@@ -248,7 +249,7 @@ async function render({ focus = false } = {}) {
       if (wizard?.key !== key) {
         const info = await api(`/api/onboard/${pathId(key)}`);
         if (current !== revision) return;
-        wizard = { key, info, answers: info.draft, step: 0 };
+        wizard = intake.start(key, info);
       }
       html = intakePage(wizard.info, key, wizard.step, wizard.answers)+intakeAssets(wizard.info,key);
     } else if (path.startsWith('/inquire/')) {
@@ -348,16 +349,16 @@ function readWizard(form) {
 async function advanceWizard(form, how) {
   if(document.querySelector('form[data-form="ws-intake-file"][data-busy]')) throw new Error('Wait for the file upload to finish.');
   readWizard(form);
-  const path = `/api/onboard/${pathId(wizard.key)}`;
   if (how === 'next' && wizard.step === sections.length - 1) {
-    await api(`${path}/submit`, 'POST', wizard.answers);
+    await intake.save(wizard, 'submit');
     wizard.info = { ...wizard.info, submitted: true };
     wizard.answers = {};
   } else {
-    await api(`${path}/draft`, 'POST', wizard.answers);
+    const unfinished = await intake.save(wizard);
+    if (unfinished.length) throw new Error(`Not saved yet: finish ${unfinished.join(', ')}.`);
     if (how === 'next') wizard.step++;
     if (how === 'back') wizard.step--;
-    if (how === 'save') { notify('Draft saved.'); return; }
+    if (how === 'save') { intake.saved(); notify('Draft saved.'); return; }
   }
   await render({ focus: true });
 }
@@ -599,12 +600,17 @@ function changeRepeater(button, remove) {
     if (rows.length >= 40) throw new Error('Use a list link for more than 40 entries.');
     rows.push({});
   }
-  show(intakePage(wizard.info, wizard.key, wizard.step, wizard.answers)+intakeAssets(wizard.info,wizard.key));
+  redrawIntake(wizard);
+  if (remove) intake.touched();
   const entry = remove ? null : main.querySelector(`[name^="rows|${button.dataset.key}|${rows.length - 1}|"]`);
   (entry ?? main.querySelector(`[data-action="add-row"][data-key="${button.dataset.key}"]`))?.focus();
 }
 
+const redrawIntake = w => show(intakePage(w.info, w.key, w.step, w.answers)+intakeAssets(w.info,w.key));
+const intake = intakeAutosave({ api, getWizard: () => wizard, read: readWizard, redraw: redrawIntake });
+
 const actions = {
+  ...intake.actions,
   'copy-connector': button => clipboard(button.closest('.connector-url').querySelector('code').textContent, 'Connector URL copied.'),
   'authorize-claude': async button => {
     const result = await api('/api/claude/authorize','POST',{ query: location.search, user_id: user.id, approved: button.dataset.allow === 'yes' });
