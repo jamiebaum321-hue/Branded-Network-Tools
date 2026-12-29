@@ -2058,6 +2058,39 @@ test('audit log rows name the item they are about, and never its private text', 
   assert.equal(await name('suggestion.viewed'),'');
 });
 
+test('audit log search finds the names rows show, across the whole log', async t=>{
+  const f=await fixture(t),at=new Date().toISOString();
+  const find=async(q,more='')=>(await f.admin('/api/admin/audit?q='+encodeURIComponent(q)+more)).items;
+  const old=(action,entity,key,client,details={})=>f.store.run("INSERT INTO audit_log(actor,actor_id,action,entity,entity_id,client_id,details,at) VALUES('Old',NULL,?,?,?,?,?,?)",action,entity,key,client,JSON.stringify(details),at);
+  const deal=await f.admin('/api/workspaces/solutions/engagements',{client_mode:'new',company:'Findable Foods'}),cid=deal.client_id;
+  await f.admin('/api/engagements/'+deal.id,{version:1,title:'Spring Launch'},'PATCH');
+
+  // Today's name finds rows saved before the rename, even when they are far past the first page.
+  for (let i=0;i<60;i++) old('today.viewed','dashboard',null,null);
+  assert(!(await f.admin('/api/admin/audit')).items.some(r=>r.record_name==='Spring Launch'));
+  const deals=await find('spring la');
+  assert(deals.some(r=>r.action==='engagement.created'));assert(deals.every(r=>r.record_name==='Spring Launch'));
+  // The client under a row counts as a shown name too.
+  assert((await find('Findable')).some(r=>r.action==='engagement.created'&&r.client_name==='Findable Foods'));
+
+  // A record that is gone is found by the name its entry kept, and one with no name by its type.
+  old('sales.stage_removed','sales_stage','gone',null,{name:'Paused deals'});
+  assert.deepEqual((await find('paused')).map(r=>r.record_name),['Paused deals']);
+  old('client.note_added','client_note','gone-note',cid);
+  assert((await find('client note')).some(r=>r.entity_id==='gone-note'));
+  // A name the entry kept is not a match once the row shows a newer one.
+  old('client.restored','client',cid,cid,{name:'Former Foods'});
+  assert.equal((await find('Former Foods')).length,0);
+
+  // Private text is never searched, symbols are plain text, and other filters still apply.
+  f.store.run("INSERT INTO client_notes(id,client_id,body,author,created_at,company,person,category,source_key) VALUES('note-2',?,'hidden words','Sam',?,'','','','k2')",cid,at);
+  old('client.note_added','client_note','note-2',cid);
+  assert.equal((await find('hidden words')).length,0);
+  assert.equal((await find('Spring%Launch')).length,0);
+  assert((await find('spring','&verb=created')).every(r=>r.action.endsWith('.created')));
+  assert((await find('spring','&sort=module&dir=asc')).length>1);
+});
+
 test('audit log entries read in plain words, with the old value beside the new one', async t=>{
   const f=await fixture(t);
   const last=async action=>(await f.admin('/api/admin/audit?action='+action)).items[0];

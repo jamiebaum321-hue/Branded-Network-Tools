@@ -6,42 +6,6 @@ import { restoreClient } from './clients.mjs';
 import { auditReader } from './audit-readable.mjs';
 import { restoreFile } from './files.mjs';
 
-// Where each kind of record keeps its name. Names are read when the log is opened and never copied into it.
-// Only short titles are used: never note text, email text, answers or research, so those rows show who or what they are about.
-const nameQueries = {
-  client: 'SELECT id,name FROM clients WHERE id', attachment: 'SELECT id,name FROM attachments WHERE id', user: 'SELECT id,name FROM users WHERE id',
-  delivery_project: 'SELECT id,name FROM delivery_projects WHERE id', sales_stage: 'SELECT id,name FROM solution_sales_stages WHERE id',
-  engagement: 'SELECT id,title AS name FROM engagements WHERE id', work_item: 'SELECT id,title AS name FROM work_items WHERE id',
-  card: 'SELECT id,company AS name FROM cards WHERE id', suggestion: 'SELECT id,company AS name FROM suggestions WHERE id',
-  activity: 'SELECT a.id,c.company AS name FROM activity a JOIN cards c ON c.id=a.card_id WHERE a.id',
-  draft: 'SELECT d.id,c.company AS name FROM drafts d JOIN cards c ON c.id=d.card_id WHERE d.id',
-  client_note: 'SELECT id,company AS name FROM client_notes WHERE id',
-  report: 'SELECT r.id,e.title AS name FROM report_versions r JOIN engagements e ON e.id=r.engagement_id WHERE r.id',
-  pitch: 'SELECT id,subject AS name FROM guest_pitches WHERE id', dispatch: 'SELECT id,subject AS name FROM dispatches WHERE id',
-  inquiry_source: 'SELECT id,label AS name FROM inquiry_sources WHERE id', mcp_token: 'SELECT id,label AS name FROM mcp_tokens WHERE id',
-  claude_connection: 'SELECT id,label AS name FROM claude_connections WHERE id',
-  // Milestone changes on a client's project board are saved under the client; the milestone itself is in the details.
-  step: 'SELECT id,name FROM delivery_stages WHERE id',
-  // These two are only unique within their client.
-  connection: "SELECT client_id || ' ' || node_key AS id,company AS name FROM client_connections WHERE client_id || ' ' || node_key",
-  client_person: "SELECT client_id || ' ' || person_key AS id,first_name || ' ' || last_name AS name FROM client_people WHERE client_id || ' ' || person_key",
-};
-const recordKey = row => row.entity === 'project' ? ['step', row.details?.step]
-  : ['connection', 'client_person'].includes(row.entity) ? [row.entity, row.client_id && row.entity_id && row.client_id + ' ' + row.entity_id]
-  : [row.entity, row.entity_id];
-
-const toolName = tool => { const words = String(tool || '').replaceAll('_', ' '); return words.charAt(0).toUpperCase() + words.slice(1); };
-
-// One query per kind of record on the page, not one per row.
-function namesFor(store, rows) {
-  const wanted = new Map(), names = new Map();
-  const want = (kind, key) => { if (key && Object.hasOwn(nameQueries, kind)) wanted.set(kind, (wanted.get(kind) || new Set()).add(key)); };
-  for (const row of rows) { want(...recordKey(row)); want('client', row.client_id); }
-  for (const [kind, keys] of wanted) {
-    for (const found of store.all(`${nameQueries[kind]} IN (${[...keys].map(() => '?').join(',')})`, ...keys)) names.set(kind + ' ' + found.id, found.name.trim());
-  }
-  return (kind, key) => names.get(kind + ' ' + key) || '';
-}
 // still: the record is still deleted. blocked: why it can't come back yet. run: put it back (writes the "Restored" entry).
 const clientGone = (store, clientId) => Boolean(store.get('SELECT 1 FROM clients WHERE id=? AND deleted_at IS NOT NULL', clientId));
 const restorers = {
@@ -68,20 +32,14 @@ const restorers = {
     }) },
 };
 
-// Adds record_name, client_name, the plain-English lines (readable) and restorable to each row. 
+// Adds the plain-English lines (readable) and restorable to each row. Names come with the page (audit-names.mjs).
 export function describeAudit(store, page, zone) {
   const readable = auditReader(store, zone);
-  const nameOf = namesFor(store, page.items);
   const items = page.items.map(row => {
-    const details = row.details || {};
-    const client = row.client_id && row.entity !== 'client' ? nameOf('client', row.client_id) : '';
-    // A record that is gone for good, or never had a name, falls back to what the entry kept. The page shows its type when even that is empty.
-    const record = nameOf(...recordKey(row)) || details.name || details.company || details.person || details.label || details.subject
-      || (row.entity === 'mcp_tool' ? toolName(details.tool) : '');
     const fix = restorers[row.action];
     const still = Boolean(fix && row.entity_id && fix.still(store, row));
     const blocked = still && fix.blocked ? fix.blocked(store, row) : '';
-    return { ...row, record_name: record, client_name: client, restorable: still && !blocked, restore_blocked: blocked, readable: readable(row) };
+    return { ...row, restorable: still && !blocked, restore_blocked: blocked, readable: readable(row) };
   });
   return { ...page, items };
 }

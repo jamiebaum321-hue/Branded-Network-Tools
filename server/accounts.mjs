@@ -2,6 +2,7 @@ import { scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { changesBetween } from './audit-changes.mjs';
 import { knownAuditActions } from './audit-actions.mjs';
+import { clientName, recordName, shownName } from './audit-names.mjs';
 import { midnight } from './dashboard.mjs';
 import { invitationToken } from './invite-link.mjs';
 import { ready as mailReady } from './mail.mjs';
@@ -318,7 +319,7 @@ export function oauthReader(store, subject) {
 }
 
 // Filters: user, exact action, module (the part before the dot), the part after the dot,
-// a search over the record type and ID, and a local-date range.
+// a search over the names each row shows plus the record type, ID and action, and a local-date range.
 // Sort keys for the audit log: Date & time (newest first by default), Done by, Module, Action.
 const auditSorts = { at: 'seq', actor: 'lower(actor)', module: 'action', verb: "substr(action,instr(action,'.')+1)" };
 
@@ -332,24 +333,31 @@ export function auditPage(store, actor, { after, action, user_id, module, verb, 
   if (user_id) { filters.push('actor_id=?'); params.push(user_id); }
   if (module) { filters.push("action LIKE ? ESCAPE '\\'"); params.push(module.replace(/[\\%_]/g, (c) => '\\' + c) + '.%'); }
   if (verb) { filters.push("action LIKE ? ESCAPE '\\'"); params.push('%.' + verb.replace(/[\\%_]/g, (c) => '\\' + c)); }
-  if (q) { filters.push("(LOWER(entity) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(entity_id,'')) LIKE ? ESCAPE '\\' OR LOWER(action) LIKE ? ESCAPE '\\')"); params.push(like(q), like(q), like(q)); }
+  if (q) {
+    const text = [shownName, clientName, 'entity', "COALESCE(entity_id,'')", 'action'];
+    filters.push(`(${text.map(column => `LOWER(${column}) LIKE ? ESCAPE '\\'`).join(' OR ')})`);
+    params.push(...text.map(() => like(q)));
+  }
   if (from) { filters.push('at>=?'); params.push(new Date(midnight(from, zone)).toISOString()); }
   if (to) { filters.push('at<?'); params.push(new Date(midnight(to, zone, 1)).toISOString()); }
   const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
   // Known actions plus any in the log, so filter choices like Deleted show before the first delete happens.
   const logged = store.all('SELECT DISTINCT action FROM audit_log').map(row => row.action);
   const actions = [...new Set([...knownAuditActions, ...logged])].sort();
+  // AI tools are saved as plain words like "list cards"; every other name is shown exactly as typed.
+  const readRow = row => ({ ...row, details: JSON.parse(row.details),
+    record_name: row.entity === 'mcp_tool' ? row.record_name.charAt(0).toUpperCase() + row.record_name.slice(1) : row.record_name });
   const key = auditSorts[sort];
   if (!key) {
-    const rows = store.all(`SELECT * FROM audit_log ${where} ORDER BY seq DESC LIMIT 51`, ...params);
-    const items = rows.slice(0, 50).map(row => ({ ...row, details: JSON.parse(row.details) }));
+    const rows = store.all(`SELECT audit_log.*,${recordName} AS record_name,${clientName} AS client_name FROM audit_log ${where} ORDER BY seq DESC LIMIT 51`, ...params);
+    const items = rows.slice(0, 50).map(readRow);
     return { items, next: rows.length > 50 ? items.at(-1).seq : null, actions };
   }
   // A chosen sort pages by position instead of by the newest event seen; newest first breaks ties.
   const desc = dir === 'desc' ? 'DESC' : 'ASC';
-  const rows = store.all(`SELECT * FROM audit_log ${where} ORDER BY ${key} ${desc},seq DESC LIMIT 51 OFFSET ?`,
+  const rows = store.all(`SELECT audit_log.*,${recordName} AS record_name,${clientName} AS client_name FROM audit_log ${where} ORDER BY ${key} ${desc},seq DESC LIMIT 51 OFFSET ?`,
     ...params, offset);
-  const items = rows.slice(0, 50).map(row => ({ ...row, details: JSON.parse(row.details) }));
+  const items = rows.slice(0, 50).map(readRow);
   return { items, next: rows.length > 50 ? offset + 50 : null, actions };
 }
 
