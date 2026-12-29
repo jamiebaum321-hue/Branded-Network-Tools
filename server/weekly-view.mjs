@@ -48,9 +48,10 @@ function weeklyPreview(s,actor,client,query,zone) {
     AND submitted_at<? ORDER BY version DESC LIMIT 1) priorities FROM clients c LEFT JOIN project_briefs b ON b.client_id=c.id WHERE c.id=?`,until,client);
   const priorities=[brief.goals || brief.priorities,brief.deliverables && 'Deliverables · '+brief.deliverables].filter(Boolean);
   const focus=[['Introductions','weekly_intros'],['Social media activity','weekly_social'],['Press activity','weekly_press']];
+  // The Next step text on contact cards is the team's own note, so the client never gets it.
   const sections=[...focus.map(([label,key])=>[label,evidence.activity[key]]),
     ['Goals and deliverables',priorities],['Completed and outcomes',evidence.otherCompleted],['Outstanding work',evidence.outstanding],
-    ['Introductions and next steps',evidence.introductions],['Connection updates',[...connections.values()]],['Project milestones',milestones],
+    ['Connection updates',[...connections.values()]],['Project milestones',milestones],
     ['Client notes',notes],['Intake and files',[...intake,...files]],['Pipeline changes',changes]];
   const body=weeklyBody(c.name,start,end,sections);
   return {client:c.name,engagement_id:engagement,owner_id:c.owner_id,start_day:start,end_day:end,sections:sections.map(([title,items])=>({title,items})),body,revision:digest(body)};

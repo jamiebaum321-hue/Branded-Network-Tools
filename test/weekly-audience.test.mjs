@@ -40,7 +40,17 @@ test('the weekly update carries only notes marked for it, and never relationship
     await call(root + '/milestones', { step: 'weekly_social', period: week, status: 'working', version: 0, notes: 'Weak numbers this week' }, 'PUT');
     const harbor = (await call(root + '/workspace')).connections.find(n => n.company === 'Harbor Distribution');
     await call(root + '/connections', { version: harbor.version, key: harbor.key, company: harbor.company, person: harbor.person, category: harbor.category, health: 'red', stage: harbor.stage, reportable: true }, 'PUT');
+    // A contact card's next step is the team's own note. A deal's stage change is shared, as the team asked.
+    const client = root.split('/').at(-1);
+    store.run("UPDATE cards SET next_step='Push them on price' WHERE client_id=?", client);
+    assert(store.get("SELECT count(*) n FROM cards WHERE client_id=? AND stage<>'closed'", client).n > 0);
+    const deal = store.get("SELECT id,version,stage FROM engagements WHERE client_id=? AND line='solutions'", client);
+    const stage = deal.stage === 'first_engagement' ? 'agreement_sent' : 'first_engagement';
+    await call('/api/engagements/' + deal.id, { version: deal.version, stage }, 'PATCH');
+    assert(store.get("SELECT count(*) n FROM work_items WHERE engagement_id=? AND instr(title,' → ')>0", deal.id).n > 0);
     const report = await call(root + '/weekly-update');
+    assert.doesNotMatch(report.body, /Push them on price|Introductions and next steps/);
+    assert.match(report.body, /Pipeline changes\n• .+ → /);
     assert.match(report.body, /Good news to share/);
     assert.doesNotMatch(report.body, /Private thought|Unticked thought|change in ownership/);
     assert.doesNotMatch(report.body, /Slow to answer us|Weak numbers/);
