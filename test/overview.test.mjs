@@ -23,7 +23,7 @@ const board = { stages, deals: [
 ] };
 const projects = [{ id: 'c1', name: 'Northline', owner: 'Taylor Reed', steps: {
   kickoff: { status: 'working', due: '2026-12-16' }, intake: { status: 'done', due: '2026-12-01' }, follow_1: { status: 'waiting', due: '2026-12-21' } } }];
-const library = [{ id: 'onboarding', name: 'Onboarding', done: 3, total: 12, stage_ids: ['kickoff', 'intake'] }, { id: 'follow-ups', name: 'Client follow-ups', done: 0, total: 6, stage_ids: ['follow_1'] }];
+const library = [{ id: 'onboarding', name: 'Onboarding', done: 3, total: 12, overdue: 1, stage_ids: ['kickoff', 'intake'] }, { id: 'follow-ups', name: 'Client follow-ups', done: 0, total: 6, overdue: 0, stage_ids: ['follow_1'] }];
 const html = introductionsPage(data, new URLSearchParams(), { id: 'u1', name: 'Taylor Reed' }, 'UTC', { board, projects, library });
 const part = (page, from, to) => page.slice(page.indexOf(`id="${from}"`), page.indexOf(`id="${to}"`));
 const dueSection = part(html, 'ov-due', 'ov-soon'), soonSection = part(html, 'ov-soon', 'ov-replies');
@@ -50,10 +50,10 @@ test('The four key numbers match the lists and pages they open', () => {
   const stats = html.slice(html.indexOf('class="ov-stats"'), html.indexOf('id="ov-due"'));
   assert.match(text(stats), /Needs you 4 3 overdue · 1 today/);
   assert.match(text(stats), /Intros needing follow-up 0 of 4 open intros/);
-  assert.equal(stats.match(/ov-late/g).length, 1, 'red only where something is overdue');
+  assert.equal(stats.match(/ov-late/g).length, 2, 'red only where something is overdue');
   assert.match(text(stats), /Open pipeline value \$0 1 open deal/);
-  assert.match(text(stats), /Project progress 17% 3 of 18 milestones done/);
-  for (const url of ['#ov-due', '/introductions?view=all&amp;status=followup#ov-intros', '/work/solutions', '/projects']) assert.ok(stats.includes(`href="${url}"`), url);
+  assert.match(text(stats), /Overdue steps 1 in 1 project/);
+  for (const url of ['#ov-due', '/introductions?view=all&amp;status=followup#ov-intros', '/work/solutions', '/projects?board=onboarding']) assert.ok(stats.includes(`href="${url}"`), url);
 });
 
 test('Projects and deals match the data, with won and lost deals in the bar', () => {
@@ -112,14 +112,14 @@ test('The deals bar is sized by value, so a stage worth nothing is in the list o
 test('Without deal or project access the introductions still render', () => {
   const only = introductionsPage(data, new URLSearchParams(), { id: 'u1', name: 'Taylor Reed' }, 'UTC');
   assert.match(only, /Late Lee/);
-  assert.doesNotMatch(only, /Deals by stage|Project progress|Open pipeline value|id="ov-projects"/);
+  assert.doesNotMatch(only, /Deals by stage|Overdue steps|Open pipeline value|id="ov-projects"/);
 });
 
-test('Today adds one row for milestones that look done and links to the board', () => {
-  const lib = [{ id: 'follow-ups', name: 'Client follow-ups', done: 0, total: 6, looks_done: 2 }, { id: 'onboarding', name: 'Onboarding', done: 1, total: 4, looks_done: 0 }];
+test('Today adds one row for steps that look done and links to the board', () => {
+  const lib = [{ id: 'follow-ups', name: 'Client follow-ups', done: 0, total: 6, overdue: 0, looks_done: 2 }, { id: 'onboarding', name: 'Onboarding', done: 1, total: 4, looks_done: 0 }];
   const page = introductionsPage(data, new URLSearchParams(), { id: 'u1', name: 'Taylor Reed' }, 'UTC', { board, projects, library: lib });
   const due = part(page, 'ov-due', 'ov-soon');
-  assert.match(text(due), /2 milestones look done Milestone · Client follow-ups Confirm them/);
+  assert.match(text(due), /2 steps look done Project step · Client follow-ups Confirm them/);
   assert.match(due, /href="\/projects\?board=follow-ups"/);
   assert.match(due, /class="ov-count">5</);
   assert.doesNotMatch(dueSection, /look done/);

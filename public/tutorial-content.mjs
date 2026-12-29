@@ -11,7 +11,7 @@ const pausedWorkspace = name => guide(name, [
 
 export const guides = {
   overview: guide('Overview', [
-    ['.ov-due', 'Start with Today', 'Everything overdue or due today, across introductions, deals and milestones. Select a row to open it.'],
+    ['.ov-due', 'Start with Today', 'Everything overdue or due today, across introductions, deals and project steps. Select a row to open it.'],
     [['.intro-tiles', '.ov-replies'], 'See where introductions stand', 'People who replied and have no date set show here. Choose View all introductions to search, filter by status or sort.'],
     [['.intro-row', '.ov-replies'], 'Record what happened', 'Select a person to see their history, then choose Log update for an email, a reply or a call.'],
   ]),
@@ -32,17 +32,17 @@ export const guides = {
     ['[data-form="ws-work"] button[type="submit"]', 'Save the activity', 'Choose Record activity. You can return to the entry and update its outcome later.'],
   ]),
   projects: guide('Project management', [
-    ['.project-library', 'Open a project', 'Select a project tile to see its clients, stages and completion percentages.'],
-    ['[data-action="project-new"]', 'Build a project', 'Choose New project, name it, pick an icon and add the stages your team needs.'],
+    ['.project-library', 'Open a project', 'Select a project to see its clients and steps. Weekly and monthly projects show progress for this week or month.'],
+    ['[data-action="project-new"]', 'Build a project', 'Choose New project, name it, pick an icon and add the steps your team needs.'],
     ['a[download]', 'Export progress', 'Choose Export CSV for a spreadsheet of project progress. Use a project’s three-dot menu to manage it if you have access.'],
   ]),
   'project-board': guide('Project board', [
-    ['.project-grid-wrap', 'Find a client and stage', 'Read across a client’s row. Each column is one stage in this project.'],
-    [['.step-cell', '.project-grid'], 'Update a milestone', 'Select a stage to update its status and notes. Onboarding includes an intake review checklist. Weekly activity feeds the client’s update.'],
+    ['.project-grid-wrap', 'Find a client and step', 'Read across a client’s row. Each column is one step in this project. A grey circle means not started.'],
+    [['.step-cell', '.project-grid'], 'Update a step', 'Select a step to update its status and notes. Onboarding includes an intake review checklist. Weekly activity feeds the client’s update.'],
     ['a[download]', 'Share the current board', 'Use Export CSV for a spreadsheet. For recurring projects, first select the reporting period you want.'],
   ]),
   'project-client': guide('Client project brief', [
-    ['.project-sheet', 'Read the client brief', 'Review this client’s progress, growth goals and agreed deliverables.'],
+    ['.project-sheet', 'Read the client brief', 'Review this client’s growth goals and agreed deliverables.'],
     ['[data-action="sol-brief"]', 'Update the brief', 'Choose Edit project brief to record new goals or clarify what the team will deliver.'],
     ['.project-sheet .actions a', 'Open the full client profile', 'Choose Open client for their intake and relationship map, or Close to return to the board.'],
   ]),

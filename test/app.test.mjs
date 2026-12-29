@@ -259,6 +259,18 @@ test('project edits preserve milestone identity, respect revisions and delete on
   assert(!((await f.admin(root)).projects.some(x=>x.id===p.id)));
 });
 
+test('overdue steps are late, not done and counted alike for each project and the whole library',async t=>{
+  const f=await fixture(t),c=await f.addClient('Oak Restaurant'),root='/api/project-library';
+  const p=await f.admin(root,{name:'Launch',cadence:'once',stages:['Late','Late but done','No date','Later'],clients:[c.id]});
+  const [late,done,undated,later]=(await f.admin(root+'/'+p.id)).projects[0].stages;
+  const save=(step,body)=>f.admin('/api/clients/'+c.id+'/milestones',{step:step.id,period:'',version:0,...body},'PUT');
+  await save(late,{status:'waiting',due:'2020-01-02'});await save(done,{status:'done',due:'2020-01-02'});
+  await save(undated,{status:'working'});await save(later,{status:'working',due:'2099-01-02'});
+  const result=await f.admin(root);
+  assert.equal(result.projects.find(x=>x.id===p.id).overdue,1);assert.equal(result.totals.overdue,1);
+  assert.equal(result.projects.find(x=>x.id===p.id).weekly,0);
+});
+
 test('weekly preview and exports use one revision across engagements without sending mail',async t=>{
   const f=await fixture(t),c=await f.addClient('Juniper Group'),root='/api/clients/'+c.id;
   const extra=await f.admin('/api/workspaces/solutions/engagements',{client_mode:'existing',client_id:c.id,title:'Renewal'});
