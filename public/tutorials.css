@@ -47,11 +47,10 @@
 @keyframes tutorial-appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .tutorial-panel { animation: none; } .tutorial-launch { transition: none; } }
 
-/* Phones and tablets: the "?" sits in the page header, or below the page where there is no header, so it never covers content. */
-.top-help { display: none; }
+/* The "?" sits in the page header, so it never covers content. Pages with no header keep the corner button, or show it below the page on phones and tablets. */
+.top-help { display: inline-grid; place-items: center; font: 600 16px/1 Inter, sans-serif; color: var(--primary); }
+body:has(.bp-rail) .tutorial-launch { display: none; }
 @media (max-width: 900px) {
-  .top-help { display: inline-grid; place-items: center; font: 600 16px/1 Inter, sans-serif; color: var(--primary); }
-  body:has(.bp-rail) .tutorial-launch { display: none; }
   body:not(:has(.bp-rail)) .tutorial-help { position: static; padding: 0 16px 16px; }
   body:not(:has(.bp-rail)) .tutorial-help > .tutorial-panel { position: fixed; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); }
   .crumb > span:first-child, .crumb > span:first-child + .icon { display: none; }
