@@ -1,0 +1,23 @@
+/* The calm style: colours, corners and spacing in one place, plus the pieces every page shares.
+   Change a colour here and it changes everywhere the style is used. Text colours pass 4.5:1 on white and on --c-page;
+   --c-quiet and --c-amber do not pass on --c-fill, so keep them off grey pills. --c-amber-dot is for dots and bars, never words. */
+:root {
+  --c-card: #fff; --c-page: #f7f8fa; --c-fill: #f0f2f4; --c-line: #e3e7eb;
+  --c-ink: #162432; --c-second: #536575; --c-quiet: #667380; --c-tint: #e3edf6;
+  --c-red: #b3261e; --c-amber: #b45309; --c-amber-dot: #c77f00; --c-green: #1f7a4d;
+  /* Open deal stages: shades of the brand blue, light to dark */
+  --c-open-1: #a9c4de; --c-open-2: #7ba4ca; --c-open-3: #4d84b6; --c-open-4: #25639d; --c-open-5: #1a4670;
+  --c-radius: 8px; --c-gap: 16px;
+}
+
+/* Slim page header: title, one line, actions on the right */
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.page-head h1 { margin: 0; font: 400 28px/1.15 Anton, 'Arial Narrow', sans-serif; letter-spacing: .01em; text-transform: uppercase; color: var(--c-ink); }
+.page-head p { margin: 4px 0 0; font-size: 14px; color: var(--c-second); }
+.page-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.page-actions .button { min-height: 36px; border-radius: 6px; }
+@media (max-width: 760px) {
+  .page-head { flex-wrap: wrap; gap: 12px; }
+  .page-head h1 { font-size: 24px; }
+  .page-actions .button { min-height: 44px; }
+}

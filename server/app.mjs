@@ -53,6 +53,7 @@ const assets = new Map(Object.entries({
   '/looks-done.css': ['looks-done.css','text/css; charset=utf-8'],
   '/milestones.css': ['milestones.css','text/css; charset=utf-8'],
   '/portal.css': ['portal.css','text/css; charset=utf-8'],
+  '/calm.css': ['calm.css','text/css; charset=utf-8'],
   '/map-button.css': ['map-button.css','text/css; charset=utf-8'],
   '/map-button.mjs': ['map-button.mjs','text/javascript; charset=utf-8'],
   '/intro-tracker.mjs': ['intro-tracker.mjs','text/javascript; charset=utf-8'],

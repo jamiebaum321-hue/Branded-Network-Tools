@@ -278,7 +278,7 @@ async function render({ focus = false } = {}) {
     } else if (path.startsWith('/pipeline/suggestions/')) {
       html = suggestionPage((await api(`/api/suggestions/${pathId(path.split('/').at(-1))}`)).suggestion);
     } else if (path === '/introductions') {
-      // Deals and project milestones feed "Due today" and "At a glance"; a viewer who can't read them still gets the introductions.
+      // Deals and project milestones feed Needs you today and the projects and deals cards; a viewer who can't read them still gets the introductions.
       const optional = url => api(url).catch(() => null);
       const [intros, board, projects, library] = await Promise.all([api('/api/introductions'), optional('/api/workspaces/solutions'), optional('/api/projects'), optional('/api/project-library')]);
       html = introductionsPage(intros, query, user, zone, { board, projects: projects?.projects, library: library?.projects });

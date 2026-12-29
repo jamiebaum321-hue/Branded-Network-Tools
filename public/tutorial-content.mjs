@@ -11,8 +11,8 @@ const pausedWorkspace = name => guide(name, [
 
 export const guides = {
   overview: guide('Overview', [
-    ['.ov-due', 'Start with Due today', 'Everything overdue or due today, across introductions, deals and milestones. Use the button on a row to open it.'],
-    ['.intro-tiles', 'See where introductions stand', 'Select a status to list only those people, such as Needs follow-up.'],
+    ['.ov-due', 'Start with Needs you today', 'Everything overdue or due today, across introductions, deals and milestones. Select a row to open it.'],
+    [['.intro-tiles', '.ov-intros'], 'See where introductions stand', 'The five most urgent show here. Choose View all introductions to search, filter by status or sort.'],
     [['.intro-row', '.ov-intros'], 'Record what happened', 'Select a person to see their history, then choose Log update for an email, a reply or a call.'],
   ]),
   pipelines: guide('Pipelines', [

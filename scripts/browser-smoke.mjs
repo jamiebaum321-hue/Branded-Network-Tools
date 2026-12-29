@@ -65,7 +65,7 @@ try {
   assert.equal(await tutorial.count(),0);
   await button(page, 'Sign in').click();
   await page.getByRole('heading',{name:/^Overview/,level:1}).waitFor();
-  await tutorial.getByText('Start with Due today',{exact:true}).waitFor();
+  await tutorial.getByText('Start with Needs you today',{exact:true}).waitFor();
   await page.getByRole('link',{name:'Pipelines',exact:true}).click();
   await heading(page, 'Pipelines');
   await tutorial.getByText('Step 1 of 4',{exact:true}).waitFor();
