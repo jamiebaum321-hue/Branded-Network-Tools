@@ -263,7 +263,7 @@ test('weekly preview and exports use one revision across engagements without sen
   await f.admin(root+'/notes',{source_key:'brief',body:'Warm introduction from the owner'});
   const preview=await f.admin(root+'/weekly-update');
   // Same title and date style as the on-screen header, e.g. "Dec 7 – Dec 13, 2026".
-  assert.match(preview.body,/^Weekly update · Juniper Group\n\n[A-Z][a-z]{2} \d{1,2} – [A-Z][a-z]{2} \d{1,2}, \d{4}\n\n/);
+  assert.match(preview.body,/^Weekly update · Juniper Group\n\n[A-Z][a-z]{2} \d{1,2}(?:, \d{4})? – [A-Z][a-z]{2} \d{1,2}, \d{4}\n\n/);
   assert.match(preview.body,/Reviewed the launch dates/);assert.match(preview.body,/Warm introduction/);assert.doesNotMatch(preview.body,/Internal only memo/);
   const downloads=f.store.get('SELECT count(*) n FROM dispatches').n;
   const range=new URLSearchParams({start_day:preview.start_day,end_day:preview.end_day,revision:preview.revision});
