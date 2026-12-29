@@ -376,8 +376,8 @@ export function alertRows(data, zone) {
 }
 
 // Settings menu, in groups. The keys are the ?tab= addresses, so old links keep working.
-const adminSections = [['Team', [['accounts', 'People'], ['operations', 'Workspace access']]], ['Email', [['email', 'Email delivery']]],
-  ['Data', [['audit', 'Audit log'], ['deleted', 'Recently deleted'], ['import', 'Import']]], ['Integrations', [['mcp', 'AI connections']]]];
+const adminSections = [['Team & email', [['accounts', 'People', 'team'], ['operations', 'Workspace access', 'lock'], ['email', 'Email delivery', 'mail']]],
+  ['Data', [['audit', 'Audit log', 'history'], ['deleted', 'Recently deleted', 'trash'], ['import', 'Import', 'upload']]], ['Integrations', [['mcp', 'AI connections', 'plug']]]];
 // The title, one plain sentence and main button at the top of every Settings page.
 const settingsHead = (title, detail, action = '') => `<div class="settings-head"><div><h2>${h(title)}</h2>${detail ? `<p>${h(detail)}</p>` : ''}</div>${action}</div>`;
 const roleOptions = [{ id: 'member', name: 'Member' }, { id: 'admin', name: 'Admin' }];
@@ -521,8 +521,8 @@ function auditEmpty(query, verbs, modules) {
 const auditClear = query => '/admin?' + new URLSearchParams([['tab', 'audit'], ...[...query].filter(([k]) => k === 'sort' || k === 'dir')]);
 
 export function adminPage(tab, data, context, query, zone, preview, workspaceSettings) {
-  const nav = `<nav class="settings-nav" aria-label="Settings menu">${adminSections.map(([group, items]) => `<div role="group" aria-label="${group}"><small aria-hidden="true">${group}</small>${
-    items.map(([key, label]) => `<a href="/admin?tab=${key}"${key === tab ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</div>`).join('')}</nav>`;
+  const nav = `<nav class="settings-nav" aria-label="Settings menu">${adminSections.map(([group, items]) => `<div role="group" aria-label="${h(group)}"><small aria-hidden="true">${h(group)}</small>${
+    items.map(([key, label, glyph]) => `<a href="/admin?tab=${key}"${key === tab ? ' aria-current="page"' : ''}>${icon(glyph)}${label}</a>`).join('')}</div>`).join('')}</nav>`;
   let content;
   if (tab === 'audit') {
     const actions = data.actions || [];
