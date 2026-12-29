@@ -366,7 +366,8 @@ dialog::backdrop { background: #10253d65; }
 .connector-list { border: 1px solid #d3e1ee; border-radius: 6px; overflow: hidden; }
 .connector-app + .connector-app { border-top: 1px solid #d3e1ee; }
 .connector-app > summary.disclosure { margin: 0; padding: 8px 16px; border: 0; border-radius: 0; box-shadow: none; }
-.connector-app > :not(summary) { margin: 4px 16px 16px; }
+.connector-app > summary.disclosure:focus-visible { outline-offset: -3px; }
+.connector-app > :not(summary) { margin: 14px 16px 16px; }
 .connector-app > .connector-steps { margin: 14px 16px; padding-left: 20px; }
 .setup-hint { margin-left: auto; color: var(--muted); font-size: .86rem; font-weight: 400; }
 .setup-hint + .disclosure-arrow { margin-inline-start: 0; }

@@ -499,7 +499,7 @@ export function claudePanel(data, zone, team = false) {
         <div><strong>${team ? h(row.name) : row.method === 'key' ? 'Personal key' : 'OAuth'}</strong>
           <span class="muted">${team ? (row.method === 'key' ? 'Personal key' : 'OAuth') + ' · ' : ''}${row.scope.includes('pipeline:write') ? 'Read and write' : 'Read only'} · ${row.expires_at ? 'Expires ' + h(timeLabel(row.expires_at,zone)) : 'Until revoked'} · ${row.last_used_at ? 'Last used ' + h(timeLabel(row.last_used_at,zone)) : 'Awaiting first use'}</span></div>
         ${btn('Disconnect',{kind:'danger',action:'disconnect-claude',data:'data-id="'+h(row.id)+'"'})}
-      </div>`).join('') : '<p class="connection-empty muted">No apps connected yet.</p>'}
+      </div>`).join('') : '<p class="connection-empty muted">No active connections yet.</p>'}
     </div>
   </section>`;
 }
