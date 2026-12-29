@@ -328,8 +328,6 @@ dialog::backdrop { background: #10253d65; }
 .project-grid td > .button { margin-top: 4px; font-size: .73rem; }
 .project-client a + small, .project-client .progress-value + a { display: block; }
 .project-client .progress-value + a { margin-top: 5px; font-size: .73rem; }
-.weekly-example { padding: 14px 18px; margin-block: 12px; }
-.weekly-example h4 { margin: 12px 0 4px; }
 [data-event-field][hidden], [data-stage-terms][hidden] { display: none; }
 
 /* Form controls: one branded focus ring, roomy dropdown arrows and quiet hover states site-wide. */

@@ -129,3 +129,33 @@ p.tracking-sent { margin: 0; color: #6b7a8a; }
 .tracking-empty-icon .icon { width: 18px; height: 18px; }
 .tracking-empty b { display: block; color: #10253d; font-size: 14.5px; font-weight: 600; }
 .tracking-empty p { margin: 3px 0 0; color: #6b7a8a; font-size: 13.5px; }
+
+/* ---------- View a sample weekly update ---------- */
+/* A light blue card with an icon, a hint and a Show/Hide button, so it reads as clickable. */
+details.weekly-example { margin-block: 14px; padding: 0; border: 1px solid #cfe0f2; border-radius: 12px; background: #f5f9fd; overflow: hidden; }
+details.weekly-example > summary.disclosure { display: flex; align-items: center; gap: 14px; padding: 14px 18px; list-style: none; cursor: pointer; transition: background .15s; }
+details.weekly-example > summary.disclosure::-webkit-details-marker { display: none; }
+details.weekly-example > summary.disclosure:hover { background: #eaf2fb; }
+details.weekly-example > summary.disclosure:focus-visible { outline: 3px solid #2575b855; outline-offset: -3px; }
+details.weekly-example[open] > summary.disclosure { border-bottom: 1px solid #cfe0f2; }
+.weekly-example-icon { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 10px; background: #dceafa; color: #25639d; }
+.weekly-example-icon .icon { width: 19px; height: 19px; }
+.weekly-example-text { flex: 1; min-width: 0; }
+.weekly-example-text b { display: block; color: #10253d; font-size: 15px; font-weight: 600; }
+.weekly-example-text small { display: block; margin-top: 2px; color: #536575; font-size: 13px; }
+.weekly-example-cta { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 99px; background: #25639d; color: #fff; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.weekly-example-cta .icon { width: 15px; height: 15px; transition: transform .15s; }
+details.weekly-example[open] .weekly-example-cta .icon { transform: rotate(180deg); }
+.weekly-example-cta .when-open, details.weekly-example[open] .weekly-example-cta .when-closed { display: none; }
+details.weekly-example[open] .weekly-example-cta .when-open { display: inline; }
+.weekly-example-body { padding: 18px; background: #fff; }
+.weekly-example-body article.weekly-preview { margin: 0; border: 1px solid #e3e9ef; box-shadow: none; }
+.weekly-example-note { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; color: #6b7a8a; font-size: 13px; }
+.weekly-example-note .icon { width: 15px; height: 15px; flex: none; }
+.weekly-sample-badge { display: inline-flex; align-items: center; margin-left: 10px; padding: 3px 9px; border-radius: 99px; background: #fdf1dc; color: #a0620c; font: 500 12px/1 Inter, sans-serif; vertical-align: middle; }
+@media (max-width: 600px) {
+  details.weekly-example > summary.disclosure { flex-wrap: wrap; padding: 12px 14px; }
+  .weekly-example-text small { display: none; }
+  .weekly-example-body { padding: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { details.weekly-example > summary.disclosure, .weekly-example-cta .icon { transition: none; } }

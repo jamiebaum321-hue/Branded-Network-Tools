@@ -420,6 +420,31 @@ function weeklyRows(items) {
     <span class="weekly-main multiline"><b>${h(r.title)}</b>${r.rest.map((p) => `<span>${h(p)}</span>`).join('')}</span>
     <span class="weekly-tags">${r.tags.map((t) => `<span class="weekly-tag ${h(t.tone)}">${h(t.label)}</span>`).join('')}${r.due ? `<span class="weekly-tag due">Due ${h(shortDay(r.due))}</span>` : ''}</span></li>`).join('')}</ul>`;
 }
+
+// The weekly update card, used for the live preview and for the sample (marked "Sample", with its own section ids).
+function weeklyArticle(report, prefix, sample = false) {
+  const full = report.sections.map((s, i) => ({ s, i })).filter(({ s }) => s.items.length), empty = report.sections.filter((s) => !s.items.length);
+  return `<article class="panel weekly-preview" aria-label="${sample ? 'Sample weekly update' : 'Weekly update preview'}"><header class="weekly-head"><div><small>Weekly update${sample ? '<span class="weekly-sample-badge">Sample</span>' : ''}</small><h3>${h(report.client)}</h3></div><p class="weekly-range">${icon('calendar')}<time datetime="${h(report.start_day)}">${h(weekRange(report.start_day, report.end_day))}</time></p></header>
+    ${full.length ? `<nav class="weekly-glance" aria-label="Sections with updates">${full.map(({ s, i }) => `<button type="button" data-action="weekly-jump" data-target="${prefix}-${i}">${h(s.title)}<b>${s.items.length}</b></button>`).join('')}</nav>` : ''}
+    ${full.map(({ s, i }) => `<section id="${prefix}-${i}"><h4><span class="weekly-icon">${icon(weeklyIcons[s.title] || 'stack')}</span>${h(s.title)}<span class="weekly-count" aria-label="${s.items.length} item${s.items.length === 1 ? '' : 's'}">${s.items.length}</span></h4>${weeklyRows(s.items)}</section>`).join('')}
+    ${empty.length ? `<div class="weekly-empty"><b>Nothing this week</b>${empty.map((s) => `<span>${h(s.title)}</span>`).join('')}</div>` : ''}</article>`;
+}
+// Made-up content for "View a sample weekly update", written in the same item format the real update uses.
+const sampleSections = [
+  { title: 'Introductions', items: [
+    '2026-12-15 · Coastal Eats Group · Dana Ruiz, VP of Operations · Introduction email sent · Introduced the client by email.',
+    '2026-12-16 · Coastal Eats Group · Dana Ruiz · Reply received · Referred the team to procurement.',
+    '2026-12-18 · Coastal Eats Group · Procurement · Call scheduled · Discovery call booked for Thursday. · Due 2026-12-24'] },
+  { title: 'Social media activity', items: ['2026-12-17 · LinkedIn · Product demo post · 1,240 impressions and 18 clicks'] },
+  { title: 'Press activity', items: ['2026-12-16 · Hospitality newsletter · Client featured in the weekly issue', '2026-12-19 · Restaurant Tech Summit · Conference panel confirmed for next month · Done'] },
+  { title: 'Goals and deliverables', items: [] },
+  { title: 'Completed and outcomes', items: [] },
+  { title: 'Outstanding work', items: ['Follow up with two operators · No reply yet', 'Send procurement the pilot one-pager'] },
+  { title: 'Connection updates', items: [] },
+  { title: 'Project milestones', items: [] },
+  { title: 'Client notes', items: [] },
+  { title: 'Intake and files', items: [] },
+];
 // A saved version: one line with week, revision, who it went to and the email status; opens to the same rows as the preview.
 function savedUpdate(r, zone, downloads) {
   const sections = bodySections(r.body), full = sections.filter((s) => s.items.length), empty = sections.filter((s) => !s.items.length);
@@ -441,15 +466,9 @@ export function reportsView(report,clientId,zone) {
   return `<section class="weekly-update"><header class="section-toolbar"><h2>Weekly update</h2><div class="actions">${downloads('/api/clients/'+encodeURIComponent(clientId)+'/weekly-update/','?'+period)}${report.send?btn('Send to client',{action:'sol-weekly-send',kind:'primary',glyph:'mail',data:`data-client="${h(clientId)}" data-start="${h(report.start_day)}" data-end="${h(report.end_day)}"`}):''}</div></header>${report.send?lastSentLine(report.last_sent,zone):''}
     <form class="report-period" data-form="filter">${hidden('tab','reports')}${field('Period starts','start_day',report.start_day,{type:'date',required:true})}
     ${field('Period ends','end_day',report.end_day,{type:'date',required:true})}${submit('Update preview')}</form>
-    <details class="panel weekly-example"><summary>View a sample weekly update</summary><h3>Example · Harbor Kitchen</h3>
-      <h4>Introductions</h4><p>Introduced the client to a restaurant group’s VP of Operations. The VP referred the team to procurement. A discovery call is scheduled for Thursday.</p>
-      <h4>Social media activity</h4><p>Published the product demo on LinkedIn. The post received 1,240 impressions and 18 clicks.</p>
-      <h4>Press activity</h4><p>The client appeared in the hospitality newsletter. The team also confirmed a conference panel for next month.</p>
-      <h4>Next actions</h4><p>Follow up with two operators who have yet to reply, and send procurement the pilot one-pager.</p></details>
-    <article class="panel weekly-preview" aria-label="Weekly update preview"><header class="weekly-head"><div><small>Weekly update</small><h3>${h(report.client)}</h3></div><p class="weekly-range">${icon('calendar')}<time datetime="${h(report.start_day)}">${h(weekRange(report.start_day,report.end_day))}</time></p></header>
-    ${(full=>full.length?`<nav class="weekly-glance" aria-label="Sections with updates">${full.map(({s,i})=>`<button type="button" data-action="weekly-jump" data-target="weekly-${i}">${h(s.title)}<b>${s.items.length}</b></button>`).join('')}</nav>`:'')(report.sections.map((s,i)=>({s,i})).filter(({s})=>s.items.length))}
-    ${report.sections.map((s,i)=>s.items.length?`<section id="weekly-${i}"><h4><span class="weekly-icon">${icon(weeklyIcons[s.title]||'stack')}</span>${h(s.title)}<span class="weekly-count" aria-label="${s.items.length} item${s.items.length===1?'':'s'}">${s.items.length}</span></h4>${weeklyRows(s.items)}</section>`:'').join('')}
-    ${(empty=>empty.length?`<div class="weekly-empty"><b>Nothing this week</b>${empty.map(s=>`<span>${h(s.title)}</span>`).join('')}</div>`:'')(report.sections.filter(s=>!s.items.length))}</article>
+    <details class="panel weekly-example"><summary class="disclosure"><span class="weekly-example-icon">${icon('eye')}</span><span class="weekly-example-text"><b>View a sample weekly update</b><small>See what a finished update looks like before you send one.</small></span><span class="weekly-example-cta"><span class="when-closed">Show sample</span><span class="when-open">Hide sample</span>${icon('down')}</span></summary>
+      <div class="weekly-example-body"><p class="weekly-example-note">${icon('info')}Made-up example. None of this is your client’s data.</p>${weeklyArticle({client:'Harbor Kitchen',start_day:'2026-12-14',end_day:'2026-12-20',sections:sampleSections},'sample-weekly',true)}</div></details>
+    ${weeklyArticle(report,'weekly')}
     ${report.saved.length?`<details class="panel weekly-saved"><summary>Previously saved updates<span class="weekly-saved-count">${report.saved.length}</span></summary><div class="weekly-saved-list">${report.saved.map(r=>savedUpdate(r,zone,downloads)).join('')}</div></details>`:''}</section>`;
 }
 function detailView(columns, data, owners, user, query, zone) {
