@@ -8,6 +8,19 @@ export const projectIcons={
   'target':'Target','team':'Team','network':'Connections','flag':'Flag','clock':'Clock','board':'Board','draft':'Document','building':'Building',
 };
 export const fileLimitMiB = 25;
+// Files that can run or open something on the computer of whoever downloads them. Everything else is accepted.
+const blockedExtensions = new Set([
+  'exe','com','scr','pif','cpl','dll','sys','msi','msix','msixbundle','msp','mst','appx','appxbundle','application','gadget', // Windows programs and installers
+  'app','pkg','mpkg','dmg','deb','rpm','appimage','run','apk','xapk','ipa','jar','jnlp', // Mac, Linux, phone and Java programs
+  'bat','cmd','ps1','psm1','psd1','vbs','vbe','vb','js','jse','mjs','cjs','wsf','wsh','wsc','sct','hta','reg','inf','msc','chm', // scripts and system files
+  'sh','bash','zsh','command','scpt','applescript','workflow','py','pyw','pl','rb','php',
+  'html','htm','xhtml','xht','shtml','mht','mhtml', // web pages
+  'lnk','url','webloc','desktop','scf', // shortcuts
+  'iso','img','vhd','vhdx', // disc images
+]);
+export const blockedFileMessage = 'Programs, scripts and web pages can’t be uploaded. Choose your files again without this one.';
+// Windows ignores dots and spaces at the end of a name, so "setup.exe." still opens as a program.
+export const blockedFileName = name => blockedExtensions.has(/\.([^.]*)$/.exec(String(name ?? '').replace(/[.\s]+$/, ''))?.[1].toLowerCase());
 // Divisible by three so complete base64 parts concatenate without padding.
 export const uploadPartBytes = 1536 * 1024;
 

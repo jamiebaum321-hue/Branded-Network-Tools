@@ -8,7 +8,7 @@ import { engagement } from './engagements.mjs';
 import { choice, object, str, validate } from './validation.mjs';
 
 import { listPurposes, readContactList } from './contact-list.mjs';
-import { fileLimitMiB } from '../public/solution-model.mjs';
+import { blockedFileMessage, blockedFileName, fileLimitMiB } from '../public/solution-model.mjs';
 export const fileLimit = fileLimitMiB * 1024 * 1024;
 export const uploadLimit = Math.ceil((fileLimit * 4) / 3) + 8192;
 const types = {
@@ -24,6 +24,19 @@ const types = {
   svg: 'image/svg+xml',
 };
 const fields = 'id,name,mime,purpose,length(bytes) AS size,created_at,submission_id,(SELECT note FROM attachment_lists WHERE file_id=attachments.id) list_note';
+// Checked by name first, so a large program is refused at its first part.
+function refuseBlockedName(name) {
+  if (blockedFileName(name)) throw new AppError(400, blockedFileMessage);
+}
+// A program keeps its opening bytes when it is renamed to look like a document: Windows, Linux, then Mac.
+function isProgram(bytes) {
+  if (bytes.length < 4) return false;
+  if (bytes.toString('latin1', 0, 2) === 'MZ' && bytes.length >= 64) {
+    const header = bytes.readUInt32LE(60);
+    if (header + 4 <= bytes.length && bytes.toString('latin1', header, header + 4) === 'PE\0\0') return true;
+  }
+  return ['7f454c46', 'feedface', 'feedfacf', 'cefaedfe', 'cffaedfe', 'cafebabe'].includes(bytes.toString('hex', 0, 4));
+}
 function decodeFile(input) {
   const data = validate(
     object({
@@ -34,6 +47,7 @@ function decodeFile(input) {
     input
   );
   const name = data.name.replace(/[\\/:"<>|?*\x00-\x1f\x7f]/g, '_');
+  refuseBlockedName(name);
   const ext = extname(name).slice(1).toLowerCase(),
     mime = Object.hasOwn(types,ext) ? types[ext] : 'application/octet-stream';
   if (
@@ -44,6 +58,7 @@ function decodeFile(input) {
   const bytes = Buffer.from(data.data, 'base64');
   if (!bytes.length || bytes.length > fileLimit || bytes.toString('base64') !== data.data)
     throw new AppError(400, `Each file must be valid and at most ${fileLimitMiB} MiB.`);
+  if (isProgram(bytes)) throw new AppError(400, blockedFileMessage);
   const prefix = bytes.subarray(0, 600).toString('utf8');
   const matches = {
     pdf: prefix.startsWith('%PDF-'),
@@ -92,6 +107,7 @@ export async function intakeUpload(s, token, data, config) {
   const initial=getFormLink(s,token,config.linkSecret);
   if (initial.submission_id) throw new AppError(409,'This intake has already been submitted.');
   if (!['logo','asset',...listPurposes].includes(data?.purpose)) throw new AppError(400,'Choose an intake file purpose.');
+  refuseBlockedName(data.name);
   if (data.upload_id) return receivePart(s,'intake:'+digest(token),data,file=>intakeUpload(s,token,file,config));
   const file=decodeFile(data), list=await readContactList(file,config);
   return s.tx(() => {
@@ -103,6 +119,7 @@ export async function intakeUpload(s, token, data, config) {
 export async function dealUpload(s, a, key, data,config) {
   requireHuman(a);
   engagement(s,a,key);
+  refuseBlockedName(data?.name);
   if (data?.upload_id) return receivePart(s,'deal:'+key+':'+a.id,data,file=>dealUpload(s,a,key,file,config));
   const decoded=decodeFile(data), list=await readContactList(decoded,config);
   return s.tx(() => {
@@ -212,6 +229,8 @@ export function renameFile(s, a, key, input) {
     if (ext && extname(next).toLowerCase() !== ext.toLowerCase()) next += ext;
     if (!next.replace(ext, '').trim()) throw new AppError(400, 'Enter a file name.');
     if (next.length > 180) throw new AppError(400, 'The file name is too long.');
+    // A file saved without an extension must not become a program by being renamed.
+    if (blockedFileName(next) && !blockedFileName(f.name)) throw new AppError(400, 'Choose a name that doesn’t end like a program, script or web page.');
     if (next === f.name) return { id: f.id, name: f.name };
     s.run('UPDATE attachments SET name=? WHERE id=?', next, f.id);
     audit(s, a, 'file.renamed', 'attachment', f.id, f.client_id, { from: f.name, to: next });

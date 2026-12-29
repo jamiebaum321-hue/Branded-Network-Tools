@@ -256,6 +256,10 @@ await page.reload();
     .locator('#intake-files')
     .getByText(/existing-presentation.pptx/)
     .waitFor();
+// A program is refused with its name, and nothing is uploaded.
+  await intakeUpload.locator('input[type=file]').setInputFiles({name:'setup.exe',mimeType:'application/octet-stream',buffer:Buffer.from('x')});
+  await button(intakeUpload,'Upload file').click(); await intakeUpload.getByText(/setup\.exe · Programs, scripts and web pages/).waitFor();
+  assert.equal(await client.locator('#intake-files').getByText(/setup\.exe/).count(),0);
 await intakeUpload.locator('select').selectOption('logo');
   await intakeUpload.locator('input[type=file]').setInputFiles({name:'company.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMBAAZpKq8AAAAASUVORK5CYII=','base64')});
   await button(intakeUpload,'Upload file').click(); await client.locator('#intake-files').getByText(/company.png/).waitFor();
