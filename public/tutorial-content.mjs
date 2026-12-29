@@ -101,6 +101,11 @@ export const guides = {
     ['[name="module"]', 'Narrow the results', 'Pick a module or date range, type in Action to find one fast (like "Del" for Deleted), or search by name or ID, then choose Apply.'],
     ['.audit-panel', 'Read an event', 'Each row shows what changed, who did it and when. Select a row or the eye icon to open its details. Deleted clients, files, projects and map connections can be restored from there.'],
   ]),
+  'settings-deleted': guide('Recently deleted', [
+    ['.deleted-items [name="q"]', 'Find a deleted item', 'Search by the item’s name or by its client.'],
+    ['.deleted-items [name="type"]', 'Show one type', 'Choose Client, Project, File or Map connection to shorten the list.'],
+    ['.deleted-items .audit-panel', 'Restore it', 'Choose Restore to put an item back where it was. If its client is deleted too, restore the client first.'],
+  ]),
   'settings-import': guide('Import JSON', [
     ['[name="file"]', 'Select an export', 'Choose the version 1 JSON export you want to import.'],
     ['[data-form="preview-import"] button', 'Preview the changes', 'Choose Preview import to see how many records will be added, skipped or rejected.'],

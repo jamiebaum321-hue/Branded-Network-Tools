@@ -303,8 +303,6 @@ progress::-moz-progress-bar { border-radius: 999px; background: linear-gradient(
 .card-more .icon { width: 18px; height: 18px; margin: 0; }
 .card-more:is(:hover, :focus-visible) { background: var(--hover-wash); border-color: var(--line); color: var(--ink); }
 .menu-hint { margin-top: 12px; font-size: 12.5px; }
-.deleted-clients { margin-top: 18px; }
-.deleted-clients > summary { font-weight: 500; cursor: pointer; }
 .deleted-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
 .deleted-row:first-child { border-top: 0; }
 .deleted-row strong, .deleted-row small { display: block; }

@@ -274,8 +274,7 @@ export function clientsPage(data, query, user, zone) {
     ${select('Owner', 'owner', data.owners || [], query.get('owner'), 'All owners')}${clientTools.toolButtons(query, data)}</form>
     ${clientTools.filterChips(query, data, '/clients')}${clientTools.filterDrawer(query, data)}${clientTools.sortMenu(query)}
     <section aria-label="Client directory"><div class="client-grid" id="client-list">${data.items.length ? clientRows(data.items, zone) : `<div class="panel">${emptyState('No matching clients.')}</div>`}</div>${pageMore('more-clients', data.next_offset)}</section>
-    <p class="quiet menu-hint">Right-click a client, or use its ••• button, to edit or delete it.</p>
-    ${user.role === 'admin' ? '<details class="panel deleted-clients" data-deleted-clients><summary>Recently deleted</summary><div class="deleted-list"><p class="quiet">Loading…</p></div></details>' : ''}`;
+    <p class="quiet menu-hint">Right-click a client, or use its ••• button, to edit or delete it.</p>`;
 }
 
 const checkboxes = (label, key, rows, selected = []) => `<fieldset class="repeater"><legend>${h(label)}</legend><div class="check-list">${rows.map(row =>
@@ -384,7 +383,7 @@ export function alertRows(data, zone) {
     <div class="row-main"><strong>${h(row.title)}</strong><small>${h(row.client_name)} · ${h(timeLabel(row.occurred_at, zone))}</small></div>${row.seen_at ? '' : badge('New', 'blue')}${navArrow()}</a>`).join('') : emptyState('You’re caught up.');
 }
 
-const adminSections = [['accounts', 'Team', 'team'], ['operations','Workspace settings','settings'], ['email','Email delivery','mail'], ['audit', 'Audit log', 'history'], ['import', 'Import JSON', 'upload'], ['mcp', 'MCP access', 'lock']];
+const adminSections = [['accounts', 'Team', 'team'], ['operations','Workspace settings','settings'], ['email','Email delivery','mail'], ['audit', 'Audit log', 'history'], ['deleted', 'Recently deleted', 'trash'], ['import', 'Import JSON', 'upload'], ['mcp', 'MCP access', 'lock']];
 const roleOptions = [{ id: 'member', name: 'Team member' }, { id: 'admin', name: 'Admin' }];
 
 function accountList(rows, emailReady, lastEmails = {}, zone) {
@@ -540,7 +539,7 @@ export function adminPage(tab, data, context, query, zone, preview, workspaceSet
       <th scope="col">Done by</th><th scope="col">Date &amp; time</th><th scope="col"><span class="visually-hidden">Details</span></th></tr></thead><tbody id="audit-list">${auditRows(data.items, zone)}</tbody></table></div>`
       : emptyState(auditEmpty(query, verbs, modules))}${pageMore('more-audit', data.next)}</section>`;
   }
-  else if (tab === 'operations' || tab === 'email') content = workspaceSettings;
+  else if (['operations', 'email', 'deleted'].includes(tab)) content = workspaceSettings;
   else if (tab === 'import') content = `<div class="stack"><section class="panel stack"><div><h2>Seed existing records</h2><p class="muted">Preview a version 1 JSON export, review its counts, then apply it.</p></div>
     ${subjectForm('preview-import', '', `<label class="field"><span>JSON export</span><input type="file" name="file" accept=".json,application/json" required></label><div>${btn('Preview import', { kind: 'primary', type: 'submit', glyph: 'upload' })}</div>`)}</section>${importPreview(preview)}</div>`;
   else if (tab === 'mcp') content = `<div class="stack">${claudePanel(data,zone,true)}<section class="panel stack"><div class="section-head">${claudeLabel('Claude job credentials')}${btn('Create credential', { action: 'new-job', kind: 'primary', glyph: 'plus' })}</div>
