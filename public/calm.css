@@ -139,3 +139,20 @@
   .engagement-page .page-actions { width: 100%; flex-wrap: nowrap; }
   .engagement-page .page-actions .button { flex: 1 1 auto; padding-inline: 8px; font-size: 13px; }
 }
+
+/* My profile: your details beside password and access, then AI apps. Save profile is the one blue button. */
+.profile-page { display: grid; gap: var(--c-gap); }
+.profile-page > * { min-width: 0; margin: 0; }
+.profile-page .profile-layout, .profile-page .profile-layout > .stack { gap: var(--c-gap); }
+.profile-page .panel { margin: 0; padding: 16px; gap: 12px; border: 1px solid var(--c-line); border-radius: var(--c-radius); background: var(--c-card); box-shadow: none; }
+.profile-page .panel h2 { margin: 0; padding: 0; border: 0; color: var(--c-ink); font-size: 15px; font-weight: 600; line-height: 24px; }
+.profile-page .profile-layout p { margin: 0; color: var(--c-second); font-size: 14px; }
+.profile-page form.stack > .button { justify-self: start; align-self: flex-start; }
+.profile-page .claude-connect .connector-url { padding: 8px 8px 8px 12px; border-color: var(--c-line); background: var(--c-page); }
+.profile-page .connector-url code { color: var(--c-ink); font-size: 13px; }
+.profile-page .connector-list, .profile-page .connector-app + .connector-app { border-color: var(--c-line); }
+.profile-page .section-icon { width: 20px; height: 20px; background: none; box-shadow: none; color: var(--c-second); }
+.profile-page .claude-connect h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.profile-page .claude-connect h3 + p { margin: 0 0 12px; font-size: 13px; }
+.profile-page .button { min-height: 36px; }
+@media (max-width: 760px) { .profile-page .button { min-height: 44px; } }
