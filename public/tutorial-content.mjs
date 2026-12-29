@@ -27,9 +27,9 @@ export const guides = {
     ['[data-action="ws-stage"]', 'Record progress', 'Choose Move stage when the opportunity advances. Use Activity to record the work behind the change.'],
   ]),
   'deal-activity': guide('Engagement activity', [
-    ['[data-form="ws-work"] [name="kind"]', 'Choose the activity', 'Select what happened, set its status and describe the action or outcome.'],
-    ['[data-form="ws-work"] [name="owner_id"]', 'Assign the follow-up', 'Choose an owner and enter the activity or due date. Add a source link if you have one.'],
-    ['[data-form="ws-work"] button[type="submit"]', 'Save the activity', 'Choose Record activity. You can return to the entry and update its outcome later.'],
+    ['.activity-log', 'See what happened', 'Every activity and next action for this engagement, with its status, owner and due date.'],
+    ['.activity-log [data-action="ws-log"]', 'Add an activity', 'Choose Add activity, then set the status, owner and dates.'],
+    ['.activity-log [data-action="ws-item"]', 'Update the outcome', 'Choose Update outcome on an entry when it is done or its plan changes.'],
   ]),
   projects: guide('Project management', [
     ['.project-library', 'Open a project', 'Select a project to see its clients and steps. Weekly and monthly projects show progress for this week or month.'],

@@ -125,8 +125,12 @@
 .engagement-page > .back-link { min-height: 32px; margin-bottom: 4px; font-size: 13px; }
 .engagement-page > .back-link .icon { width: 15px; height: 15px; }
 .engagement-page .ws-detail-grid { gap: var(--c-gap); margin: 16px 0; align-items: start; }
-.engagement-page .ws-detail-grid > .panel { margin: 0; padding: 16px; gap: 12px; border: 1px solid var(--c-line); border-radius: var(--c-radius); background: var(--c-card); box-shadow: none; }
-.engagement-page .ws-detail-grid > .panel > h2 { margin: 0; padding: 0; border: 0; color: var(--c-ink); font-size: 15px; font-weight: 600; line-height: 20px; }
+.engagement-page .activity-log { margin: 16px 0; }
+.engagement-page :is(.ws-detail-grid > .panel, .activity-log) { padding: 16px; gap: 12px; border: 1px solid var(--c-line); border-radius: var(--c-radius); background: var(--c-card); box-shadow: none; }
+.engagement-page .ws-detail-grid > .panel { margin: 0; }
+.engagement-page .activity-log > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.engagement-page .activity-log .quiet { margin: 0; font-size: 13px; }
+.engagement-page :is(.ws-detail-grid > .panel > h2, .activity-log h2) { margin: 0; padding: 0; border: 0; color: var(--c-ink); font-size: 15px; font-weight: 600; line-height: 20px; }
 .engagement-page form.stack > .button { justify-self: start; align-self: flex-start; }
 /* Each entry: title and status on one line, details under it */
 .engagement-page .ws-entry { grid-template-columns: minmax(0, 1fr) auto; align-items: center; justify-items: stretch; gap: 4px 16px; padding: 12px 0; border-bottom: 1px solid var(--c-line); }
@@ -140,6 +144,7 @@
 .engagement-page .is-late { white-space: nowrap; color: var(--c-red); font-weight: 500; }
 @media (max-width: 760px) {
   .engagement-page > .back-link, .engagement-page .ws-entry .button { min-height: 44px; }
+  .engagement-page .activity-log > header .button { flex: none; min-height: 44px; }
   .engagement-page .page-actions { width: 100%; flex-wrap: nowrap; }
   .engagement-page .page-actions .button { flex: 1 1 auto; padding-inline: 8px; font-size: 13px; }
 }

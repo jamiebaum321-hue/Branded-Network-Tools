@@ -123,7 +123,7 @@ function cardIcons(row, today) {
   const tool=(glyph,label,body,attrs)=>`<${attrs.href?'a':'button type="button"'} class="card-icon" draggable="false" aria-label="${h(label)}" title="${h(label)}" ${attrs.href?`href="${h(attrs.href)}"`:''}${attrs.extra||''}>${icon(glyph)}${body}</${attrs.href?'a':'button'}>`;
   const off=(glyph,label)=>`<span class="card-icon is-off" title="${h(label)}" aria-label="${h(label)}" role="img">${icon(glyph)}</span>`;
   return `<footer class="card-icons">
-    ${tool('plus','Record activity for '+row.company,'',{extra:` data-action="ws-log" data-id="${h(row.id)}"`})}
+    ${tool('plus','Add activity for '+row.company,'',{extra:` data-action="ws-log" data-id="${h(row.id)}"`})}
     ${tool('calendar',due?`Follow-up date ${due}${late?' (overdue)':''}. Change it`:'Set follow-up date',due?`<time class="card-due${late?' is-late':''}" datetime="${h(due)}">${h(formatDate(due+'T12:00:00Z','UTC'))}</time>`:'',{extra:` data-action="ws-followup" data-id="${h(row.id)}"`})}
     ${client?tool('network',intros+' active introduction'+(intros===1?'':'s')+' · open Introduction map',count(intros),{href:client+'?tab=map'}):off('network','No client yet, so no Introduction map')}
     ${client?tool('folder',files+' file'+(files===1?'':'s')+' · open Client intake',count(files),{href:client+'?tab=intake'}):off('folder','No files')}
@@ -336,8 +336,9 @@ export function overview(data, owners, user, zone) {
 }
 export function workView(data, owners, zone, formOnly=false, user) {
   const e = data.deal;
+  // The form opens in a popup (ws-log).
   const people = owners.filter((u) => u.id === e.owner_id || data.team.includes(u.id) || u.admin);
-  const controls = form(
+  if (formOnly) return form(
     'ws-work',
     grid(
       select('Activity', 'kind', choices(kinds), 'task') +
@@ -357,12 +358,10 @@ export function workView(data, owners, zone, formOnly=false, user) {
           : '')
     ) +
       field('Details', 'notes', '', { type: 'textarea', max: 5000 }) +
-      submit('Record activity'),
+      submit('Add activity'),
     e.id
   );
-  if(formOnly) return controls;
-  return `<div class="ws-detail-grid">${panel('Record activity', controls)}${panel(
-    'Activity and next actions',
+  return `<section class="panel stack activity-log"><header><h2>Activity and next actions</h2>${btn('Add activity',{action:'ws-log',glyph:'plus',kind:'primary',data:`data-id="${h(e.id)}"`})}</header>${
     data.work.length
       ? data.work
           .map(
@@ -373,8 +372,8 @@ export function workView(data, owners, zone, formOnly=false, user) {
     ${action('Update outcome', 'ws-item', w.id)}</article>`
           )
           .join('')
-      : emptyState('No work recorded yet.')
-  )}</div>`;
+      : '<p class="quiet">No activity yet.</p>'
+  }</section>`;
 }
 const profileGroups = {
   'Ideal customer': [
@@ -493,7 +492,7 @@ function detailView(columns, data, owners, user, query, zone) {
   const board = history.state?.workBoard, from = history.state?.clientFrom;
   const origin = typeof from === 'string' && { '/introductions': 'Back to Overview', '/projects': 'Back to Project management' }[from.split('?')[0]];
   const destination = origin ? from : typeof board === 'string' && board.split('?')[0] === base(e.line) ? board : base(e.line);
-  // One blue button per tab: on Activity it is "Record activity".
+  // One blue button per tab: on Activity it is "Add activity".
   return `<div class="engagement-page">${link(destination, origin || 'Back to pipelines', 'back', 'back-link')}
     ${pageHead(e.company,(e.title===e.company?lines[e.line].noun:e.title),
       (e.client_id?`<a class="button" href="/clients/${h(e.client_id)}">Client profile</a>`:'')+action('Move stage','ws-stage',e.id)+action('Edit engagement','ws-edit',e.id,'',selected==='overview'?'primary':''),
@@ -675,7 +674,7 @@ export function workspaceController({
     drawer.dataset.id=id; drawer.dataset.client=client||'';
     drawer.innerHTML=`<div class="filter-drawer-form"><div class="drawer-head"><div class="activity-who"><span class="bp-initials" aria-hidden="true">${h(initials(record.deal.company))}</span><h2 id="activity-title">${h(record.deal.company)}</h2></div>
       <div class="activity-tools"><a class="icon-button" href="${h(full)}" aria-label="Open Notes &amp; activity in full" title="Open in full">${icon('diagonal')}</a><button type="button" class="icon-button" data-action="ws-activity-close" aria-label="Close">${icon('close')}</button></div></div>
-      <div class="activity-bar"><h3>Notes &amp; activity</h3>${btn('Record activity',{action:'ws-log',glyph:'plus',kind:'quiet',data:`data-id="${h(id)}"`})}</div>
+      <div class="activity-bar"><h3>Notes &amp; activity</h3>${btn('Add activity',{action:'ws-log',glyph:'plus',kind:'quiet',data:`data-id="${h(id)}"`})}</div>
       <div class="drawer-body">${clientFeed(feed,client,getZone())}${feed.next?`<a class="text-link" href="${h(full)}">${icon('down')}Older activity</a>`:''}</div></div>`;
     // The preview popup closes first, so forms opened from the panel stack above it.
     if(!refresh) document.getElementById('dialog')?.close();
@@ -860,7 +859,7 @@ async function uploadFiles(f,values,external) {
     },
     'ws-log': async b=>{
       const record=await api('/api/engagements/'+encodeURIComponent(b.dataset.id));
-      showDialog('Record activity · '+record.deal.company,workView(record,await eligible(record.deal.line),getZone(),true));
+      showDialog('Add activity · '+record.deal.company,workView(record,await eligible(record.deal.line),getZone(),true));
     },
     'ws-followup': async b=>{
       const {deal}=await api('/api/engagements/'+encodeURIComponent(b.dataset.id));
@@ -1078,7 +1077,7 @@ async function uploadFiles(f,values,external) {
     async 'ws-work'(f, v) {
       const d = Object.fromEntries([...v].filter(([, v]) => v !== ''));
       await api('/api/engagements/' + f.dataset.id + '/work', 'POST', d);
-      await saved('Activity recorded.');
+      await saved('Activity added.');
       const panel=document.getElementById('activity-panel');
       if(panel?.open) await openActivity(panel.dataset.id,panel.dataset.client,true);
     },

@@ -227,7 +227,7 @@ export function projectController({api,getUser,showDialog,render,navigate,notify
         select('Owner','owner_id',owners,step.owner_id||c.owner_id,'Unassigned')+field('Due date','due',step.due,{type:'date'})+
         (review?reviewControls(review,c.id):'')+
         (entries?`<div><h3>Recorded this week</h3>${entries.length?'<ul>'+entries.map(e=>'<li>'+h(e.replace(/\b\d{4}-\d\d-\d\d\b/g,shortDay))+'</li>').join('')+'</ul>':'<p>No activity recorded for this week.</p>'}
-          ${t.id==='weekly_intros'?link('/clients/'+c.id+'?tab=map','Log an introduction','network'):btn('Record activity',{action:'weekly-log',data:`data-client="${h(c.id)}" data-deal="${h(c.engagement_id)}" data-step="${h(t.id)}" data-week="${h(t.period)}"`})}</div>`:'')+
+          ${t.id==='weekly_intros'?link('/clients/'+c.id+'?tab=map','Log an introduction','network'):btn('Add activity',{action:'weekly-log',data:`data-client="${h(c.id)}" data-deal="${h(c.engagement_id)}" data-step="${h(t.id)}" data-week="${h(t.period)}"`})}</div>`:'')+
         field('Step notes','notes',step.notes,{type:'textarea',max:5000,hint:'Internal. Not included in the client’s weekly update.'})+btn('Save step',{type:'submit',kind:hint?'':'primary'})));
     },
   };

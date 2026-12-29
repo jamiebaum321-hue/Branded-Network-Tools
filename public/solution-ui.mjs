@@ -90,7 +90,7 @@ function peopleView(data) {
 }
 
 function notesView(feed,client,zone,engagement) {
-  return `${tabTitle('Notes & activity')}<div class="tab-bar">${engagement?action('Record activity','ws-log',`data-id="${h(engagement)}"`):''}${btn('Add note',{action:'sol-note',glyph:'plus',kind:'primary'})}</div>
+  return `${tabTitle('Notes & activity')}<div class="tab-bar">${engagement?action('Add activity','ws-log',`data-id="${h(engagement)}"`):''}${btn('Add note',{action:'sol-note',glyph:'plus',kind:'primary'})}</div>
     ${clientFeed(feed,client,zone)}
     ${feed.next?link(clientUrl(client,'notes')+'&before='+encodeURIComponent(feed.next),'Older activity','down'):''}`;
 }
@@ -251,11 +251,11 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
       const {client,deal,step,week}=b.dataset;
       const now=new Intl.DateTimeFormat('en-CA',{timeZone:getZone(),year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
       const end=new Date(Date.parse(week)+6*86400000).toISOString().slice(0,10);
-      showDialog(step==='weekly_social'?'Record social media activity':'Record press activity',form('weekly-log',hidden('deal',deal)+hidden('client',client)+hidden('source_key',crypto.randomUUID())+
+      showDialog(step==='weekly_social'?'Add social media activity':'Add press activity',form('weekly-log',hidden('deal',deal)+hidden('client',client)+hidden('source_key',crypto.randomUUID())+
         select('Activity type','kind',choices(step==='weekly_social'?{social:'Social media post or video'}:{newsletter:'Newsletter mention',press:'Press coverage or release',conference:'Conference'}))+
         '<label class="field"><span>Activity date</span><input required type="date" name="occurred_day" min="'+week+'" max="'+end+'" value="'+(now>=week&&now<=end?now:week)+'"></label>'+
         field('Title or placement','title','',{required:true,max:400})+field('Results, impressions or views','notes','',{type:'textarea',max:5000})+
-        field('Source link','external_ref','',{type:'url',max:1200})+primary('Record activity')));
+        field('Source link','external_ref','',{type:'url',max:1200})+primary('Add activity')));
     },
     'sol-connection':async(b)=>{
       // The Overview's "Add next step" passes the client and the field to start in; the map passes neither.
@@ -352,7 +352,7 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
     },
     'weekly-log':async(f,v)=>{
       const {deal,client,...d}=Object.fromEntries(v);
-      await api('/api/engagements/'+encodeURIComponent(deal)+'/work','POST',{...d,status:'done',audience:'client'});await saved('Weekly activity recorded.');
+      await api('/api/engagements/'+encodeURIComponent(deal)+'/work','POST',{...d,status:'done',audience:'client'});await saved('Weekly activity added.');
     },
     'sol-intake-draft':async(f,v)=>{
       const path='/api/clients/'+encodeURIComponent(v.get('client'))+'/form-link';
