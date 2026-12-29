@@ -3,7 +3,7 @@ import { guides } from './tutorial-content.mjs';
 export function createTutorials(api) {
   const root = document.querySelector('#tutorial-help');
   const panel = root.querySelector('#tutorial-panel');
-  // The "?" floats in the corner on a computer. On phones the header has its own, so nothing covers the page.
+  // The page header has its own "?". The corner one only shows on pages with no header, such as sign-in and public forms.
   const launchers = () => [...document.querySelectorAll('[data-tour="replay"]')];
   const expanded = open => launchers().forEach(el => el.setAttribute('aria-expanded', String(open)));
   const next = root.querySelector('[data-tour="next"]');
