@@ -1,4 +1,4 @@
-import { pipelineSummary, salesSummary } from '../public/sales-summary.mjs';
+import { dealMoney, hasValue, moneyCard, moneyText, pipelineSummary, salesSummary, sumMoney, firstYearValue } from '../public/sales-summary.mjs';
 import { guides, guideFor } from '../public/tutorial-content.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -373,8 +373,25 @@ test('custom sales stages move occupied deals atomically and revenue separates c
     {stage:'lead',details:{monthly:1000,deal_value:20000}},{stage:'lead',details:{monthly:500,term:'6 months'}},
     {stage:'signed',signed_at:'2026-01-01',details:{monthly:9000}},{stage:'complete',signed_at:'2026-01-01',details:{monthly:1}},
     {stage:'dead',details:{monthly:2000,deal_value:5}},{stage:'retired',details:{monthly:7000}}],['lead']),
-    {open:{count:2,value:23000,arr:18000},won:{count:2},lost:{count:1,arr:24000}});
+    {open:{count:2,monthly:1500,once:0,arr:18000},won:{count:2},lost:{count:1,arr:24000}});
   await f.admin(root+'/stages/signed',{},'DELETE',400);
+});
+
+test('monthly and one-time deal money are labelled and never added together',()=>{
+  const text=d=>moneyText(dealMoney(d));
+  assert.equal(text({monthly:900000}),'$9,000/mo');
+  assert.equal(text({monthly:900000,deal_value:5400000}),'$9,000/mo');
+  assert.equal(text({monthly:900000,project_fee:250000}),'$9,000/mo + $2,500 one-time');
+  assert.equal(text({deal_value:1200050,project_fee:100}),'$12,000.50 one-time');
+  assert.equal(text({deal_value:0}),'$0');
+  assert.deepEqual([{},{deal_value:0},{monthly:1}].map(hasValue),[false,true,true]);
+  const months=d=>firstYearValue({monthly:100,...d})/100;
+  assert.deepEqual([{},{term:'6 months'},{term:'Six months'},{term:'12 months'},{term:'2 years'},{term:'Until further notice'},{term:'6 months',sca:{cash_months:3}}].map(months),[12,6,6,12,12,12,3],'bar uses the term, at most a year');
+  assert.equal(firstYearValue({monthly:900000,project_fee:250000,term:'6 months'}),5650000);
+  assert.equal(firstYearValue({deal_value:1800000}),1800000);
+  assert.deepEqual(moneyCard(sumMoney([{details:{monthly:900000}},{details:{project_fee:250000}}])),{value:'$9,000/mo',note:'+ $2,500 one-time'});
+  assert.deepEqual(moneyCard({monthly:0,once:250000}),{value:'$2,500',note:'one-time'});
+  assert.deepEqual(moneyCard({monthly:0,once:0}),{value:'$0',note:''});
 });
 
 test('project boards preserve independent stages, authorized participants, weekly periods and percent in CSV',async t=>{

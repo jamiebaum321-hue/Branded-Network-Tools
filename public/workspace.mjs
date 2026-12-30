@@ -1,5 +1,5 @@
 import { feeRow, readSca, scaEditor, scaSummary } from './sca-ui.mjs';
-import { contractValue, pipelineSummary, salesSummary } from './sales-summary.mjs';
+import { contractValue, dealMoney, hasValue, moneyCard, moneyText, pipelineSummary, salesSummary } from './sales-summary.mjs';
 import { brand, btn, emptyState, field, formatDate, h, hero, hidden, icon, initials, link, outboundLink, overdue, pageHead, select, stageClass, stagePill, statCards } from './ui.mjs';
 import { billingStates, kinds, labels, lines, money, stages, statuses } from './business-lines.mjs';
 import { pipelineEditor } from './pipeline-editor.mjs';
@@ -133,13 +133,13 @@ function cardIcons(row, today) {
 // Cards ticked for bulk actions. Kept across re-renders of the board, dropped when an engagement leaves it.
 const picked=new Set();
 function boardCard(row, extra='', today='') {
-  const d=row.details, contact=d.contact || row.intake_contact || '', note=d.pipeline_note || row.card_note || d.next_action || '';
+  const d=row.details, contact=d.contact || row.intake_contact || '', pays=hasValue(d)?moneyText(dealMoney(d)):'No value yet', note=d.pipeline_note || row.card_note || d.next_action || '';
   const on=picked.has(row.id);
   return `<article class="deal-card${on?' is-picked':''}" draggable="true"${extra} data-deal="${h(row.id)}" data-version="${row.version}" data-stage="${h(row.signed_at?'signed':row.stage)}" data-company="${h(row.company)}" data-client="${h(row.client_id||'')}" data-client-owner="${h(row.client_owner_id||'')}">
     <label class="card-pick" title="Select"><input type="checkbox" data-pick value="${h(row.id)}" aria-label="Select ${h(row.company)}"${on?' checked':''}></label>
     <span class="card-top" aria-hidden="true"><span class="bp-initials">${h(initials(row.company))}</span>${icon('diagonal')}</span>
     <button type="button" class="deal-card-open" draggable="false" data-action="ws-preview" data-id="${h(row.id)}" aria-label="Preview ${h(row.company)}" title="${h([row.title,contact,note].filter(Boolean).join(' · '))}"></button>
-    <strong>${h(row.company)}</strong>${contact?`<span class="lead-contact">${h(contact)}</span>`:''}${note?`<span class="lead-note">${h(note)}</span>`:''}${cardIcons(row,today)}</article>`;
+    <strong>${h(row.company)}</strong>${contact?`<span class="lead-contact">${h(contact)}</span>`:''}<span class="lead-money${hasValue(d)?'':' is-unset'}">${h(pays)}</span>${note?`<span class="lead-note">${h(note)}</span>`:''}${cardIcons(row,today)}</article>`;
 }
 // Card popup: the money, stage and SCA at a glance, with a way into the full page.
 function previewView(record, stageName, today) {
@@ -204,10 +204,11 @@ function boardView(data, query, admin) {
   const extra=pipelineSummary(data.deals,[...liveStages]), usd=value=>money(value).replace(/\.00$/,''), deals=(count,word)=>count+' '+word;
   const notes={won:deals(extra.won.count,'won'),lost:deals(extra.lost.count,'lost')+(extra.lost.arr?' · '+usd(extra.lost.arr)+' ARR':''),
     arr:extra.open.arr?'+'+usd(extra.open.arr)+' if all open deals win':'Monthly retainers x 12',mrr:'Active retainers'};
+  const openMoney=moneyCard(extra.open);
   const open=visible.filter(row=>!row.signed_at && liveStages.has(row.stage)).length;
   return `<section class="sales-screen">${pageHead('Pipelines','Manage advisory opportunities from initial contact through a win or loss.',action('New engagement','ws-new','solutions','plus','primary'))}
     ${statCards([...Object.entries({won:'Won',lost:'Lost',arr:'ARR',mrr:'MRR'}).map(([key,label])=>({label,value:usd(totals[key]),help:definitions[key],note:notes[key],zero:!totals[key],lost:key==='lost'})),
-      {label:'Pipeline',value:usd(extra.open.value),help:'Total contract value of open engagements (not yet won or lost)',note:deals(extra.open.count,'open'),zero:!extra.open.value}],'Sales totals')}
+      {label:'Pipeline',value:openMoney.value,help:'What open engagements (not yet won or lost) would pay: monthly retainers, and one-time fees counted separately',note:[openMoney.note,deals(extra.open.count,'open')].filter(Boolean).join(' · '),zero:!extra.open.monthly&&!extra.open.once}],'Sales totals')}
     <div class="board-heading"><div><h2>Engagement board</h2><small data-open-count>${open} open engagement${open===1?'':'s'}</small></div></div>
     <div class="sales-toolbar"><form class="filter-bar" data-form="board-search" role="search">${field('Search pipeline','q',search,{type:'search',placeholder:'Company or contact',glyph:'search'})}${select('Owner','owner',data.owners,owner,'All owners')}${toolButtons(query,data)}</form>
     <div class="actions"><button type="button" class="density-switch" role="switch" aria-checked="${compact}" aria-label="Compact cards" data-action="ws-density"><i aria-hidden="true"></i>Compact cards</button>${admin?action('Edit stages','ws-columns','','settings'):''}</div></div>
