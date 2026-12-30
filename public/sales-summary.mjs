@@ -15,9 +15,13 @@ export function contractValue(details) {
 // how long it runs. Without a retainer, the total contract value counts as one-time.
 export const dealMoney = d => ({ monthly: d.monthly || 0, once: (d.monthly ? d.project_fee : d.deal_value ?? d.project_fee) || 0 });
 export const sumMoney = deals => deals.reduce((sum, deal) => { const m = dealMoney(deal.details); return { monthly: sum.monthly + m.monthly, once: sum.once + m.once }; }, { monthly: 0, once: 0 });
+// One yearly figure for comparing deals: twelve months of a retainer, and one-time money as it is.
+export const yearlyValue = d => { const m = dealMoney(d); return m.monthly * 12 + m.once; };
+// An amount of 0 was entered on purpose; no amount at all means nobody has priced the deal.
+export const hasValue = d => [d.monthly, d.project_fee, d.deal_value].some(v => v != null);
 const usd = cents => money(cents).replace(/\.00$/, '');
-// "$9,000/mo", "$5,000 one-time" or both; empty when no amount is set.
-export const moneyText = ({ monthly, once }) => [monthly && usd(monthly) + '/mo', once && usd(once) + ' one-time'].filter(Boolean).join(' + ');
+// "$9,000/mo", "$5,000 one-time" or both.
+export const moneyText = ({ monthly, once }) => [monthly && usd(monthly) + '/mo', once && usd(once) + ' one-time'].filter(Boolean).join(' + ') || '$0';
 // The same, split for a number card: the big figure, and what goes under it.
 export const moneyCard = ({ monthly, once }) => monthly ? { value: usd(monthly) + '/mo', note: once ? '+ ' + usd(once) + ' one-time' : '' } : { value: usd(once), note: once ? 'one-time' : '' };
 

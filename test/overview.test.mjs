@@ -60,7 +60,7 @@ test('Projects and deals match the data, with won and lost deals in the bar', ()
   assert.match(text(html.slice(html.indexOf('id="ov-projects"'))), /Onboarding 3 of 12 25%/);
   const deals = text(html.slice(html.indexOf('id="ov-deals"')));
   // Signed deals count as Won whatever their stage, like the Pipelines board; client-only deals are not listed.
-  assert.match(deals, /Initial Contact 1 deal \$0/);
+  assert.match(deals, /Initial Contact 1 deal No value yet/);
   assert.match(deals, /Engagement 0 deals/);
   assert.match(deals, /Signed \/ Won 2 deals/);
   assert.match(deals, /Lost 1 deal/);
@@ -96,6 +96,8 @@ test('A missing next step is a link to the existing popup, and the owner shows o
   assert.match(due, /data-action="sol-connection" data-client="c1" data-key="Mine Mo" data-focus="next_action"/);
   assert.match(due, /data-action="ws-edit" data-id="Quiet Deal" data-focus="next_action"/);
   assert.equal(due.match(/>Add next step</g).length, 2);
+  assert.match(text(page), /Good \w+, Taylor\. 2 things need you today/);
+  assert.match(text(page), /Needs attention 4 4 today 2 yours · 1 teammate · 1 unassigned/);
   assert.match(text(due), /Follow up Sam Hill/);
   assert.match(text(due), /Follow up Unassigned/);
   assert.doesNotMatch(due, /Taylor Reed|—/);
@@ -108,7 +110,10 @@ test('The deals bar is sized by value, so a stage worth nothing is in the list o
   const parts = markup => [...markup.matchAll(/<rect class="stage-is-(\w+)"[^>]*width="([\d.]+)"/g)].map(m => [m[1], Math.round(m[2])]), at = page.indexOf('id="ov-deals"');
   assert.deepEqual(parts(page.slice(at)), [['outreach', 75], ['dead', 25]]);
   assert.deepEqual(parts(page.slice(0, at)), [['outreach', 100]], 'the bar under Open pipeline value has open stages only');
-  assert.match(text(page), /Engagement 1 deal \$0/);
+  assert.match(text(page), /Engagement 1 deal No value yet/);
+  assert.match(text(page), /Bar sized by yearly value · 1 deal has no value yet/);
+  const mixed = introductionsPage(data, new URLSearchParams(), { id: 'u1' }, 'UTC', { board: { stages, deals: [{ ...deal('M', 'outreach', ''), details: { monthly: 100000 } }, worth(deal('O', 'dead', ''), 400000)] } });
+  assert.deepEqual(parts(mixed.slice(mixed.indexOf('id="ov-deals"'))), [['outreach', 75], ['dead', 25]], 'a retainer counts twelve months');
 });
 
 test('Without deal or project access the introductions still render', () => {

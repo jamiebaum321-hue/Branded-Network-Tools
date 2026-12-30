@@ -5,7 +5,7 @@ import { btn, emptyState, field, formatDate, h, icon, initials, link, overdue, p
 import { mapButton } from './map-button.mjs';
 import { introKinds, reportChoices } from './solution-model.mjs';
 import { listTools } from './board-filters.mjs';
-import { contractValue, moneyCard, moneyText, pipelineSummary, sumMoney } from './sales-summary.mjs';
+import { hasValue, moneyCard, moneyText, pipelineSummary, sumMoney, yearlyValue } from './sales-summary.mjs';
 
 export const statuses = { followup:'Needs follow-up', bcc:'Moved to BCC', waiting:'Waiting', replied:'Replied', notstarted:'Not started', closed:'Closed' };
 // Each status has one dot colour, defined in calm.css (.status-<key>) and used in its filter and pill.
@@ -221,14 +221,19 @@ const caughtUp = (open, dated, none, noDates) => !open ? h(none) : !dated ? h(no
   : `<span class="ov-ok">${icon('check')}All caught up</span>${open > dated ? ' · ' + (open - dated) + ' without a date' : ''}`;
 
 // `extra` is markup under the note.
-function keyNumbers(now, data, board, library, projects) {
+// Whose items the card counts, so it agrees with the greeting, which counts your own. Left out when they are all yours.
+function whose(now, user) {
+  const dated = now.filter(i => i.due), mine = dated.filter(i => i.owner_id === user.id).length, free = dated.filter(i => !i.owner_id).length, theirs = dated.length - mine - free;
+  return mine === now.length ? '' : [mine && mine + ' yours', theirs && plural(theirs, 'teammate'), free && free + ' unassigned', now.length > dated.length && '1 to confirm'].filter(Boolean).join(' · ');
+}
+function keyNumbers(now, data, board, library, projects, user) {
   const late = now.filter(i => i.due && i.due < data.today).length, today = now.filter(i => i.due === data.today).length;
   const following = data.intros.filter(i => i.status === 'followup'), follow = following.length, lateIntros = following.filter(i => i.due && i.due < data.today).length;
   const live = data.intros.filter(i => i.status !== 'closed'), openIntros = plural(live.length, 'open intro');
   // An intro can be past its date without needing a follow-up (something was logged since), and then Today still lists it.
   const introNote = follow || live.some(i => i.due && i.due < data.today) ? h(lateIntros ? openIntros : 'of ' + openIntros)
     : caughtUp(live.length, live.filter(i => i.due).length, 'No open intros', 'No follow-up dates set');
-  const cards = [['#ov-due', 'Needs attention', now.length, now.length ? [today && today + ' today', now.length - late - today && '1 to confirm'].filter(Boolean).join(' · ') : 'Nothing waiting', !now.length, late],
+  const cards = [['#ov-due', 'Needs attention', now.length, now.length ? (today ? today + ' today' : '') : 'Nothing waiting', !now.length, late, 0, whose(now, user) && `<small>${whose(now, user)}</small>`],
     ['/introductions?view=all&status=followup#ov-intros', 'Intros needing follow-up', follow, introNote, !follow, lateIntros]];
   if (board) {
     const { open } = pipelineSummary(board.deals, board.stages.filter(isOpenStage).map(s => s.id)), worth = moneyCard(open);
@@ -255,8 +260,9 @@ function projectsCard(library) {
 
 // Deals and value per stage. A deal sits in the Won column once it is signed, whatever its stage says, the same as on the Pipelines board.
 const stageTotals = board => board.stages.map(s => { const deals = board.deals.filter(d => (d.signed_at ? 'signed' : d.stage) === s.id);
-  return { id: s.id, name: s.name, count: deals.length, pays: moneyText(sumMoney(deals)) || '$0', value: deals.reduce((n, d) => n + contractValue(d.details), 0) }; });
-// A thin bar split by stage colour and sized by value. A stage worth $0 has no part, and nothing is drawn when every stage is $0.
+  return { id: s.id, name: s.name, count: deals.length, unpriced: deals.filter(d => !hasValue(d.details)).length,
+    pays: deals.length && !deals.some(d => hasValue(d.details)) ? 'No value yet' : moneyText(sumMoney(deals)), value: deals.reduce((n, d) => n + yearlyValue(d.details), 0) }; });
+// A thin bar split by stage colour and sized by yearly value. A stage worth $0 has no part, and nothing is drawn when every stage is $0.
 function stageBar(stages, cls = 'ov-bar') {
   const total = stages.reduce((n, s) => n + s.value, 0);
   let x = 0;
@@ -267,8 +273,9 @@ function stageBar(stages, cls = 'ov-bar') {
 
 // Every deal on the Pipelines board, Lost included, so the bar matches the list.
 function dealsCard(board) {
-  const stages = stageTotals(board);
-  return card('ov-deals', 'ov-deals-title', 'Deals by stage', null, `${stageBar(stages)}
+  const stages = stageTotals(board), bar = stageBar(stages), unpriced = stages.reduce((n, s) => n + s.unpriced, 0);
+  const note = bar && `<p class="ov-bar-note">Bar sized by yearly value${unpriced ? ' · ' + (unpriced === 1 ? '1 deal has' : unpriced + ' deals have') + ' no value yet' : ''}</p>`;
+  return card('ov-deals', 'ov-deals-title', 'Deals by stage', null, `${bar}${note}
     <ul class="ov-stages">${stages.map(s => `<li${s.count ? '' : ' class="ov-quiet"'}>${stageDot(s.id)}<span>${h(s.name)}</span><small>${plural(s.count, 'deal')}</small><b>${h(s.pays).replace(' + ', ' +<br>')}</b></li>`).join('')}</ul>`, link('/work/solutions', 'Open pipelines'));
 }
 
@@ -305,7 +312,7 @@ export function introductionsPage(data, query, user, zone, { board = null, proje
   const intros = full ? card('ov-intros', 'ov-intros-title', 'Introductions', data.intros.length || null, full.html, link('/introductions', 'Back to summary'))
     : repliesCard(recentReplies(data.intros, new Set([...now, ...soon].map(i => i.key))));
   return `<div class="intro-page">${pageHead('Overview', greeting(user.name, now.filter(i => i.owner_id === user.id).length, now.length), btn('Add introduction', { action: 'intro-add', kind: 'primary', glyph: 'plus' }), { extra: 'is-band' })}
-    ${keyNumbers(now, data, board, library, projects)}
+    ${keyNumbers(now, data, board, library, projects, user)}
     <div class="ov-pair ov-pair-due">${needsYou(now, data.today, user)}${comingUp(soon, user, stepChoices(data, board).length)}</div>
     ${intros}
     ${library || board ? `<div class="ov-pair">${library ? projectsCard(library) : ''}${board ? dealsCard(board) : ''}</div>` : ''}</div>
