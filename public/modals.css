@@ -40,7 +40,7 @@
 #dialog .field select:not([multiple]) { padding-inline-end: 36px; }
 #dialog .field-control input { padding-inline-start: 36px; }
 #dialog .field textarea { min-height: 96px; line-height: 1.45; }
-#dialog .field :is(input, textarea)::placeholder { color: #9aa8b5; }
+#dialog .field :is(input, textarea)::placeholder { color: var(--c-quiet); }
 #dialog .field :is(input, select, textarea):focus { border-color: var(--focus); box-shadow: 0 0 0 3px #2575b81f; }
 @media (hover: hover) and (pointer: fine) {
   #dialog .field :is(input, select, textarea):not(:disabled):not(:focus):hover { border-color: #b3c3d1; background-color: #fbfcfd; }
