@@ -18,7 +18,7 @@ export function deletedRows(rows, zone) {
 export function deletedPage(data, query, zone) {
   const filtered = Boolean(query.get('q') || query.get('type'));
   const none = filtered
-    ? `<div class="empty"><strong>No matching deleted items.</strong><p><a class="button" href="/admin?tab=deleted">Clear filters</a></p></div>`
+    ? `<div class="empty"><strong>No matching deleted items.</strong><p><a class="button" href="/settings?tab=deleted">Clear filters</a></p></div>`
     : emptyState('Nothing has been deleted.', 'Deleted clients, projects, files and map connections will show here.');
   return `<div class="settings-head"><div><h2>Recently deleted</h2><p>Deleted items are kept until you restore them.</p></div></div><div class="deleted-items"><form class="filter-bar" data-form="list-search" data-live-search role="search">
       ${field('Search', 'q', query.get('q'), { type: 'search', placeholder: 'Name or client', max: 120, glyph: 'search' })}

@@ -42,7 +42,7 @@ test('Coming up names items due in the next 14 days only, and each row opens its
   assert.match(text(soonSection), /Dec 20 N Soon Sam/);
   assert.match(text(soonSection), /Dec 21 N Northline/);
   assert.doesNotMatch(soonSection, /Far Fay|Late Lee|Today Tia/);
-  assert.match(soonSection, /href="\/introductions\?open=c1%7ESoon\+Sam"/);
+  assert.match(soonSection, /href="\/overview\?open=c1%7ESoon\+Sam"/);
   assert.match(soonSection, /href="\/projects\?board=follow-ups&amp;client=c1"/);
 });
 
@@ -53,7 +53,7 @@ test('The four key numbers match the lists and pages they open', () => {
   assert.equal(stats.match(/ov-late/g).length, 2, 'red only where something is overdue');
   assert.match(text(stats), /Open pipeline value \$0 1 open deal/);
   assert.match(text(stats), /Overdue steps 1 in 1 project/);
-  for (const url of ['#ov-due', '/introductions?view=all&amp;status=followup#ov-intros', '/work/solutions', '/projects?board=onboarding']) assert.ok(stats.includes(`href="${url}"`), url);
+  for (const url of ['#ov-due', '/overview?view=all&amp;status=followup#ov-intros', '/solutions/pipelines', '/projects?board=onboarding']) assert.ok(stats.includes(`href="${url}"`), url);
 });
 
 test('Projects and deals match the data, with won and lost deals in the bar', () => {
@@ -78,7 +78,7 @@ test('The Overview shows recent replies that are in neither list above; view=all
   assert.match(text(card), /Recent replies 2 .*Newer Nia Newer Nia Co → Northline Yes, next week works\. 2d ago/);
   // Nobody appears twice on the summary.
   for (const name of ['Newer Nia', 'Reply Ray', 'Listed Liv', 'Late Lou', 'Late Lee']) assert.equal(page.split(`<b>${name}</b>`).length, 2, name);
-  assert.match(html, /href="\/introductions\?view=all"[^>]*>View all introductions/);
+  assert.match(html, /href="\/overview\?view=all"[^>]*>View all introductions/);
   assert.doesNotMatch(html, /intro-tiles|intro-table|Closed Cal/);
   const all = introductionsPage(data, new URLSearchParams('view=all'), user, 'UTC');
   assert.match(all, /intro-tiles/);

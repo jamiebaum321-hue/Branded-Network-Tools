@@ -58,7 +58,7 @@ body { background: var(--soft); color: var(--ink); font-size: 15px; line-height:
   .bp-rail .navlabel { margin: 0 11px 12px; }
   .bp-rail .main-nav { position: static; display: flex; flex-direction: column; flex: 1; gap: 5px; padding: 0; min-height: auto; border: 0; box-shadow: none; background: none; backdrop-filter: none; }
   .bp-rail .main-nav a { flex: none; flex-direction: row; justify-content: flex-start; gap: 11px; min-height: 44px; padding: 12px 11px; font-size: 13px; }
-  .bp-rail .main-nav a[href="/admin"] { margin-top: auto; }
+  .bp-rail .main-nav a[href="/settings"] { margin-top: auto; }
   .bp-rail .account-button { margin-top: 10px; padding: 20px 5px 0; border: 0; border-top: 1px solid #31404f; border-radius: 0; justify-content: flex-start; }
   .bp-top { margin-left: var(--rail-width); }
   #shell:not(:empty) + #main { margin: 0 0 0 var(--rail-width); max-width: none; padding: 29px 34px 48px; }

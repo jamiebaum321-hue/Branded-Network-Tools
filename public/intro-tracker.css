@@ -1,4 +1,4 @@
-/* Overview page (/introductions): key numbers, Today and Coming up, recent replies, projects and deals.
+/* Overview page (/overview): key numbers, Today and Coming up, recent replies, projects and deals.
    Colours, spacing and corners come from the tokens in calm.css. */
 
 .intro-page { display: grid; gap: var(--c-gap); }

@@ -1,3 +1,4 @@
+import { pipelinesPath } from './addresses.mjs';
 function guide(name, steps) {
   return { name, steps: steps.map(([target, title, body]) => ({ target, title, body })) };
 }
@@ -198,12 +199,11 @@ export function guideFor(path, query, signedIn) {
   if (!signedIn) return 'signin';
   const [, area, page, detail] = path.split('/');
   const tab = query.get('tab');
+  if (path === pipelinesPath || path.startsWith(pipelinesPath + '/')) return path === pipelinesPath ? 'pipelines' : tab === 'activity' ? 'deal-activity' : 'deal-overview';
   if (area === 'work') {
-    if (page === 'media' || page === 'capital') return page;
-    if (!page) return 'workspace';
-    return detail ? (tab === 'activity' ? 'deal-activity' : 'deal-overview') : 'pipelines';
+    return page === 'media' || page === 'capital' ? page : 'workspace';
   }
-  if (area === 'introductions') return 'overview';
+  if (area === 'overview') return 'overview';
   if (area === 'projects') return query.has('client') ? 'project-client' : query.has('board') ? 'project-board' : 'projects';
   if (area === 'clients') {
     if (!page) return 'clients';
@@ -211,7 +211,7 @@ export function guideFor(path, query, signedIn) {
     if (tab === 'history' || tab === 'activity') return 'client-notes';
     return Object.hasOwn(guides, 'client-' + tab) ? 'client-' + tab : 'client-intake';
   }
-  if (area === 'admin') return Object.hasOwn(guides, 'settings-' + tab) ? 'settings-' + tab : 'settings-team';
+  if (area === 'settings') return Object.hasOwn(guides, 'settings-' + tab) ? 'settings-' + tab : 'settings-team';
   if (area === 'pipeline') return page === 'cards' ? 'contact' : detail ? 'suggestion' : 'suggestions';
   return area === 'profile' ? 'profile' : 'workspace';
 }

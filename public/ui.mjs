@@ -1,3 +1,4 @@
+import { engagementPath, pipelinesPath } from './addresses.mjs';
 export const h = value => String(value ?? '').replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[character]);
@@ -161,24 +162,24 @@ const shortcut = () => /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || 
 // Who can open the Solutions pages: Overview, Pipelines, Project management and Client Portal.
 const seesSolutions = user => (user.workspaces || []).includes('solutions') || user.role==='admin';
 // Where signing in lands: Overview lists what needs attention. Someone without Solutions gets their own workspace.
-export const homePath = user => seesSolutions(user) ? '/introductions' : '/work';
+export const homePath = user => seesSolutions(user) ? '/overview' : '/work';
 
 export function shell(user, location, zone) {
   if (!user) return '';
   const allowed=user.workspaces || [];
-  const routeLine=/^\/work\/(solutions|media|capital)(?:\/|$)/.exec(location)?.[1];
-  const line=routeLine || (location.startsWith('/clients') || location.startsWith('/projects') || location.startsWith('/pipeline') || location==='/introductions' ? 'solutions' : sessionStorage.getItem('branded-line-'+user.id)) || allowed[0] || 'solutions';
+  const routeLine=/^\/work\/(media|capital)(?:\/|$)/.exec(location)?.[1] || (location.startsWith(pipelinesPath) ? 'solutions' : '');
+  const line=routeLine || (location.startsWith('/clients') || location.startsWith('/projects') || location.startsWith('/pipeline') || location==='/overview' ? 'solutions' : sessionStorage.getItem('branded-line-'+user.id)) || allowed[0] || 'solutions';
   sessionStorage.setItem('branded-line-'+user.id,line);
   const names={solutions:'Solutions',media:'Media',capital:'Capital'};
   const switcher=`<details class="workspace-switch"><summary aria-label="Switch workspace, ${h(names[line])}"><span class="workspace-monogram">${icon('grid')}</span><strong>${h(names[line])}</strong>${icon('down')}</summary>
-    <div class="workspace-menu">${Object.entries(names).filter(([id])=>id!=='solutions' || allowed.includes(id) || user.role==='admin').map(([id,name])=>`<a href="/work/${id}" ${line===id?'aria-current="true"':''}><span class="ws-dot dot-${id}"></span>${name}${line===id?icon('check'):''}</a>`).join('')}</div></details>`;
+    <div class="workspace-menu">${Object.entries(names).filter(([id])=>id!=='solutions' || allowed.includes(id) || user.role==='admin').map(([id,name])=>`<a href="${engagementPath(id)}" ${line===id?'aria-current="true"':''}><span class="ws-dot dot-${id}"></span>${name}${line===id?icon('check'):''}</a>`).join('')}</div></details>`;
   const sections = line==='solutions' && seesSolutions(user) ? [
-    ['/introductions','Overview','network',location==='/introductions'],
-    ['/work/solutions','Pipelines','board',location==='/' || location.startsWith('/work')],
+    ['/overview','Overview','network',location==='/overview'],
+    [pipelinesPath,'Pipelines','board',location==='/' || location.startsWith(pipelinesPath) || location.startsWith('/work')],
     ['/projects','Project management','folder',location==='/projects'],
     ['/clients','Client Portal','team',location.startsWith('/clients') || location.startsWith('/pipeline')],
   ] : [];
-  if (user.role==='admin') sections.push(['/admin','Settings','settings',location==='/admin'||location==='/operations']);
+  if (user.role==='admin') sections.push(['/settings','Settings','settings',location==='/settings'||location==='/operations']);
   const current = sections.find(section => section[3]);
   const nav = sections.map(([url, label, glyph, active]) => `<a href="${url}"${active ? ' aria-current="page"' : ''}><span class="nav-icon">${icon(glyph)}</span><span>${label}</span></a>`).join('');
   const date = formatDate(new Date(), zone, { weekday:'short', year:'numeric' });

@@ -1,6 +1,7 @@
-// Overview page (/introductions): four key numbers, what needs doing today and what is coming up, recent replies
+// Overview page (/overview): four key numbers, what needs doing today and what is coming up, recent replies
 // nobody has scheduled, then projects and deals. "View all introductions" (or any filter in the address) swaps the
 // replies for the full table with its filters, in the same place. A side panel shows one person's timeline.
+import { engagementPath, pipelinesPath } from './addresses.mjs';
 import { btn, emptyState, field, formatDate, h, icon, initials, link, overdue, pageHead, select, stageClass, stageDot } from './ui.mjs';
 import { mapButton } from './map-button.mjs';
 import { introKinds, reportChoices } from './solution-model.mjs';
@@ -20,7 +21,7 @@ const href = (query, changes) => {
   const next = new URLSearchParams(query);
   for (const [key, value] of Object.entries(changes)) value ? next.set(key, value) : next.delete(key);
   const text = next.toString();
-  return '/introductions' + (text ? '?' + text : '');
+  return '/overview' + (text ? '?' + text : '');
 };
 const openKey = i => i.client_id + '~' + i.key;
 
@@ -135,7 +136,7 @@ function dueItems(data, board, projects, library) {
     href: href(new URLSearchParams(), { open: openKey(i) }) });
   for (const d of openDeals(board)) if (d.details?.due) items.push({ due: d.details.due, kind: 'Deal', title: d.company,
     sub: d.title, client: d.company, todo: d.details.next_action, owner: d.owner, owner_id: d.owner_id,
-    add: dealStep(d), href: '/work/solutions/' + encodeURIComponent(d.id) });
+    add: dealStep(d), href: engagementPath('solutions', d.id) });
   const boardOf = key => (library || []).find(b => b.stage_ids?.includes(key))?.id;
   for (const p of projects || []) for (const [key, step] of Object.entries(p.steps || {})) if (step.due && step.status !== 'done')
     // A step is its own next step, so its name stands in when nobody has written a note.
@@ -205,7 +206,7 @@ export function recentReplies(intros, listedKeys) {
     .sort((a, b) => b.latest.at.localeCompare(a.latest.at));
 }
 function repliesCard(replies) {
-  const all = link('/introductions?view=all', 'View all introductions →');
+  const all = link('/overview?view=all', 'View all introductions →');
   if (!replies.length) return slim('ov-replies', 'ov-replies-title', 'Recent replies', 'None in the last 14 days, apart from anyone listed above.', all);
   const rows = replies.map(i => { const said = i.latest.notes.trim();
     return line({ kind: 'Introduction', title: i.person || i.company, sub: introSub(i), todo: said, href: href(new URLSearchParams(), { open: openKey(i) }) }, { when: ago(i.idle_days).replace(/^t/, 'T'),
@@ -234,10 +235,10 @@ function keyNumbers(now, data, board, library, projects, user) {
   const introNote = follow || live.some(i => i.due && i.due < data.today) ? h(lateIntros ? openIntros : 'of ' + openIntros)
     : caughtUp(live.length, live.filter(i => i.due).length, 'No open intros', 'No follow-up dates set');
   const cards = [['#ov-due', 'Needs attention', now.length, now.length ? (today ? today + ' today' : '') : 'Nothing waiting', !now.length, late, 0, whose(now, user) && `<small>${whose(now, user)}</small>`],
-    ['/introductions?view=all&status=followup#ov-intros', 'Intros needing follow-up', follow, introNote, !follow, lateIntros]];
+    ['/overview?view=all&status=followup#ov-intros', 'Intros needing follow-up', follow, introNote, !follow, lateIntros]];
   if (board) {
     const { open } = pipelineSummary(board.deals, board.stages.filter(isOpenStage).map(s => s.id)), worth = moneyCard(open);
-    cards.push(['/work/solutions', 'Open pipeline value', worth.value, h([worth.note, plural(open.count, 'open deal')].filter(Boolean).join(' · ')), !open.monthly && !open.once, 0, 0, stageBar(stageTotals(board).filter(isOpenStage), 'ov-bar ov-bar-slim')]);
+    cards.push([pipelinesPath, 'Open pipeline value', worth.value, h([worth.note, plural(open.count, 'open deal')].filter(Boolean).join(' · ')), !open.monthly && !open.once, 0, 0, stageBar(stageTotals(board).filter(isOpenStage), 'ov-bar ov-bar-slim')]);
   }
   if (library) {
     // The same count as on Project management; it opens the one project that has them, or the page where each project shows its own.
@@ -276,7 +277,7 @@ function dealsCard(board) {
   const stages = stageTotals(board), bar = stageBar(stages), unpriced = stages.reduce((n, s) => n + s.unpriced, 0);
   const note = bar && `<p class="ov-bar-note">Bar sized by first-year value${unpriced ? ' · ' + (unpriced === 1 ? '1 deal has' : unpriced + ' deals have') + ' no value yet' : ''}</p>`;
   return card('ov-deals', 'ov-deals-title', 'Deals by stage', null, `${bar}${note}
-    <ul class="ov-stages">${stages.map(s => `<li${s.count ? '' : ' class="ov-quiet"'}>${stageDot(s.id)}<span>${h(s.name)}</span><small>${plural(s.count, 'deal')}</small><b>${h(s.pays).replace(' + ', ' +<br>')}</b></li>`).join('')}</ul>`, link('/work/solutions', 'Open pipelines'));
+    <ul class="ov-stages">${stages.map(s => `<li${s.count ? '' : ' class="ov-quiet"'}>${stageDot(s.id)}<span>${h(s.name)}</span><small>${plural(s.count, 'deal')}</small><b>${h(s.pays).replace(' + ', ' +<br>')}</b></li>`).join('')}</ul>`, link(pipelinesPath, 'Open pipelines'));
 }
 
 const tableHead = `<div class="intro-line intro-line-head" aria-hidden="true"><div class="intro-row intro-head"><span>Person</span><span>Company</span><span>Introduced to</span><span>Status</span><span>Last activity</span><span>Follow-up</span><span>Owner</span></div><span></span></div>`;
@@ -309,7 +310,7 @@ export function introductionsPage(data, query, user, zone, { board = null, proje
   const draw = (i, grouped) => row(i, data, query, user, opened === i, grouped);
   const empty = emptyState('No matching introductions.', data.intros.length ? 'Try another filter.' : 'Introductions appear here once a target on a client’s map moves past Identified.');
   const full = all ? allIntroductions(data, query, user, zone, draw, empty) : null;
-  const intros = full ? card('ov-intros', 'ov-intros-title', 'Introductions', data.intros.length || null, full.html, link('/introductions', 'Back to summary'))
+  const intros = full ? card('ov-intros', 'ov-intros-title', 'Introductions', data.intros.length || null, full.html, link('/overview', 'Back to summary'))
     : repliesCard(recentReplies(data.intros, new Set([...now, ...soon].map(i => i.key))));
   return `<div class="intro-page">${pageHead('Overview', greeting(user.name, now.filter(i => i.owner_id === user.id).length, now.length), btn('Add introduction', { action: 'intro-add', kind: 'primary', glyph: 'plus' }), { extra: 'is-band' })}
     ${keyNumbers(now, data, board, library, projects, user)}
@@ -348,7 +349,7 @@ function allIntroductions(data, query, user, zone, draw, empty) {
     ${field('Search', 'q', query.get('q') || '', { type: 'search', placeholder: 'Person, company or client', max: 180, glyph: 'search', autocomplete: 'off' })}
     ${select('Owner', 'owner', ownerChoices, query.get('owner') || '', 'All owners')}
     ${select('Group by', 'group', [{ id: 'company', name: 'Group by company' }, { id: 'client', name: 'Group by client' }], group)}${tools.toolButtons(query, data)}</form>
-    ${tools.filterChips(query, data, '/introductions')}`;
+    ${tools.filterChips(query, data, '/overview')}`;
   return { html: `<div class="ov-toolbar">${tiles}${filters}</div>${shown.length ? introTable(shown, group, draw) : empty}`, popups: tools.filterDrawer(query, data) + tools.sortMenu(query) };
 }
 

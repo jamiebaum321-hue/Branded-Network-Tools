@@ -20,6 +20,7 @@ import { choice, email, int, list, num, object, str, validate } from './validati
 import { scaSchema, checkSca } from './sca.mjs';
 import { ruleLabel } from '../public/sca-fields.mjs';
 import { salesColumns } from './sales-stages.mjs';
+import { engagementPath } from '../public/addresses.mjs';
 import { billingStates, kinds, labels, lines, money, stages, statuses } from '../public/business-lines.mjs';
 
 export const lineSchema = choice(...Object.keys(lines));
@@ -359,7 +360,7 @@ function accounting(s, deal, kind, config) {
     ...(d.sca?.rules || []).map(ruleLabel),
     d.agreement_url ? 'Agreement: ' + d.agreement_url : '',
     !d.billing_email ? 'Accounts payable contact is outstanding.' : '',
-    'Engagement: ' + new URL('/work/' + deal.line + '/' + deal.id, config.origin).href,
+    'Engagement: ' + new URL(engagementPath(deal.line, deal.id), config.origin).href,
   ]
     .filter(Boolean)
     .join('\n');

@@ -521,11 +521,11 @@ function auditEmpty(query, verbs, modules) {
 }
 
 // Clear keeps the chosen sort; only the filters reset.
-const auditClear = query => '/admin?' + new URLSearchParams([['tab', 'audit'], ...[...query].filter(([k]) => k === 'sort' || k === 'dir')]);
+const auditClear = query => '/settings?' + new URLSearchParams([['tab', 'audit'], ...[...query].filter(([k]) => k === 'sort' || k === 'dir')]);
 
 export function adminPage(tab, data, context, query, zone, preview, workspaceSettings) {
   const nav = `<nav class="settings-nav" aria-label="Settings menu">${adminSections.map(([group, items]) => `<div role="group" aria-label="${h(group)}"><small aria-hidden="true">${h(group)}</small>${
-    items.map(([key, label, glyph]) => `<a href="/admin?tab=${key}"${key === tab ? ' aria-current="page"' : ''}>${icon(glyph)}${label}</a>`).join('')}</div>`).join('')}</nav>`;
+    items.map(([key, label, glyph]) => `<a href="/settings?tab=${key}"${key === tab ? ' aria-current="page"' : ''}>${icon(glyph)}${label}</a>`).join('')}</div>`).join('')}</nav>`;
   let content;
   if (tab === 'audit') {
     const actions = data.actions || [];

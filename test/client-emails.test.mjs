@@ -49,7 +49,7 @@ test('last sent line and Emails list show date and status in plain words', () =>
   const view = emailsView({ items: [{ id: '1', kind: 'weekly_report', recipient: '', subject: '<b>', status: 'failed', sent_at: '2026-12-18T21:32:00Z' }] }, 'UTC', true);
   assert.match(view, /Weekly update/);
   assert.match(view, /&lt;b&gt;/);
-  assert.match(view, /href="\/admin\?tab=email"/);
+  assert.match(view, /href="\/settings\?tab=email"/);
 });
 
 test('admins can cancel a queued email once, it is logged, and it never sends', () => {

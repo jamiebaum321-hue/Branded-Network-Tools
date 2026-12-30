@@ -1,3 +1,4 @@
+import { currentAddress, engagementPath, pipelinesPath } from './addresses.mjs';
 import { feeRow, readSca, scaEditor, scaSummary } from './sca-ui.mjs';
 import { contractValue, dealMoney, hasValue, moneyCard, moneyText, pipelineSummary, salesSummary } from './sales-summary.mjs';
 import { brand, btn, emptyState, field, formatDate, h, hero, hidden, icon, initials, link, outboundLink, overdue, pageHead, select, stageClass, stagePill, statCards } from './ui.mjs';
@@ -11,7 +12,7 @@ import { acceptedInfo, cancelButton, lastSentLine, mailStatus, mailTone, statusC
 
 const choices = (values) => Object.entries(values).map(([id, name]) => ({ id, name }));
 const options = (keys) => keys.map((id) => ({ id, name: stages[id] }));
-const base = (line, id = '') => '/work/' + line + (id ? '/' + encodeURIComponent(id) : '');
+const base = engagementPath;
 const submit = (label) => btn(label, { kind: 'primary', type: 'submit' });
 const form = (name, contents, id = '') =>
   `<form class="stack" data-form="${h(name)}" data-id="${h(id)}">${contents}</form>`;
@@ -491,8 +492,8 @@ function detailView(columns, data, owners, user, query, zone) {
   const selected = Object.hasOwn(names, query.get('tab')) ? query.get('tab') : 'overview';
   // Back goes to the page that opened this deal: Overview or Project management when it came from there, otherwise the board.
   const board = history.state?.workBoard, from = history.state?.clientFrom;
-  const origin = typeof from === 'string' && { '/introductions': 'Back to Overview', '/projects': 'Back to Project management' }[from.split('?')[0]];
-  const destination = origin ? from : typeof board === 'string' && board.split('?')[0] === base(e.line) ? board : base(e.line);
+  const origin = typeof from === 'string' && { '/overview': 'Back to Overview', '/projects': 'Back to Project management' }[currentAddress(from.split('?')[0])];
+  const destination = origin ? from : typeof board === 'string' && currentAddress(board.split('?')[0]) === base(e.line) ? board : base(e.line);
   // One blue button per tab: on Activity it is "Add activity".
   return `<div class="engagement-page">${link(destination, origin || 'Back to pipelines', 'back', 'back-link')}
     ${pageHead(e.company,(e.title===e.company?lines[e.line].noun:e.title),
@@ -688,7 +689,7 @@ export function workspaceController({
   });
   const pickedCards=()=>[...document.querySelectorAll('.deal-card')].filter(card=>picked.has(card.dataset.deal));
   const stageEditor=pipelineEditor({api,showDialog,render,notify});
-  const currentKey = () => document.querySelector('[data-engagement-context]')?.dataset.engagementContext || location.pathname.split('/')[3];
+  const currentKey = () => document.querySelector('[data-engagement-context]')?.dataset.engagementContext || location.pathname.split('/').at(-1);
   const currentDeal = () => api('/api/engagements/' + encodeURIComponent(currentKey()));
   const eligible = async (line) => (await api('/api/workspaces/' + line)).owners;
   const close = () => document.querySelector('#dialog').close();
@@ -777,7 +778,8 @@ async function uploadFiles(f,values,external) {
       return `<div class="form-page narrow">${brand()}${hero(info.label,"",{eyebrow:"Branded "+lines[info.line].name})}${history.state?.inquirySent ? panel('Inquiry received', '<p>The team will follow up using the email you provided.</p>') : panel('Contact the team', form('ws-inquiry', hidden('request_id', request) + field('Company', 'company', '', { required: true, max: 180 }) + field('Your name', 'name', '', { required: true, max: 150 }) + field('Email', 'email', '', { type: 'email', required: true, max: 254 }) + field('What would you like to discuss?', 'message', '', { type: 'textarea', required: true, max: 2500 }) + submit('Send inquiry'), key))}</div>`;
     }
     const allowed = (await api('/api/workspaces')).lines;
-    const [, , line, key] = path.split('/');
+    const onBoard = path === pipelinesPath || path.startsWith(pipelinesPath + '/');
+    const [line, key] = onBoard ? ['solutions', path.slice(pipelinesPath.length + 1)] : path.split('/').slice(2);
     if (line==='media' || line==='capital') return unavailable(line);
     if (!allowed.length)
       return panel(
