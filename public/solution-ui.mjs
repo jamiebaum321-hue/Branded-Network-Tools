@@ -1,3 +1,4 @@
+import { currentAddress, engagementPath, pipelinesPath } from './addresses.mjs';
 import { projectController } from './project-views.mjs';
 import { btn, emptyState, field, formatDate, h, hidden, icon, initials, link, moreMenu, outboundLink, pageHead, select, stageDot } from './ui.mjs';
 import { lines, stages, statuses as workStatuses } from './business-lines.mjs';
@@ -16,9 +17,9 @@ const panel = (name,body) => '<section class="panel stack"><h2>'+h(name)+'</h2>'
 const clientUrl = (id,tab) => '/clients/'+encodeURIComponent(id)+(tab?'?tab='+tab:'');
 // The open tab already names the page, so its heading is only for screen readers.
 const tabTitle = (title) => `<h2 class="visually-hidden">${h(title)}</h2>`;
-const backPages = {'/work/solutions':'Back to Pipelines','/introductions':'Back to Overview','/projects':'Back to Project management'};
+const backPages = {[pipelinesPath]:'Back to Pipelines','/overview':'Back to Overview','/projects':'Back to Project management'};
 const backLink = () => {
-  const from = history.state?.clientFrom, label = typeof from === 'string' && backPages[from.split('?')[0]];
+  const from = history.state?.clientFrom, label = typeof from === 'string' && backPages[currentAddress(from.split('?')[0])];
   return label ? link(from,label,'back','back-link') : link('/clients','Client Portal','back','back-link');
 };
 const sourceLink = (client,source) => {
@@ -179,7 +180,7 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
       reports:()=>reportsView(weekly,c.id,zone),
       emails:()=>emailsView(emails,zone,getUser()?.role==='admin'),
       account:()=>`${tabTitle('Agreement & billing')}${detail?`<div class="tab-bar">${detail.deal.stage==='unassigned'?action('Record existing agreement','ws-history'):
-        !lines.solutions.delivery.includes(detail.deal.stage)?`<a class="button" href="/work/solutions/${h(detail.deal.id)}">Open in pipeline</a>`:!detail.deal.signed_at?action('Record existing agreement','ws-history'):''}
+        !lines.solutions.delivery.includes(detail.deal.stage)?`<a class="button" href="${engagementPath('solutions',detail.deal.id)}">Open in pipeline</a>`:!detail.deal.signed_at?action('Record existing agreement','ws-history'):''}
         ${btn('Edit',{action:'ws-edit',kind:'primary',glyph:'edit',data:'aria-label="Edit agreement and billing"'})}</div>`:''}${engagements}${detail?overview(detail,owners,getUser(),zone):''}
         ${getUser().role==='admin'?`<section class="panel stack client-access"><h2>Client access</h2>${clientForm(ctx,info)}</section>`:''}`,
     };

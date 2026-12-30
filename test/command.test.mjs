@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { commandItems } from '../public/command.mjs';
 
 const actions = [{ label: 'Add introduction', action: 'intro-add' }, { label: 'New engagement', action: 'ws-new' }];
-const pages = [{ label: 'Overview', href: '/introductions' }, { label: 'Pipelines', href: '/work/solutions' }];
+const pages = [{ label: 'Overview', href: '/overview' }, { label: 'Pipelines', href: '/solutions/pipelines' }];
 const intros = [{ person: 'Harper Hayes', company: 'Elm Street Eats', client: 'Grove Kitchen', client_id: 'c2', key: 'n1' },
   { person: '', company: 'Rivermere BBQ', client: 'Northline', client_id: 'c1', key: 'n2' }];
 const clients = [{ id: 'c1', name: 'Northline' }];
@@ -19,9 +19,9 @@ test('With no query the menu lists actions and pages only', () => {
 test('Typing searches introductions, clients and deals and links to each', () => {
   const groups = commandItems({ q: 'kitchen', actions, pages, intros, clients, deals });
   assert.deepEqual(titles(groups), ['Introductions', 'Deals']);
-  assert.equal(groups[0].items[0].href, '/introductions?open=c2~n1');
+  assert.equal(groups[0].items[0].href, '/overview?open=c2~n1');
   assert.equal(groups[0].items[0].sub, 'Elm Street Eats · for Grove Kitchen');
-  assert.equal(groups[1].items[0].href, '/work/solutions/d1');
+  assert.equal(groups[1].items[0].href, '/solutions/pipelines/d1');
   const north = commandItems({ q: 'North', actions, pages, intros, clients, deals });
   assert.deepEqual(titles(north), ['Introductions', 'Clients']);
   assert.equal(north[0].items[0].label, 'Rivermere BBQ');

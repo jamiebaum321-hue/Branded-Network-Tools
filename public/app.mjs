@@ -1,3 +1,4 @@
+import { currentAddress, pipelinesPath } from './addresses.mjs';
 import { sections } from './intake-fields.mjs';
 import { guideFor } from './tutorial-content.mjs';
 import { createTutorials } from './tutorials.mjs';
@@ -121,13 +122,13 @@ function suggestionQuery(query) {
 
 // Remember which page opened a client profile (directly or via a deal) so its back link can return there.
 const clientOf = path => /^\/clients\/([^/]+)/.exec(path)?.[1];
-const isDealPath = path => /^\/work\/(?:solutions|media|capital)\/[\w-]+$/.test(path);
-const sourcePage = () => /^\/(work\/solutions|introductions|projects)$/.test(location.pathname) ? location.pathname + location.search : null;
+const isDealPath = path => /^\/(?:solutions\/pipelines|work\/(?:media|capital))\/[\w-]+$/.test(path);
+const sourcePage = () => /^\/(solutions\/pipelines|overview|projects)$/.test(location.pathname) ? location.pathname + location.search : null;
 function clientState(path) {
   const id = clientOf(path);
   if (!id) return null;
   const from = clientOf(location.pathname) === id ? history.state?.clientFrom
-    : isDealPath(location.pathname) ? history.state?.clientFrom || history.state?.workBoard || '/work/solutions'
+    : isDealPath(location.pathname) ? history.state?.clientFrom || history.state?.workBoard || pipelinesPath
     : sourcePage();
   return from ? { clientFrom: from } : null;
 }
@@ -137,7 +138,7 @@ function navigate(path, { replace = false } = {}) {
   if (target.origin !== location.origin) return;
   if (dialog.open) dialog.close();
   if (!target.pathname.startsWith('/onboard/')) wizard = null;
-  if (target.pathname !== '/admin' || target.searchParams.get('tab') !== 'import') { seed = null; imported = null; }
+  if (target.pathname !== '/settings' || target.searchParams.get('tab') !== 'import') { seed = null; imported = null; }
   const url = `${target.pathname}${target.search}${target.hash}`;
   const isDeal=isDealPath(target.pathname);
   const boardPath=target.pathname.substring(0,target.pathname.lastIndexOf('/'));
@@ -210,7 +211,7 @@ function showMailAlert(count) {
     main.prepend(bar);
   }
   bar.innerHTML = `${icon('mail')}<span><strong>${count} ${count === 1 ? 'email' : 'emails'} failed or need a delivery check.</strong></span>`
-    + `<a class="button" href="/admin?tab=email">Review in Email delivery</a>`;
+    + `<a class="button" href="/settings?tab=email">Review in Email delivery</a>`;
 }
 
 function refreshAlertDot() {
@@ -234,8 +235,15 @@ function showError(error, focus = false) {
   show(`<div class="form-page">${heading(title, error.message || 'Please try again.')}<div class="actions">${recovery}</div></div>`, focus, '', 'unavailable');
 }
 
+// Saved links to an old address keep working, with their filters and without an extra step for the Back button.
+function forwardOldAddress() {
+  const path = currentAddress(location.pathname);
+  if (path !== location.pathname) history.replaceState(history.state, '', path + location.search + location.hash);
+}
+
 async function render({ focus = false } = {}) {
   const current = ++revision;
+  forwardOldAddress();
   const path = location.pathname;
   const query = queryHere();
   const hash = location.hash;
@@ -264,8 +272,8 @@ async function render({ focus = false } = {}) {
     } else if (!user) html = signInPage(demo);
     else if (path === '/oauth/authorize') html = consentPage(await api('/api/claude/authorize' + location.search),user);
     else if (path==='/' || path==='/signin') {navigate(homePath(user),{replace:true});return;}
-    else if (path==='/operations') {navigate('/admin?tab=operations',{replace:true});return;}
-    else if (path==='/work'||path.startsWith('/work/')) {
+    else if (path==='/operations') {navigate('/settings?tab=operations',{replace:true});return;}
+    else if (path==='/work'||path.startsWith('/work/')||path===pipelinesPath||path.startsWith(pipelinesPath+'/')) {
       html=await workspace.page(path,query);
     } else if (path==='/today') {navigate('/work',{replace:true});return;}
     else if (path==='/profile' || path==='/projects') {
@@ -285,7 +293,7 @@ async function render({ focus = false } = {}) {
       html = cardPage(data, zone, Object.hasOwn(stages, chosen ?? '') ? chosen : '', hash);
     } else if (path.startsWith('/pipeline/suggestions/')) {
       html = suggestionPage((await api(`/api/suggestions/${pathId(path.split('/').at(-1))}`)).suggestion);
-    } else if (path === '/introductions') {
+    } else if (path === '/overview') {
       // Deals and project steps feed Today and the projects and deals cards; a viewer who can't read them still gets the introductions.
       const optional = url => api(url).catch(() => null);
       const [intros, board, projects, library] = await Promise.all([api('/api/introductions'), optional('/api/workspaces/solutions'), optional('/api/projects'), optional('/api/project-library')]);
@@ -303,7 +311,7 @@ async function render({ focus = false } = {}) {
       if (current !== revision) return;
       context = ctx;
       html = await solutions.client(data,ctx,query,zone);
-    } else if (path === '/admin') {
+    } else if (path === '/settings') {
       if (user.role !== 'admin') throw new RequestError(403, { error: 'Ask an admin for access.' });
       const tab = ['audit','deleted','import','mcp','operations','email'].includes(query.get('tab')) ? query.get('tab') : 'accounts';
       const ctxPromise = getContext();
@@ -633,7 +641,7 @@ const actions = {
   alerts: showAlerts,
   'mark-alerts': async button => { await api('/api/alerts/seen', 'POST', { ids: button.dataset.ids.split(',') }); await showAlerts(); },
   account: () => showDialog('Account', `<div class="stack"><div><strong>${h(user.name)}</strong><p class="muted">${h(user.email)}</p></div>
-    <div class="actions">${link('/profile','My profile','user')}${user.role==='admin'?link('/admin','Settings','settings'):''}${btn('Sign out', { action: 'logout', glyph: 'logout' })}</div></div>`, { glyph: 'user' }),
+    <div class="actions">${link('/profile','My profile','user')}${user.role==='admin'?link('/settings','Settings','settings'):''}${btn('Sign out', { action: 'logout', glyph: 'logout' })}</div></div>`, { glyph: 'user' }),
   logout: async () => { await api('/api/session/logout', 'POST'); user = null; context = null; navigate('/signin', { replace: true }); },
   'close-dialog': () => dialog.close(),
   'clear-filters': () => navigate(location.pathname),

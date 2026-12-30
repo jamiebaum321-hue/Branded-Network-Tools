@@ -37,5 +37,5 @@ export function emailsView(data, zone, admin) {
   const problems = data.items.some((m) => ['failed', 'check_delivery'].includes(m.status));
   return `<h2 class="visually-hidden">Emails</h2>
     <section class="panel client-emails">${rows ? `<h3>${data.items.length === 1 ? '1 email' : (data.items.length === 200 ? 'Latest 200' : data.items.length) + ' emails'}${acceptedInfo}</h3>` : ''}${rows ? `<div class="mail-list">${rows}</div>` : emptyState('No emails sent for this client yet.', 'Intake forms, weekly updates and accounting handoffs will show here.')}</section>
-    ${problems && admin ? `<p class="muted">An email needs attention. <a class="text-link" href="/admin?tab=email">Review it in Email delivery</a>.</p>` : ''}`;
+    ${problems && admin ? `<p class="muted">An email needs attention. <a class="text-link" href="/settings?tab=email">Review it in Email delivery</a>.</p>` : ''}`;
 }

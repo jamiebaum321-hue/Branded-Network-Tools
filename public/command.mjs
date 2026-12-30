@@ -1,6 +1,7 @@
 // Search and actions menu: the "Search or jump to…" box in the top bar, or Cmd-K / Ctrl-K on any page.
 // It offers only what the app already has: its own actions (run through the same data-action handlers as the
 // page buttons), the pages in the side menu, and search over introductions, clients and deals the person can see.
+import { engagementPath } from './addresses.mjs';
 import { h, icon, pathId } from './ui.mjs';
 
 const limit = 6;
@@ -20,9 +21,9 @@ export function commandItems({ q = '', actions = [], pages = [], intros = [], cl
   add('Go to', pages.filter(p => !q || has(p.label, q)));
   if (q) {
     add('Introductions', intros.filter(i => has([i.person, i.company, i.client].join(' '), q)).map(i => ({ glyph: 'team', label: i.person || i.company,
-      sub: [i.person && i.company, 'for ' + i.client].filter(Boolean).join(' · '), href: '/introductions?open=' + encodeURIComponent(i.client_id + '~' + i.key) })));
+      sub: [i.person && i.company, 'for ' + i.client].filter(Boolean).join(' · '), href: '/overview?open=' + encodeURIComponent(i.client_id + '~' + i.key) })));
     add('Clients', clients.filter(c => has(c.name, q)).map(c => ({ glyph: 'building', label: c.name, href: '/clients/' + pathId(c.id) })));
-    add('Deals', deals.filter(d => has([d.company, d.title].join(' '), q)).map(d => ({ glyph: 'board', label: d.company, sub: d.title, href: '/work/solutions/' + pathId(d.id) })));
+    add('Deals', deals.filter(d => has([d.company, d.title].join(' '), q)).map(d => ({ glyph: 'board', label: d.company, sub: d.title, href: engagementPath('solutions', d.id) })));
   }
   return groups;
 }
@@ -42,7 +43,7 @@ export function commandMenu({ api, navigate, getUser }) {
 
   // The menu's own actions and pages come from what this person can already see in the side menu.
   const actions = () => {
-    const solutions = Boolean(document.querySelector('.main-nav a[href="/introductions"]'));
+    const solutions = Boolean(document.querySelector('.main-nav a[href="/overview"]'));
     return [
       ...(solutions ? [{ glyph: 'plus', label: 'Add introduction', action: 'intro-add' }, { glyph: 'plus', label: 'New engagement', action: 'ws-new' }] : []),
       ...(solutions && getUser()?.role === 'admin' ? [{ glyph: 'plus', label: 'Add client', action: 'add-client' }] : []),

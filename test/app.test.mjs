@@ -845,11 +845,11 @@ test('tutorial visits are per account and each tab has a short actionable tutori
     return guideFor(url.pathname,url.searchParams,true);
   };
   for (const tab of ['intake','map','people','notes','reports','account']) assert.equal(resolve('/clients/id?tab='+tab),'client-'+tab);
-  for (const tab of ['operations','audit','deleted','import','mcp']) assert.equal(resolve('/admin?tab='+tab),'settings-'+tab);
-  assert.equal(resolve('/admin?tab=accounts'),'settings-team');
-  assert.equal(resolve('/introductions'),'overview');
+  for (const tab of ['operations','audit','deleted','import','mcp']) assert.equal(resolve('/settings?tab='+tab),'settings-'+tab);
+  assert.equal(resolve('/settings?tab=accounts'),'settings-team');
+  assert.equal(resolve('/overview'),'overview');
   assert.equal(resolve('/projects?board=sales'),'project-board');
-  assert.equal(resolve('/work/solutions/id?tab=activity'),'deal-activity');
+  assert.equal(resolve('/solutions/pipelines/id?tab=activity'),'deal-activity');
   const visit = '/api/profile/tutorials/pipelines';
   await f.admin(visit, {});
   await f.admin(visit, {});

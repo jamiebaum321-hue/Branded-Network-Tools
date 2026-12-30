@@ -462,6 +462,9 @@ const [exported]=await Promise.all([page.waitForEvent('download'),page.getByRole
   await member.reload(); assert.equal(await member.getByLabel('Job title').inputValue(),'Account director');
   assert.equal((await memberView.request.get(new URL('/api/clients/'+clientId+'/workspace',config.origin).href)).status(),404);
   activePage=page; await page.keyboard.press('Escape');
+  // Overview's old address keeps working, filters included.
+  await page.goto(new URL('/introductions?view=all&group=client',config.origin).href); await page.getByRole('heading',{name:/^Overview/,level:1}).waitFor();
+  assert(page.url().endsWith('/overview?view=all&group=client')); assert.equal(await page.getByLabel('Group by',{exact:true}).inputValue(),'client');
   await page.setViewportSize({width:390,height:844}); await page.goto(new URL('/today',config.origin).href); await heading(page,'Pipelines'); await checkWidth(page);
 assert.equal(await page.locator('.deal-column:visible').count(),5);
   await page.locator('[data-ws-stage=signed]').getByRole('button',{name:'Preview Browser Pilot'}).click();
@@ -474,7 +477,7 @@ assert.equal(await page.locator('.deal-column:visible').count(),5);
   await page.locator('.project-tile').filter({hasText:'Weekly report'}).click(); await heading(page,'Weekly report'); await checkWidth(page);
   const phone=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,storageState:await staff.storageState()});
   const touchPage=await phone.newPage();watch(touchPage);activePage=touchPage;
-  await touchPage.goto(new URL('/work/solutions',config.origin).href);await heading(touchPage,'Pipelines');
+  await touchPage.goto(new URL('/solutions/pipelines',config.origin).href);await heading(touchPage,'Pipelines');
   const source=touchPage.locator('[data-ws-stage="outreach"] .deal-card').first(), target=touchPage.locator('[data-ws-stage="first_engagement"]');
   await source.scrollIntoViewIfNeeded();
   const cardBox=await source.boundingBox(),stageBox=await target.boundingBox(),touchId=await source.getAttribute('data-deal');
@@ -527,7 +530,7 @@ assert.equal(await page.locator('.deal-column:visible').count(),5);
   assert(code);
   const exchange=await connector.request.post(endpoint('/oauth/token'),{form:{grant_type:'authorization_code',client_id,code,redirect_uri:callback,code_verifier:verifier}});
   assert((await exchange.json()).refresh_token);
-  await consent.goto(endpoint('/admin?tab=mcp'));
+  await consent.goto(endpoint('/settings?tab=mcp'));
   await button(consent,'Copy connector URL').waitFor();
   const tour=consent.getByRole('complementary',{name:'Page tutorial'});
   if(await tour.isVisible()) await button(tour,'Skip').click();
