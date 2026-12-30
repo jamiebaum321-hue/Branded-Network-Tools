@@ -5,7 +5,7 @@
 .combo { position: relative; }
 .combo-control { position: relative; display: block; }
 .combo-control input[data-combo-input] { width: 100%; padding-inline-end: 34px; }
-.combo-toggle { position: absolute; inset: 0 0 0 auto; display: grid; place-items: center; width: 34px; border: 0; background: none; color: var(--muted, #6b7a8a); cursor: pointer; }
+.combo-toggle { position: absolute; inset: 0 0 0 auto; display: grid; place-items: center; width: 34px; border: 0; background: none; color: var(--c-quiet); cursor: pointer; }
 .combo-toggle .icon { width: 15px; height: 15px; transition: transform .15s; }
 .combo-control:has([aria-expanded="true"]) .combo-toggle .icon { transform: rotate(180deg); }
 .combo-list { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0; min-width: 200px; max-height: 280px; overflow-y: auto; margin: 0; padding: 4px; list-style: none;
@@ -16,12 +16,12 @@
 .combo-list [role="option"][aria-selected="true"] .icon { visibility: visible; }
 .combo-list [role="option"]:hover, .combo-list [role="option"].active { background: #f1f5f9; }
 .combo-list [hidden] { display: none !important; }
-.combo-empty { padding: 8px 10px; color: #8a97a5; font-size: 13px; }
+.combo-empty { padding: 8px 10px; color: var(--c-quiet); font-size: 13px; }
 
 /* Table: the whole row opens the panel */
 .audit-table tr.audit-row { cursor: pointer; }
 .audit-table tr.audit-row.is-current td { background: #eef4fa; }
-.audit-open { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: #8a97a5; cursor: pointer; }
+.audit-open { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: var(--c-quiet); cursor: pointer; }
 .audit-open:hover, .audit-open:focus-visible, tr.is-current .audit-open { background: #e3edf6; color: #25639d; }
 .audit-open .icon { width: 17px; height: 17px; }
 
@@ -48,7 +48,7 @@ dialog.audit-drawer[open] { animation: drawer-in .18s ease-out; }
 .audit-drawer .audit-who { align-items: center; gap: 11px; }
 .audit-drawer .audit-avatar { width: 36px; height: 36px; font-size: 12px; }
 .audit-who-name { display: block; }
-.audit-who small { display: block; margin-top: 1px; color: #6b7a8a; font-size: 12.5px; }
+.audit-who small { display: block; margin-top: 1px; color: var(--c-quiet); font-size: 12.5px; }
 .audit-lines { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; line-height: 1.45; }
 .audit-line-label, .audit-from { color: #536575; }
 .audit-technical { margin-top: 18px; }

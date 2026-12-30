@@ -261,11 +261,14 @@ export function clientRows(rows, zone, user) {
 }
 
 export function clientsPage(data, query, user, zone) {
+  const filtered = [...query].some(([key, value]) => value && key !== 'sort');
+  const empty = filtered ? emptyState('No matching clients.', 'Try another search or filter.')
+    : emptyState('No clients yet.', user.role === 'admin' ? 'Add a client to get started.' : 'Clients appear here once an admin adds you to them.');
   return `${pageHead('Client Portal', 'Client profiles, introduction maps and contacts.', btn('New engagement',{action:'ws-new'})+(user.role === 'admin' ? btn('Add client', { action: 'add-client', glyph: 'plus', kind: 'primary' }) : ''), { extra: 'portal-head' })}
     <form class="filter-bar" data-form="list-search" data-live-search role="search">${field('Search clients', 'q', query.get('q'), { type: 'search', placeholder: 'Client name', max: 180, glyph: 'search' })}
     ${select('Owner', 'owner', data.owners || [], query.get('owner'), 'All owners')}${clientTools.toolButtons(query, data)}</form>
     ${clientTools.filterChips(query, data, '/clients')}${clientTools.filterDrawer(query, data)}${clientTools.sortMenu(query)}
-    <section aria-label="Client directory"><div class="client-grid" id="client-list">${data.items.length ? clientRows(data.items, zone, user) : `<div class="panel">${emptyState('No matching clients.')}</div>`}</div>${pageMore('more-clients', data.next_offset)}</section>`;
+    <section aria-label="Client directory"><div class="client-grid" id="client-list">${data.items.length ? clientRows(data.items, zone, user) : `<div class="panel">${empty}</div>`}</div>${pageMore('more-clients', data.next_offset)}</section>`;
 }
 
 const checkboxes = (label, key, rows, selected = []) => `<fieldset class="repeater"><legend>${h(label)}</legend><div class="check-list">${rows.map(row =>

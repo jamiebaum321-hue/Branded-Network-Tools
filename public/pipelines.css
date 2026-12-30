@@ -16,7 +16,7 @@
 #dialog .stage-chip { background: #fff; border: 1px solid #e1e7ee; border-radius: 8px; padding: 8px 10px; gap: 10px; }
 #dialog .stage-chip:hover { border-color: #c7d3df; }
 #dialog .stage-chip strong { flex: 1; font-size: 15px; font-weight: 500; }
-#dialog .stage-chip .stage-grip { color: #9aa8b6; }
+#dialog .stage-chip .stage-grip { color: var(--c-quiet); }
 #dialog .stage-chip .button { min-height: 32px; padding: 0 12px; font-size: 13px; font-weight: 500; border-color: transparent; background: transparent; color: #40566c; }
 #dialog .stage-chip .button:hover { background: #f1f5f9; }
 #dialog .stage-chip .button[data-action="ws-remove-column"] { color: #b3261e; }

@@ -55,4 +55,5 @@ body:has(.bp-rail) .tutorial-launch { display: none; }
   body:not(:has(.bp-rail)) .tutorial-help > .tutorial-panel { position: fixed; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); }
   .crumb > span:first-child, .crumb > span:first-child + .icon { display: none; }
 }
+@media (max-width: 900px) { .tutorial-panel button { min-width: 44px; min-height: 44px; } }
 @media (max-width: 359px) { .crumb > :not(strong) { display: none; } }

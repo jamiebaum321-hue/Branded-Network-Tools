@@ -26,7 +26,7 @@ details[open]:not(.workspace-switch, .project-menu, .map-filter, .filter-group, 
 input[type=file] {
   width: 100%; min-height: 0; padding: 20px 16px; cursor: pointer;
   border: 1.5px dashed #c5d3df; border-radius: 10px; background: #f8fafc;
-  color: #6b7a8a; font-size: 13px;
+  color: var(--c-second); font-size: 13px;
 }
 input[type=file]:hover { border-color: #25639d; background: #f1f6fb; }
 input[type=file]:focus-visible { outline: 2px solid #25639d; outline-offset: 2px; }

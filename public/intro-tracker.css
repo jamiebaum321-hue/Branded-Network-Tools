@@ -105,7 +105,7 @@
 .intro-tiles { display: flex; flex-wrap: wrap; gap: 4px; }
 .intro-tile { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 6px; color: var(--c-ink); font-size: 13px; text-decoration: none; white-space: nowrap; }
 .intro-tile b { font-weight: 500; color: var(--c-second); }
-.intro-tile.is-zero, .intro-tile.is-zero b { color: var(--c-quiet); }
+.intro-tile.is-zero, .intro-tile.is-zero b { color: var(--c-second); }
 .intro-tile.is-zero i { opacity: .45; }
 .intro-tile[aria-current] { background: var(--c-tint); color: var(--c-ink); }
 

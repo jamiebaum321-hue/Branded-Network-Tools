@@ -99,7 +99,7 @@
 .tracking-filters a b { color: var(--c-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .tracking-filters a:hover { background: var(--c-page); }
 .tracking-filters a[aria-current=page] { border-color: var(--primary); background: var(--c-tint); color: var(--c-ink); }
-.tracking-filters a.is-zero b { color: var(--c-quiet); font-weight: 500; }
+.tracking-filters a.is-zero b { color: var(--c-second); font-weight: 500; }
 .tracking-sent { font-size: 13px; color: var(--c-second); }
 .tracking-table { max-width: 100%; overflow-x: auto; }
 .tracking-table table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
