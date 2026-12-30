@@ -5,8 +5,7 @@ import { btn, emptyState, field, formatDate, h, icon, initials, link, overdue, p
 import { mapButton } from './map-button.mjs';
 import { introKinds, reportChoices } from './solution-model.mjs';
 import { listTools } from './board-filters.mjs';
-import { money } from './business-lines.mjs';
-import { contractValue, pipelineSummary } from './sales-summary.mjs';
+import { contractValue, moneyCard, moneyText, pipelineSummary, sumMoney } from './sales-summary.mjs';
 
 export const statuses = { followup:'Needs follow-up', bcc:'Moved to BCC', waiting:'Waiting', replied:'Replied', notstarted:'Not started', closed:'Closed' };
 // Each status has one dot colour, defined in calm.css (.status-<key>) and used in its filter and pill.
@@ -215,7 +214,6 @@ function repliesCard(replies) {
 }
 
 const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
-const usd = cents => money(cents).replace(/\.00$/, '');
 
 // Four key numbers, neutral except for overdue counts in red. Each uses the same rule as the page it opens, so the two always agree.
 // "All caught up" is only said when dates were set and none has passed: without dates nothing can ever be late.
@@ -233,8 +231,8 @@ function keyNumbers(now, data, board, library, projects) {
   const cards = [['#ov-due', 'Needs attention', now.length, now.length ? [today && today + ' today', now.length - late - today && '1 to confirm'].filter(Boolean).join(' · ') : 'Nothing waiting', !now.length, late],
     ['/introductions?view=all&status=followup#ov-intros', 'Intros needing follow-up', follow, introNote, !follow, lateIntros]];
   if (board) {
-    const { open } = pipelineSummary(board.deals, board.stages.filter(isOpenStage).map(s => s.id));
-    cards.push(['/work/solutions', 'Open pipeline value', usd(open.value), plural(open.count, 'open deal'), !open.value, 0, 0, stageBar(stageTotals(board).filter(isOpenStage), 'ov-bar ov-bar-slim')]);
+    const { open } = pipelineSummary(board.deals, board.stages.filter(isOpenStage).map(s => s.id)), worth = moneyCard(open);
+    cards.push(['/work/solutions', 'Open pipeline value', worth.value, h([worth.note, plural(open.count, 'open deal')].filter(Boolean).join(' · ')), !open.monthly && !open.once, 0, 0, stageBar(stageTotals(board).filter(isOpenStage), 'ov-bar ov-bar-slim')]);
   }
   if (library) {
     // The same count as on Project management; it opens the one project that has them, or the page where each project shows its own.
@@ -257,13 +255,13 @@ function projectsCard(library) {
 
 // Deals and value per stage. A deal sits in the Won column once it is signed, whatever its stage says, the same as on the Pipelines board.
 const stageTotals = board => board.stages.map(s => { const deals = board.deals.filter(d => (d.signed_at ? 'signed' : d.stage) === s.id);
-  return { id: s.id, name: s.name, count: deals.length, value: deals.reduce((n, d) => n + contractValue(d.details), 0) }; });
+  return { id: s.id, name: s.name, count: deals.length, pays: moneyText(sumMoney(deals)) || '$0', value: deals.reduce((n, d) => n + contractValue(d.details), 0) }; });
 // A thin bar split by stage colour and sized by value. A stage worth $0 has no part, and nothing is drawn when every stage is $0.
 function stageBar(stages, cls = 'ov-bar') {
   const total = stages.reduce((n, s) => n + s.value, 0);
   let x = 0;
   // Widths are SVG attributes: the content security policy blocks inline style attributes.
-  const parts = stages.filter(s => s.value > 0).map(s => { const w = s.value / total * 100, part = `<rect class="${stageClass(s.id)}" x="${x.toFixed(2)}" y="0" width="${Math.max(w - 0.4, 0.4).toFixed(2)}" height="10"><title>${h(s.name)}: ${plural(s.count, 'deal')}, ${h(usd(s.value))}</title></rect>`; x += w; return part; }).join('');
+  const parts = stages.filter(s => s.value > 0).map(s => { const w = s.value / total * 100, part = `<rect class="${stageClass(s.id)}" x="${x.toFixed(2)}" y="0" width="${Math.max(w - 0.4, 0.4).toFixed(2)}" height="10"><title>${h(s.name)}: ${plural(s.count, 'deal')}, ${h(s.pays)}</title></rect>`; x += w; return part; }).join('');
   return total ? `<svg class="${cls}" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">${parts}</svg>` : '';
 }
 
@@ -271,7 +269,7 @@ function stageBar(stages, cls = 'ov-bar') {
 function dealsCard(board) {
   const stages = stageTotals(board);
   return card('ov-deals', 'ov-deals-title', 'Deals by stage', null, `${stageBar(stages)}
-    <ul class="ov-stages">${stages.map(s => `<li${s.count ? '' : ' class="ov-quiet"'}>${stageDot(s.id)}<span>${h(s.name)}</span><small>${plural(s.count, 'deal')}</small><b>${h(usd(s.value))}</b></li>`).join('')}</ul>`, link('/work/solutions', 'Open pipelines'));
+    <ul class="ov-stages">${stages.map(s => `<li${s.count ? '' : ' class="ov-quiet"'}>${stageDot(s.id)}<span>${h(s.name)}</span><small>${plural(s.count, 'deal')}</small><b>${h(s.pays).replace(' + ', ' +<br>')}</b></li>`).join('')}</ul>`, link('/work/solutions', 'Open pipelines'));
 }
 
 const tableHead = `<div class="intro-line intro-line-head" aria-hidden="true"><div class="intro-row intro-head"><span>Person</span><span>Company</span><span>Introduced to</span><span>Status</span><span>Last activity</span><span>Follow-up</span><span>Owner</span></div><span></span></div>`;

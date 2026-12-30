@@ -1,3 +1,5 @@
+import { money } from './business-lines.mjs';
+
 const numbers = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
 
 export function contractValue(details) {
@@ -8,6 +10,16 @@ export function contractValue(details) {
   const months = details.sca?.cash_months ?? (quantity > 0 ? quantity * (/^y/.test(match[2]) ? 12 : 1) : /^(annual|yearly|one-year)\b/.test(term) ? 12 : 1);
   return (details.project_fee || 0) + Math.round((details.monthly || 0) * months);
 }
+
+// What a deal pays every month, and what it pays once. The two are never added together: a retainer's total depends on
+// how long it runs. Without a retainer, the total contract value counts as one-time.
+export const dealMoney = d => ({ monthly: d.monthly || 0, once: (d.monthly ? d.project_fee : d.deal_value ?? d.project_fee) || 0 });
+export const sumMoney = deals => deals.reduce((sum, deal) => { const m = dealMoney(deal.details); return { monthly: sum.monthly + m.monthly, once: sum.once + m.once }; }, { monthly: 0, once: 0 });
+const usd = cents => money(cents).replace(/\.00$/, '');
+// "$9,000/mo", "$5,000 one-time" or both; empty when no amount is set.
+export const moneyText = ({ monthly, once }) => [monthly && usd(monthly) + '/mo', once && usd(once) + ' one-time'].filter(Boolean).join(' + ');
+// The same, split for a number card: the big figure, and what goes under it.
+export const moneyCard = ({ monthly, once }) => monthly ? { value: usd(monthly) + '/mo', note: once ? '+ ' + usd(once) + ' one-time' : '' } : { value: usd(once), note: once ? 'one-time' : '' };
 
 function cashRetainerActive(deal,today) {
   const months=deal.details.sca?.cash_months;
@@ -32,15 +44,15 @@ export function salesSummary(deals,today=new Date().toISOString().slice(0,10)) {
   return {won,lost,mrr,arr:mrr*12};
 }
 
-// Extra figures under the sales totals: what is still open, and what was lost, in contract value and yearly retainer.
+// Extra figures under the sales totals: what is still open (monthly and one-time) and the yearly retainer of open and lost deals.
 // Open means not signed and in a stage that is neither Won nor Lost. ARR is always the monthly retainer x 12.
 export function pipelineSummary(deals,openStages) {
-  const live=new Set(openStages), result={open:{count:0,value:0,arr:0},won:{count:0},lost:{count:0,arr:0}};
+  const live=new Set(openStages), result={open:{count:0,monthly:0,once:0,arr:0},won:{count:0},lost:{count:0,arr:0}};
   for (const deal of deals) {
     const yearly=(deal.details.monthly||0)*12;
     if (deal.signed_at || deal.stage==='signed') result.won.count++;
     else if (deal.stage==='dead') {result.lost.count++;result.lost.arr+=yearly;}
-    else if (live.has(deal.stage)) {result.open.count++;result.open.value+=contractValue(deal.details);result.open.arr+=yearly;}
+    else if (live.has(deal.stage)) {result.open.count++;const m=dealMoney(deal.details);result.open.monthly+=m.monthly;result.open.once+=m.once;result.open.arr+=yearly;}
   }
   return result;
 }

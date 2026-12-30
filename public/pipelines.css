@@ -142,3 +142,7 @@ dialog.activity-drawer { width: min(560px, 100vw); }
   .sales-board .deal-card.is-lifted, .sales-board .deal-card:active, .sales-board .deal-column.drop-ready { animation: rainbow-ring 1.6s linear infinite; }
   @keyframes rainbow-ring { to { --spin: 360deg; } }
 }
+
+/* What the deal pays, on its board card: "$9,000/mo", "$5,000 one-time" or both */
+.sales-board .deal-card > .lead-money { display: block; margin-top: 6px; color: var(--c-ink); font-size: 13px; font-weight: 500; line-height: 18px; }
+.sales-board.compact-cards .deal-card > .lead-money { margin-top: 2px; font-size: 12px; line-height: 16px; }
