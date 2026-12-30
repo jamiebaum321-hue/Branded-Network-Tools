@@ -77,6 +77,9 @@ export const formatDate = (value, zone, options = {}) => value ? new Intl.DateTi
 export const timeLabel = (value, zone) => formatDate(value, zone, { hour: 'numeric', minute: '2-digit' });
 // One wording for a late date everywhere: "4d overdue". Both dates are YYYY-MM-DD.
 export const overdue = (due, today) => Math.round((Date.parse(today) - Date.parse(due)) / 864e5) + 'd overdue';
+// The workspace time zone in a word, from the setting itself: America/New_York is "NY", Asia/Manila is "Manila".
+export const zoneCity = zone => zone.split('/').at(-1).replaceAll('_', ' ');
+export const zoneLabel = zone => { const words = zoneCity(zone).split(' '); return words.length > 1 ? words.map(word => word[0]).join('') : words[0]; };
 export const currentDate = zone => new Intl.DateTimeFormat(undefined, { timeZone: zone, weekday: 'long', month: 'long', day: 'numeric' }).format(new Date());
 
 export function stageDuration(start, end = Date.now()) {
@@ -185,7 +188,7 @@ export function shell(user, location, zone) {
     <span class="account-label"><b>${h(user.name)}</b><small>${user.role==='admin'?'Workspace admin':'Team member'}</small></span></button></div>
     <div class="bp-top"><div class="crumb" aria-label="Breadcrumb"><span>Workspace</span>${icon('chevron')}<span>${h(names[line])}</span>${icon('chevron')}
     <strong>${h(current?.[1] || (location==='/profile'?'My profile':names[line]))}</strong></div>
-    <div class="toptools"><button type="button" class="command-open" data-command-open aria-label="Search or jump to (${shortcut()})" aria-haspopup="dialog">${icon('search')}<span>Search or jump to…</span><kbd>${shortcut()}</kbd></button><span class="top-date">${icon('calendar')}${h(date)}</span><button class="icon-button" data-action="alerts" aria-label="Alerts" title="Alerts">${icon('bell')}<span id="alert-dot" class="alert-dot" hidden></span></button><button type="button" class="icon-button top-help" data-tour="replay" aria-label="Replay page tutorial" aria-controls="tutorial-panel" aria-expanded="false" title="Replay page tutorial">?</button></div></div></header>`;
+    <div class="toptools"><button type="button" class="command-open" data-command-open aria-label="Search or jump to (${shortcut()})" aria-haspopup="dialog">${icon('search')}<span>Search or jump to…</span><kbd>${shortcut()}</kbd></button><span class="top-date" title="The app’s dates use ${h(zoneCity(zone))} time">${icon('calendar')}${h(date)} · ${h(zoneLabel(zone))}</span><button class="icon-button" data-action="alerts" aria-label="Alerts" title="Alerts">${icon('bell')}<span id="alert-dot" class="alert-dot" hidden></span></button><button type="button" class="icon-button top-help" data-tour="replay" aria-label="Replay page tutorial" aria-controls="tutorial-panel" aria-expanded="false" title="Replay page tutorial">?</button></div></div></header>`;
 }
 
 export function pipelineTabs(selected) {

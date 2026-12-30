@@ -1361,7 +1361,7 @@ test('the introductions tracker gives each introduction one status, flags a BCC 
   assert.equal((await intro(harbor)).status,'notstarted');
   // A sent intro waits for a reply and gets a follow-up date two days later.
   await log(harbor,'sent',0);
-  let i=await intro(harbor);assert.equal(i.status,'waiting');assert.equal(i.due,ago(-2).slice(0,10));
+  let i=await intro(harbor);assert.equal(i.status,'waiting');assert.equal(i.due,new Date(Date.parse(todayKey(f.config.timeZone))+2*86400000).toISOString().slice(0,10));
   await log(harbor,'reply',0,{notes:'Happy to talk'});
   assert.equal((await intro(harbor)).status,'replied');
   await log(harbor,'bcc',0,{notes:'Moved us to BCC'});

@@ -198,11 +198,11 @@ export function solutionController({api,navigate,render,showDialog,notify,getUse
   const localTime=at=>{const t=new Date(at);return new Date(t.getTime()-t.getTimezoneOffset()*60000).toISOString().slice(0,16);};
   // The same questions for a new update and for correcting a saved one. `plan` is what goes between the notes and the weekly update question.
   const eventFields=(n,e,plan)=>'<h3>'+h([n.company,n.contact_name||n.person].filter(Boolean).join(' · '))+'</h3>'+
-    select('What happened?','kind',choices(introKinds),e.kind,'Choose one',true)+field('Activity time','occurred_at',localTime(e.occurred_at),{type:'datetime-local',required:true})+
+    select('What happened?','kind',choices(introKinds),e.kind,'Choose one',true)+field('Activity time (your local time)','occurred_at',localTime(e.occurred_at),{type:'datetime-local',required:true})+
     `<label class="check" data-event-field="mail"><input type="checkbox" name="solutions_copied"${e.solutions_copied?' checked':''}> Shared Solutions mailbox was copied</label>`+
     '<fieldset class="review-section" data-event-field="handoff"><legend>Referred contact</legend>'+field('Name','recipient',e.recipient,{max:150})+
     field('Title','recipient_title',e.recipient_title,{max:150})+field('Email','recipient_email',e.recipient_email,{type:'email',max:254})+'</fieldset>'+
-    '<div data-event-field="meeting">'+field('Meeting time','meeting_at',e.meeting_at?localTime(e.meeting_at):'',{type:'datetime-local'})+'</div>'+
+    '<div data-event-field="meeting">'+field('Meeting time (your local time)','meeting_at',e.meeting_at?localTime(e.meeting_at):'',{type:'datetime-local'})+'</div>'+
     field('Update or outcome','notes',e.notes,{type:'textarea',max:8000})+plan+
     select('Show in the client’s weekly update?','reportable',reportChoices,e.reportable,'Choose one',true)+
     `<details class="ws-fold"${e.internal_notes?' open':''}><summary>Internal notes or call transcript</summary>`+field('Internal notes','internal_notes',e.internal_notes,{type:'textarea',max:8000})+'</details>';

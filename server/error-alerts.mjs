@@ -18,6 +18,9 @@ const areaName = place => { const segment = / \/api\/([a-z-]+)/.exec(place)?.[1]
 // The first line of our own code in the trail, such as clients.mjs:250. Hosting logs are only kept for a short time.
 const codeLine = error => String(error?.stack ?? '').split('\n').filter(line => /^ +at /.test(line))
   .map(line => /\/server\/([\w-]+\.mjs:\d+)/.exec(line)?.[1]).find(Boolean) ?? 'unknown';
+// Such as "Dec 29, 2026, 7:04 PM EST", in the workspace time zone. Plain spaces, because some mail apps show the narrow one as a box.
+const readable = (at, zone = 'America/New_York') => new Intl.DateTimeFormat('en-US', { timeZone: zone, month: 'short', day: 'numeric', year: 'numeric',
+  hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(new Date(at)).replace(/\s/g, ' ');
 const word = value => /^[A-Za-z0-9_]{1,40}$/.test(String(value ?? '')) ? String(value) : '';
 
 export function queueErrorAlert(store, config, { place, error, incident }) {
@@ -32,7 +35,7 @@ export function queueErrorAlert(store, config, { place, error, incident }) {
     const last = today.length + 1 === dailyAlerts ? '\n\nThis is the last alert for today. Check the logs for anything newer.' : '';
     const added = store.run(`INSERT INTO dispatches(id,dedupe_key,kind,recipient,subject,body,created_at) VALUES(?,?,'error_alert',?,?,?,?)
       ON CONFLICT(dedupe_key) DO NOTHING`, messageId, `error:${day}:${signature}`, config.errorAlertEmail, `Something broke in ${areaName(place)}`,
-      `What broke: ${areaName(place)}\nRequest: ${place}\nError type: ${type}\nCode: ${codeLine(error)}\nTime: ${at.slice(0, 16).replace('T', ' ')} UTC\nReference: ${incident}\n\nSearch the logs for the reference to see the details. The same error won’t email you again today.${last}`, at);
+      `What broke: ${areaName(place)}\nRequest: ${place}\nError type: ${type}\nCode: ${codeLine(error)}\nTime: ${readable(at, config.timeZone)}\nReference: ${incident}\n\nSearch the logs for the reference to see the details. The same error won’t email you again today.${last}`, at);
     return added.changes ? messageId : null;
   });
 }
@@ -47,7 +50,7 @@ export function queueTestAlert(store, actor, config) {
     const recent = store.get("SELECT 1 FROM dispatches WHERE kind='error_alert' AND dedupe_key LIKE 'error-test:%' AND created_at>?", new Date(now - testGap).toISOString());
     const added = !recent && store.run(`INSERT INTO dispatches(id,dedupe_key,kind,recipient,subject,body,created_at) VALUES(?,?,'error_alert',?,?,?,?)
       ON CONFLICT(dedupe_key) DO NOTHING`, messageId, `error-test:${Math.floor(now / testGap)}`, config.errorAlertEmail, 'Test: error alerts are working',
-      `This is a test. Nothing is broken.\n\nTime: ${at.slice(0, 16).replace('T', ' ')} UTC\n\nA real alert says which part of the app broke and gives a reference to search for in the logs.`, at).changes;
+      `This is a test. Nothing is broken.\n\nTime: ${readable(at, config.timeZone)}\n\nA real alert says which part of the app broke and gives a reference to search for in the logs.`, at).changes;
     if (!added) throw new AppError(429, 'A test alert was sent in the last 10 minutes. Check the inbox, then try again later.');
     audit(store, actor, 'dispatch.test_alert', 'dispatch', messageId);
     return { status: 'queued', dispatch_id: messageId };

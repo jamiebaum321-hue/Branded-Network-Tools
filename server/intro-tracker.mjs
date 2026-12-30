@@ -26,7 +26,7 @@ export function introductionTracker(s, a, config, now = new Date()) {
       intros.push({
         key: n.key, client_id: c.id, client: c.name, company: n.company || '', person: n.contact_name || n.person || '',
         title: n.title || '', email: n.email || '', stage: n.stage,
-        status: trackerStatus(n, { today }),
+        status: trackerStatus(n, { today, zone: config.timeZone }),
         owner_id: n.owner_id || '', owner: names.get(n.owner_id) || '',
         due: n.due || '', overdue, next_action: n.next_action || '',
         introduced_at: introduced?.occurred_at || '', idle_days: idleDays,

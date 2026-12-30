@@ -120,7 +120,7 @@ export function boardPage(groups, context, query, zone, currentStage) {
 export function createCardForm(context) {
   return subjectForm('add-card', '', `${fieldset(`${select('Client', 'client_id', names(context.clients))}${field('Company', 'company', '', { required: true, max: 180 })}
     ${field('Contact name', 'person', '', { max: 150 })}${field('Email', 'email', '', { type: 'email', max: 254 })}
-    ${field('Next step', 'next_step', '')}${field('Follow-up', 'due_at', '', { type: 'datetime-local' })}`)}
+    ${field('Next step', 'next_step', '')}${field('Follow-up (your local time)', 'due_at', '', { type: 'datetime-local' })}`)}
     <div class="actions">${btn('Add to To Contact', { kind: 'primary', type: 'submit', glyph: 'leads' })}</div>`);
 }
 
