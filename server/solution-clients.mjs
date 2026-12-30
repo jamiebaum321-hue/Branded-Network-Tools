@@ -209,22 +209,22 @@ const decisionKinds = [...sentKinds, ...responseKinds, 'missed', 'bcc'];
 // One status per introduction, most urgent first:
 // closed > moved to BCC > needs follow-up (the follow-up date passed with no activity since) >
 // not started (nothing sent yet) > waiting (sent, no response) > replied.
-export function trackerStatus(n, { today }) {
+export function trackerStatus(n, { today, zone }) {
   if (n.stage === 'closed') return 'closed';
   if (n.bcc) return 'bcc';
   const latest = n.events[0];
-  if (n.due && n.due < today && (!latest || latest.occurred_at.slice(0, 10) < n.due)) return 'followup';
+  if (n.due && n.due < today && (!latest || todayKey(zone, new Date(latest.occurred_at)) < n.due)) return 'followup';
   const decision = n.events.find(e => decisionKinds.includes(e.kind));
   if (!decision) return 'notstarted';
   return responseKinds.includes(decision.kind) ? 'replied' : 'waiting';
 }
 
 // The project boards use the same follow-up rule as Overview, so both pages show the same count.
-export function projectConnections(s,clients,today) {
+export function projectConnections(s,clients,today,zone) {
   const inputs=mapInputs(s,clients.map(c=>c.id));
   return clients.flatMap(c=>relationshipMap(inputs.get(c.id)).map(n=>({
     client_id:c.id,client:c.name,key:n.key,company:n.company,person:n.contact_name||n.person,category:n.category,stage:n.stage,
-    owner_id:n.owner_id,unanswered:n.unanswered,needs_followup:trackerStatus(n,{today})==='followup',due:n.due,next_action:n.next_action,
+    owner_id:n.owner_id,unanswered:n.unanswered,needs_followup:trackerStatus(n,{today,zone})==='followup',due:n.due,next_action:n.next_action,
     last_event:n.events[0]?.kind||'',last_at:n.events[0]?.occurred_at||'',sent:n.events.filter(e=>e.kind==='sent').map(e=>({at:e.occurred_at,author:e.author,copied:Boolean(e.solutions_copied)}))
   })));
 }
@@ -295,8 +295,8 @@ export function recordIntroduction(s,a,input,config={}) {
   const d=validate(introEventSchema,input);
   clientFor(s,a,d.client_id);
   const occurred=time(d.occurred_at),at=iso();
-  // A new introduction gets a follow-up two days later unless a date was given.
-  if(d.kind==='sent' && !d.due) d.due=new Date(Date.parse(occurred)+2*86400000).toISOString().slice(0,10);
+  // A new introduction gets a follow-up two days later unless a date was given, counted in days on the workspace's calendar.
+  if(d.kind==='sent' && !d.due) d.due=new Date(Date.parse(todayKey(config.timeZone,new Date(occurred)))+2*86400000).toISOString().slice(0,10);
   if(d.recipient_email) d.recipient_email=email(d.recipient_email);
   if(d.meeting_at) d.meeting_at=time(d.meeting_at);
   if(d.due) day(d.due);
