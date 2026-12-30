@@ -1,4 +1,4 @@
-import { dealMoney, hasValue, moneyCard, moneyText, pipelineSummary, salesSummary, sumMoney, yearlyValue } from '../public/sales-summary.mjs';
+import { dealMoney, hasValue, moneyCard, moneyText, pipelineSummary, salesSummary, sumMoney, firstYearValue } from '../public/sales-summary.mjs';
 import { guides, guideFor } from '../public/tutorial-content.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -385,7 +385,10 @@ test('monthly and one-time deal money are labelled and never added together',()=
   assert.equal(text({deal_value:1200050,project_fee:100}),'$12,000.50 one-time');
   assert.equal(text({deal_value:0}),'$0');
   assert.deepEqual([{},{deal_value:0},{monthly:1}].map(hasValue),[false,true,true]);
-  assert.equal(yearlyValue({monthly:900000,project_fee:250000,term:'6 months'}),11050000);
+  const months=d=>firstYearValue({monthly:100,...d})/100;
+  assert.deepEqual([{},{term:'6 months'},{term:'Six months'},{term:'12 months'},{term:'2 years'},{term:'Until further notice'},{term:'6 months',sca:{cash_months:3}}].map(months),[12,6,6,12,12,12,3],'bar uses the term, at most a year');
+  assert.equal(firstYearValue({monthly:900000,project_fee:250000,term:'6 months'}),5650000);
+  assert.equal(firstYearValue({deal_value:1800000}),1800000);
   assert.deepEqual(moneyCard(sumMoney([{details:{monthly:900000}},{details:{project_fee:250000}}])),{value:'$9,000/mo',note:'+ $2,500 one-time'});
   assert.deepEqual(moneyCard({monthly:0,once:250000}),{value:'$2,500',note:'one-time'});
   assert.deepEqual(moneyCard({monthly:0,once:0}),{value:'$0',note:''});

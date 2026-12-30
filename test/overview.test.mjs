@@ -111,7 +111,7 @@ test('The deals bar is sized by value, so a stage worth nothing is in the list o
   assert.deepEqual(parts(page.slice(at)), [['outreach', 75], ['dead', 25]]);
   assert.deepEqual(parts(page.slice(0, at)), [['outreach', 100]], 'the bar under Open pipeline value has open stages only');
   assert.match(text(page), /Engagement 1 deal No value yet/);
-  assert.match(text(page), /Bar sized by yearly value · 1 deal has no value yet/);
+  assert.match(text(page), /Bar sized by first-year value · 1 deal has no value yet/);
   const mixed = introductionsPage(data, new URLSearchParams(), { id: 'u1' }, 'UTC', { board: { stages, deals: [{ ...deal('M', 'outreach', ''), details: { monthly: 100000 } }, worth(deal('O', 'dead', ''), 400000)] } });
   assert.deepEqual(parts(mixed.slice(mixed.indexOf('id="ov-deals"'))), [['outreach', 75], ['dead', 25]], 'a retainer counts twelve months');
 });

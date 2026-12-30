@@ -5,7 +5,7 @@ import { btn, emptyState, field, formatDate, h, icon, initials, link, overdue, p
 import { mapButton } from './map-button.mjs';
 import { introKinds, reportChoices } from './solution-model.mjs';
 import { listTools } from './board-filters.mjs';
-import { hasValue, moneyCard, moneyText, pipelineSummary, sumMoney, yearlyValue } from './sales-summary.mjs';
+import { hasValue, moneyCard, moneyText, pipelineSummary, sumMoney, firstYearValue } from './sales-summary.mjs';
 
 export const statuses = { followup:'Needs follow-up', bcc:'Moved to BCC', waiting:'Waiting', replied:'Replied', notstarted:'Not started', closed:'Closed' };
 // Each status has one dot colour, defined in calm.css (.status-<key>) and used in its filter and pill.
@@ -261,8 +261,8 @@ function projectsCard(library) {
 // Deals and value per stage. A deal sits in the Won column once it is signed, whatever its stage says, the same as on the Pipelines board.
 const stageTotals = board => board.stages.map(s => { const deals = board.deals.filter(d => (d.signed_at ? 'signed' : d.stage) === s.id);
   return { id: s.id, name: s.name, count: deals.length, unpriced: deals.filter(d => !hasValue(d.details)).length,
-    pays: deals.length && !deals.some(d => hasValue(d.details)) ? 'No value yet' : moneyText(sumMoney(deals)), value: deals.reduce((n, d) => n + yearlyValue(d.details), 0) }; });
-// A thin bar split by stage colour and sized by yearly value. A stage worth $0 has no part, and nothing is drawn when every stage is $0.
+    pays: deals.length && !deals.some(d => hasValue(d.details)) ? 'No value yet' : moneyText(sumMoney(deals)), value: deals.reduce((n, d) => n + firstYearValue(d.details), 0) }; });
+// A thin bar split by stage colour and sized by first-year value. A stage worth $0 has no part, and nothing is drawn when every stage is $0.
 function stageBar(stages, cls = 'ov-bar') {
   const total = stages.reduce((n, s) => n + s.value, 0);
   let x = 0;
@@ -274,7 +274,7 @@ function stageBar(stages, cls = 'ov-bar') {
 // Every deal on the Pipelines board, Lost included, so the bar matches the list.
 function dealsCard(board) {
   const stages = stageTotals(board), bar = stageBar(stages), unpriced = stages.reduce((n, s) => n + s.unpriced, 0);
-  const note = bar && `<p class="ov-bar-note">Bar sized by yearly value${unpriced ? ' · ' + (unpriced === 1 ? '1 deal has' : unpriced + ' deals have') + ' no value yet' : ''}</p>`;
+  const note = bar && `<p class="ov-bar-note">Bar sized by first-year value${unpriced ? ' · ' + (unpriced === 1 ? '1 deal has' : unpriced + ' deals have') + ' no value yet' : ''}</p>`;
   return card('ov-deals', 'ov-deals-title', 'Deals by stage', null, `${bar}${note}
     <ul class="ov-stages">${stages.map(s => `<li${s.count ? '' : ' class="ov-quiet"'}>${stageDot(s.id)}<span>${h(s.name)}</span><small>${plural(s.count, 'deal')}</small><b>${h(s.pays).replace(' + ', ' +<br>')}</b></li>`).join('')}</ul>`, link('/work/solutions', 'Open pipelines'));
 }

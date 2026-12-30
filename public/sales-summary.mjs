@@ -2,12 +2,17 @@ import { money } from './business-lines.mjs';
 
 const numbers = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
 
-export function contractValue(details) {
-  if (details.deal_value != null) return details.deal_value;
+// How many months the retainer runs: the SCA's cash months, else the Engagement term. Null when neither says.
+function termMonths(details) {
   const term = (details.term || '').toLowerCase().trim();
   const match = /^(\d+(?:\.\d+)?|[a-z]+)[\s-]*(months?|mos?|years?|yrs?)\b/.exec(term);
   const quantity = match && (/^\d/.test(match[1]) ? Number(match[1]) : numbers.indexOf(match[1]));
-  const months = details.sca?.cash_months ?? (quantity > 0 ? quantity * (/^y/.test(match[2]) ? 12 : 1) : /^(annual|yearly|one-year)\b/.test(term) ? 12 : 1);
+  return details.sca?.cash_months ?? (quantity > 0 ? quantity * (/^y/.test(match[2]) ? 12 : 1) : /^(annual|yearly|one-year)\b/.test(term) ? 12 : null);
+}
+
+export function contractValue(details) {
+  if (details.deal_value != null) return details.deal_value;
+  const months = termMonths(details) ?? 1;
   return (details.project_fee || 0) + Math.round((details.monthly || 0) * months);
 }
 
@@ -15,8 +20,9 @@ export function contractValue(details) {
 // how long it runs. Without a retainer, the total contract value counts as one-time.
 export const dealMoney = d => ({ monthly: d.monthly || 0, once: (d.monthly ? d.project_fee : d.deal_value ?? d.project_fee) || 0 });
 export const sumMoney = deals => deals.reduce((sum, deal) => { const m = dealMoney(deal.details); return { monthly: sum.monthly + m.monthly, once: sum.once + m.once }; }, { monthly: 0, once: 0 });
-// One yearly figure for comparing deals: twelve months of a retainer, and one-time money as it is.
-export const yearlyValue = d => { const m = dealMoney(d); return m.monthly * 12 + m.once; };
+// What a deal brings in during its first year, for comparing deals: the retainer for its term, at most twelve months and
+// twelve when no term is set, plus one-time money.
+export const firstYearValue = d => { const m = dealMoney(d); return Math.round(m.monthly * Math.min(termMonths(d) ?? 12, 12)) + m.once; };
 // An amount of 0 was entered on purpose; no amount at all means nobody has priced the deal.
 export const hasValue = d => [d.monthly, d.project_fee, d.deal_value].some(v => v != null);
 const usd = cents => money(cents).replace(/\.00$/, '');
